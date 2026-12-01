@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-import subprocess
-import sys
-import tempfile
-import threading
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,127 +26,59 @@ class RenderResult:
 
 
 class HancomBusy(RenderUnavailable):
-    """다른 프로세스가 한컴 데스크톱 잠금을 기한 넘게 쥐고 있다."""
+    """다른 스레드·프로세스가 한컴 데스크톱 잠금을 기한 넘게 쥐고 있다(automation `HancomBusy`를 이 엔진 오류로 옮긴 것)."""
 
 
-# 한컴 데스크톱 공용 잠금(Task 33) — 한컴은 한 데스크톱에 하나라 두 렌더가 같은 메뉴·저장 창을 동시에 몰면 서로 깨진다.
-# 잠금 파일은 upstream(hwpx_automation.office.rendering.mac_session)의 것을 그대로 쓴다 — 같은 파일에 flock을 걸어야
-# 렌더 워커·다른 세션·hwpx-school과 서로 기다린다. upstream에 공개 잠금 함수는 없어(cli._shared_desktop은 CLI 오류를
-# 내는 내부 함수) 경로 함수만 가져오고, flock 대기는 cli._shared_desktop과 같은 방식(비차단 시도 + 짧은 간격 재시도 + 기한)이다.
+# 한컴 데스크톱 공용 잠금(Task 33, hwpx-school#19) — 한컴은 한 데스크톱에 하나라 두 작업이 같은 한컴을 동시에 몰면 서로 깨진다
+# (macOS: 같은 메뉴·저장 창, Windows: COM이 다른 쪽이 띄운 자동화 한글에 붙고 끝에 Quit()로 닫는다). 잠금은 automation의 공개
+# `hwpx_automation.office.rendering.hancom_desktop_lock`만 쓴다(8.0.1부터 Windows에서도 실제로 잠근다). 렌더 워커·render-pdf CLI·
+# WindowsComOracle·MCP 도구가 모두 이 사용자별 잠금을 쥔다 — macOS `$TMPDIR/hwpx-hancom-gui-<uid>.lock`의 flock, Windows
+# `%LOCALAPPDATA%\hwpx-automation\hwpx-hancom-gui-<사용자>.lock`의 첫 바이트 msvcrt 잠금. 같은 스레드는 중첩해 들어가고(이 엔진이
+# 쥔 채 부르는 WindowsComOracle도 그대로 들어간다), 다른 스레드·프로세스는 wait초까지 기다리며, 예외로 나가도 놓는다. 잠금을 쥔
+# 채 render-pdf CLI나 렌더 워커를 하위 프로세스로 부르면 그쪽이 차례를 못 얻으니(hancom-busy) 이 엔진은 오라클을 프로세스 안에서 부른다.
 HANCOM_LOCK_WAIT = 1800.0  # 초 — 다른 세션의 긴 조판(렌더 여러 번)을 기다릴 만큼, 영원히는 아니게
-_LOCK_POLL = 0.25
-_held = threading.local()  # 이 프로세스(스레드)가 이미 쥐었으면 다시 잡지 않는다 — 같은 파일의 두 번째 잠금은 스스로를 막는다
-# Windows에는 upstream 데스크톱 잠금이 없다 — COM은 렌더마다 한컴을 따로 띄우므로 upstream CLI는 잠그지 않는다. 엔진 렌더끼리
-# 한 번에 하나씩 돌도록 사용자 임시 폴더의 이 파일에 잠금을 건다(계약은 macOS와 같다: 기한을 넘으면 HancomBusy, 같은 스레드는 중첩).
-_WINDOWS_LOCK_NAME = "hwpx-school-hancom.lock"
-
-
-def _lock_path() -> Path:
-    if sys.platform == "win32":
-        return Path(tempfile.gettempdir()) / _WINDOWS_LOCK_NAME
-    from hwpx_automation.office.rendering.mac_session import _gui_lock_path
-
-    return _gui_lock_path()
-
-
-def _try_lock(handle) -> bool:
-    """잠금을 한 번 시도한다(기다리지 않는다). 잡으면 True — macOS·Linux는 flock, Windows는 첫 바이트 msvcrt 잠금."""
-    if sys.platform == "win32":
-        import msvcrt
-
-        handle.seek(0)
-        try:
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            return False
-        return True
-    import fcntl
-
-    try:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return False
-    return True
-
-
-def _unlock(handle) -> None:
-    if sys.platform == "win32":
-        import msvcrt
-
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        return
-    import fcntl
-
-    fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 @contextmanager
 def hancom_lock(wait: float | None = None):
-    """한컴을 여는·저장하는·렌더하는 동안 공용 잠금을 쥔다. 다른 쪽이 쥐고 있으면 wait초(기본 HANCOM_LOCK_WAIT)까지
-    기다리고, 넘으면 HancomBusy. 이미 이 스레드가 쥐고 있으면 그대로 지나간다(중첩)."""
-    if getattr(_held, "depth", 0):
-        _held.depth += 1
-        try:
-            yield
-        finally:
-            _held.depth -= 1
-        return
+    """한컴을 여는·저장하는·렌더하는 동안 automation 공개 데스크톱 잠금을 쥔다. 다른 쪽이 쥐고 있으면 wait초(기본
+    HANCOM_LOCK_WAIT)까지 기다리고, 넘으면 HancomBusy(RenderUnavailable). 이미 이 스레드가 쥐고 있으면 그대로 지나간다(중첩)."""
+    from hwpx_automation.office.rendering import HancomBusy as _바쁨
+    from hwpx_automation.office.rendering import hancom_desktop_lock
+
     wait = HANCOM_LOCK_WAIT if wait is None else wait
-    path = _lock_path()
-    deadline = time.monotonic() + wait
-    with open(path, "a") as handle:
-        while not _try_lock(handle):
-            if time.monotonic() >= deadline:
-                raise HancomBusy(f"다른 작업이 한컴 데스크톱 잠금을 {wait:g}초 넘게 쥐고 있다 — 기다렸다 다시 한다: {path}")
-            time.sleep(_LOCK_POLL)
-        _held.depth = 1
+    with ExitStack() as stack:
         try:
-            yield
-        finally:
-            _held.depth = 0
-            _unlock(handle)
+            stack.enter_context(hancom_desktop_lock(wait=wait))
+        except _바쁨 as e:  # 잡을 때의 바쁨만 옮긴다 — 잠금 안에서 난 오류는 그대로 올라간다
+            raise HancomBusy(f"다른 작업이 한컴 데스크톱 잠금을 {wait:g}초 넘게 쥐고 있다 — 기다렸다 다시 한다 ({e})") from e
+        yield
 
 
 def _oracle(oracle=None):
-    """렌더 오라클 — 넘겨받은 것, 아니면 이 PC의 실한컴(Windows COM, 그다음 macOS 한글 앱)."""
+    """렌더 오라클 — 넘겨받은 것, 아니면 automation 공개 resolve_oracle이 고른 이 PC의 실한컴(Windows COM, 그다음 macOS 한글 앱).
+    닿는 한컴이 없으면(구조 전용 HWPX_ORACLE_STRUCTURAL_ONLY 포함) RenderUnavailable."""
     if oracle is not None:
         return oracle
-    from hwpx_automation.office.rendering.oracle import MacHancomOracle, WindowsComOracle
+    from hwpx_automation.office.rendering import NullOracle, resolve_oracle
 
-    for backend in (WindowsComOracle, MacHancomOracle):
-        o = backend(timeout=300.0)
-        if o.available():
-            return o
-    raise RenderUnavailable("실한컴 오라클을 쓸 수 없다(Windows: 한글 COM 등록 · macOS: Hancom Office HWP.app과 자동화 권한 확인)")
-
-
-_앱 = "Hancom Office HWP"
-_창_수 = f'tell application "System Events" to count windows of process "{_앱}"'
+    o = resolve_oracle(timeout=300.0)
+    if isinstance(o, NullOracle):
+        raise RenderUnavailable("실한컴 오라클을 쓸 수 없다(Windows: 한글 COM 등록 · macOS: Hancom Office HWP.app과 자동화 권한 확인)")
+    return o
 
 
-def launch_hancom(*, wait: float = 40.0) -> bool:
-    """macOS: 한컴을 띄우고 창이 뜰 때까지(최대 wait초) 기다린다 — 앱이 안 떠 있으면 render_pdf가 -1700으로 None을 낸다(09-23 실측).
-    Windows: COM이 렌더마다 한컴을 띄우므로 할 일이 없다."""
-    if sys.platform != "darwin":
-        return True
-    deadline = time.time() + wait
-
-    def 실행(args: list[str]):
-        """호출마다 timeout — 멈춘 System Events 호출이 wait 기한을 넘겨 붙잡지 못하게."""
-        try:
-            return subprocess.run(args, capture_output=True, text=True, check=False,
-                                  timeout=max(0.1, min(10.0, deadline - time.time())))
-        except subprocess.TimeoutExpired:
-            return None
-
-    실행(["open", "-a", _앱])
-    while time.time() < deadline:
-        r = 실행(["osascript", "-e", _창_수])
-        if r is not None and r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0:
-            return True
-        time.sleep(1.0)
-    return False
+def _stop_reason(o) -> str | None:
+    """다시 해도 같은 결과인 실패 — automation 오라클이 알려 준 거부(last_refusal: 한컴이 문서를 거부하고 경고창을 닫았다)나
+    멈춤(last_hang: 한컴이 바쁜 채 답하지 않는다, 사용자가 한컴을 다시 시작해야 한다). 렌더 워커도 이 둘(HANCOM_REFUSED·
+    HANCOM_HUNG)은 다시 하지 않고, 그 밖의 렌더 실패(HANCOM_RENDER_FAILED)만 다시 할 수 있다고 본다. 없으면 None."""
+    refusal = getattr(o, "last_refusal", None)
+    if refusal is not None:
+        return f"한컴이 문서를 거부했다: {refusal or '(경고 글 없음)'}"
+    hang = getattr(o, "last_hang", None)
+    if hang is not None:
+        return f"한컴이 멈춘 것 같다 — 한컴을 다시 시작해야 한다: {hang}"
+    return None
 
 
 def check_package(hwpx: Path) -> None:
@@ -234,20 +162,22 @@ def restore_paper(pdf: Path, paper: tuple[float, float]) -> bool:
     return changed
 
 
-def render(hwpx: Path, out_dir: Path, *, oracle=None, dpi: int = 110, launch=launch_hancom) -> RenderResult:
+def render(hwpx: Path, out_dir: Path, *, oracle=None, dpi: int = 110) -> RenderResult:
+    """한컴은 automation 오라클이 띄운다(macOS 렌더 스크립트의 `open -a`, Windows COM) — 이 엔진은 앱을 따로 띄우지 않는다.
+    렌더가 실패하면 거부·멈춤(_stop_reason)이 아닐 때만 잠금 안에서 한 번 더 한다(렌더 워커의 다시 하기 정책과 같다)."""
     hwpx, out_dir = Path(hwpx), Path(out_dir)
     check_package(hwpx)
     out_dir.mkdir(parents=True, exist_ok=True)
     pdf = out_dir / (hwpx.stem + ".pdf")
     t0 = time.time()
     o = _oracle(oracle)
-    with hancom_lock():  # 한컴을 띄우고 렌더하는 동안만 — 쪽 PNG는 잠금 밖에서
+    with hancom_lock():  # 한컴이 렌더하는 동안만 — 쪽 PNG는 잠금 밖에서
         got = o.render_pdf(str(hwpx.resolve()), str(pdf.resolve()))
-        if not got or not pdf.exists():
-            launch()  # 한 번만: 한컴을 띄우고 다시 시도
+        if (not got or not pdf.exists()) and _stop_reason(o) is None:
             got = o.render_pdf(str(hwpx.resolve()), str(pdf.resolve()))
     if not got or not pdf.exists():
-        raise RenderUnavailable(f"렌더 실패: {hwpx}")
+        reason = _stop_reason(o)
+        raise RenderUnavailable(f"렌더 실패: {hwpx}" + (f" — {reason}" if reason else ""))
     paper = hwpx_paper(hwpx)
     if paper is not None:
         restore_paper(pdf, paper)  # Windows 한컴이 다른 용지(A4)에 맞춰 줄여 저장했으면 hwpx 용지로 되돌린다

@@ -226,11 +226,12 @@ def hancom_lines(hwpx: Path, work: Path, *, oracle=None) -> dict[Key, Lines]:
     """hwpx 사본을 한컴에서 열어 저장(줄 캐시를 한컴이 다시 쓴다)한 뒤 읽는다. 원본은 건드리지 않는다.
 
     사본 이름은 매번 새 무작위 이름이다(재시도 포함) — 한컴에 같은 이름의 문서가 열려 있으면 열기가 실패한다.
-    한컴에 넘기기 전에 꾸러미를 검사한다(render.check_package). 한 번 실패하면 새 사본으로 한 번 더 한다.
+    한컴에 넘기기 전에 꾸러미를 검사한다(render.check_package). 저장은 렌더와 같은 공개 데스크톱 잠금(render.hancom_lock) 안에서
+    한다. 한 번 실패하면 새 사본으로 한 번 더 한다 — 오라클이 거부·멈춤을 알렸으면(render._stop_reason) 다시 하지 않는다.
     """
     import secrets
 
-    from .render import RenderUnavailable, _oracle, check_package, hancom_lock
+    from .render import RenderUnavailable, _oracle, _stop_reason, check_package, hancom_lock
 
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -248,6 +249,9 @@ def hancom_lines(hwpx: Path, work: Path, *, oracle=None) -> dict[Key, Lines]:
             saved = refresh(str(copy.resolve()))
         if saved:
             return read_lines(copy)
+        reason = _stop_reason(o)
+        if reason is not None:  # 거부·멈춤은 다시 해도 같다
+            raise RenderUnavailable(f"한컴 저장(줄 캐시) 실패: {copy} — {reason}")
     raise RenderUnavailable(f"한컴 저장(줄 캐시) 실패(2회): {copy}")
 
 
