@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "python-hwpx>=7.0,<8",
-  "python-hwpx-automation[oracle]>=8.0,<9",
+  "python-hwpx-automation[oracle]>=8.0.1,<9",
   "packaging>=23",
   "pillow>=10",
 ]
@@ -22,5 +22,4 @@ packages = ["exam_kit"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning"]
-markers = ["render: 실한컴 렌더가 필요한 테스트(오라클 픽스처를 쓰면 conftest가 붙인다) — 빼려면 -m \"not render\"",
-           "real_lock: 공용 한컴 잠금 경로를 테스트 잠금으로 바꾸지 않는다(경로만 보고 잠그지 않는 테스트)"]
+markers = ["render: 실한컴 렌더가 필요한 테스트(오라클 픽스처를 쓰면 conftest가 붙인다) — 빼려면 -m \"not render\""]

@@ -6,8 +6,9 @@ import exam_kit
 
 
 def test_런타임_범위():
-    # pyproject 핀(python-hwpx>=7.0,<8 · python-hwpx-automation>=8.0,<9)과 같게.
-    assert Version("8.0") <= Version(version("python-hwpx-automation")) < Version("9")
+    # pyproject 핀(python-hwpx>=7.0,<8 · python-hwpx-automation>=8.0.1,<9)과 같게 — 8.0.1부터 공개 hancom_desktop_lock이
+    # Windows에서도 잠근다(hwpx-school#19).
+    assert Version("8.0.1") <= Version(version("python-hwpx-automation")) < Version("9")
     assert Version("7.0") <= Version(version("python-hwpx")) < Version("8")
     assert exam_kit.__version__ == "0.1.0"
 

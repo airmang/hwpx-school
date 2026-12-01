@@ -67,13 +67,18 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(autouse=True)
 def _한컴_잠금_격리(request, tmp_path_factory, monkeypatch):
-    """실한컴 렌더 테스트(render 표지)가 아니면 공용 한컴 잠금 대신 테스트 전용 잠금 파일을 쓴다 — 가짜 오라클 테스트가
-    다른 세션의 실제 렌더를 기다리거나 막지 않게. 실렌더 테스트는 upstream 공용 잠금을 그대로 쥔다."""
-    if request.node.get_closest_marker("render") is None and request.node.get_closest_marker("real_lock") is None:
-        import exam_kit.render as r
+    """실한컴 렌더 테스트(render 표지)가 아니면 공용 한컴 잠금 대신 테스트 전용 폴더의 잠금을 쓴다 — 가짜 오라클 테스트가
+    다른 세션의 실제 렌더를 기다리거나 막지 않게. 실렌더 테스트는 upstream 공용 잠금을 그대로 쥔다.
 
-        path = tmp_path_factory.mktemp("잠금") / "hancom.lock"
-        monkeypatch.setattr(r, "_lock_path", lambda: path)
+    잠금은 automation 공개 hancom_desktop_lock이고 그 자리는 automation 문서(docs/render-pdf.md)가 정한 대로 Windows
+    `%LOCALAPPDATA%\\hwpx-automation\\…`, macOS `$TMPDIR/…`(tempfile.gettempdir())다 — 사설 경로 함수를 바꿔 끼우지 않고
+    그 두 자리를 테스트 폴더로 돌린다. 하위 프로세스에 같은 잠금을 쥐게 하는 시험은 LOCALAPPDATA·TMPDIR·TEMP·TMP를 이 폴더로 넘긴다."""
+    if request.node.get_closest_marker("render") is None:
+        import tempfile
+
+        folder = tmp_path_factory.mktemp("잠금")
+        monkeypatch.setenv("LOCALAPPDATA", str(folder))
+        monkeypatch.setattr(tempfile, "tempdir", str(folder))
 
 
 @pytest.fixture(scope="session")
