@@ -73,7 +73,7 @@ tests/             pytest — 픽스처는 합성 문항만(fixtures/*.md, 그�
 
 ## 버전 올리기
 
-`python-hwpx`(`>=7.0,<8`)·`python-hwpx-automation`(`[oracle]>=8.0,<9`)은 범위 지정이고 재현성은 `uv.lock`이 진다. `==` 고정은 쓰지 않는다.
+`python-hwpx`(`>=7.0,<8`)·`python-hwpx-automation`(`[oracle]>=8.0.1,<9`)은 범위 지정이고 재현성은 `uv.lock`이 진다. `==` 고정은 쓰지 않는다. automation 하한 8.0.1은 공개 데스크톱 잠금 `hancom_desktop_lock`이 Windows에서도 실제로 잠그기 시작한 판이다(아래 "한컴 잠금").
 
 1. `uv lock --upgrade-package python-hwpx-automation` → `uv sync`
 2. `uv run pytest -q -m "not render"` 전부 통과 + 렌더 테스트 2~3개(한 번에 하나)
@@ -81,3 +81,13 @@ tests/             pytest — 픽스처는 합성 문항만(fixtures/*.md, 그�
 4. `uv.lock`만 pathspec으로 커밋하고 보고서에 버전을 적는다.
 
 렌더 런타임(플러그인의 oracle 환경)은 프로젝트 환경과 따로 움직인다 — 렌더 문제를 보고할 때 두 버전을 함께 적는다.
+
+## 한컴 잠금
+
+한컴은 데스크톱에 하나라 두 작업이 동시에 몰면 서로 깨진다(macOS: 같은 메뉴·저장 창, Windows: COM이 다른 쪽이 띄운 자동화 한글에 붙고 끝에 `Quit()`로 닫는다). `render.render`(PDF 렌더)와 `fit.hancom_lines`(줄 캐시 재저장)는 python-hwpx-automation의 공개 `hwpx_automation.office.rendering.hancom_desktop_lock` 하나만 쥔다(`render.hancom_lock`). 렌더 워커·`render-pdf` CLI·`WindowsComOracle`·MCP 도구도 같은 사용자별 잠금을 쥔다.
+
+- 자리: macOS `$TMPDIR/hwpx-hancom-gui-<uid>.lock`(POSIX flock), Windows `%LOCALAPPDATA%\hwpx-automation\hwpx-hancom-gui-<사용자>.lock`(첫 바이트 `msvcrt` 잠금). automation이 정하고 엔진은 경로를 만지지 않는다.
+- 같은 스레드는 중첩해 들어간다 — 엔진이 쥔 채 부르는 `WindowsComOracle`도 그대로 들어간다. 다른 스레드·프로세스는 `HANCOM_LOCK_WAIT`(30분)까지 기다리고 넘으면 `HancomBusy`(`RenderUnavailable`). 예외로 나가도 놓는다.
+- 엔진은 오라클을 프로세스 안에서 부른다. 잠금을 쥔 채 `render-pdf`나 렌더 워커를 하위 프로세스로 부르면 그쪽이 차례를 못 얻는다(`hancom-busy`).
+- 한컴은 automation 렌더가 띄운다(macOS 렌더 스크립트, Windows COM). 엔진은 앱을 따로 띄우지 않고 남의 창을 닫지 않는다. 렌더·저장이 실패하면 한 번만 더 한다. 다만 오라클이 거부(`last_refusal`)나 멈춤(`last_hang`)을 알렸으면 다시 하지 않고 그 사유를 실어 멈춘다(렌더 워커가 `HANCOM_REFUSED`·`HANCOM_HUNG`을 다시 하지 않는 것과 같다).
+- 시험은 conftest가 잠금 자리(`LOCALAPPDATA`·임시 폴더)를 시험 폴더로 돌려, 가짜 오라클 시험이 실제 렌더와 부딪치지 않는다.
