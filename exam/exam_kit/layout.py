@@ -554,6 +554,49 @@ class _Loop:
             k, j = prev, j - 1
         return plan
 
+    def lift_tops(self, rr, lay, rounds: int = 4):
+        """flow — 단 맨 위 간격 빼 보기. 한글은 단 맨 위 문단에도 앞 간격(문항 간격)을 준다. 그래서 간격이 없으면 앞 단 맨 위에
+        들어갈 문항이 그 간격만큼 넘쳐 다음 쪽 맨 위로 밀린다. 단 맨 위에 선 문항(지시된 나눔·이어진 줄 아래는 빼고)의 간격을
+        한꺼번에 0으로 두고 다시 렌더한다. 그 문항이 여전히 어느 단의 맨 위면 0을 둔다(앞 단으로 올라갔으면 그 자리에 선다).
+        단 중간으로 들어갔으면 간격을 되돌린다 — 문항 사이 간격은 지켜야 한다. 되돌린 문항은 다시 해 보지 않는다."""
+        starts = group_starts(self.doc)
+        tried: set[int] = set()
+        for _ in range(rounds):
+            places = head_places(lay)
+            split_cols = {(p, c) for p, c, _ in splits(rr.pdf, self.kit)}
+            first = {}
+            for k, pc in enumerate(places):
+                first.setdefault(pc, k)
+            cands = [k for pc, k in first.items() if k > 0 and k not in tried and pc not in split_cols
+                     and not self.is_pinned(starts[k])]
+            if not cands:
+                break
+            ps = self.ps
+            orig = {k: ps[starts[k]].para_pr_id_ref for k in cands}
+            changed = False
+            for k in cands:
+                changed |= self._set_prev(starts[k], orig[k], 0)
+            tried.update(cands)
+            if not changed:
+                continue
+            self.doc.sections[0].mark_dirty()
+            rr2, lay2 = self.render()
+            places2 = head_places(lay2)
+            split2 = {(p, c) for p, c, _ in splits(rr2.pdf, self.kit)}
+            first2 = {}
+            for k, pc in enumerate(places2):
+                first2.setdefault(pc, k)
+            back = [k for k in cands if first2.get(places2[k]) != k or places2[k] in split2]
+            if back:
+                ps = self.ps
+                for k in back:
+                    ps[starts[k]].para_pr_id_ref = orig[k]
+                self.doc.sections[0].mark_dirty()
+                rr, lay = self.render()
+            else:
+                rr, lay = rr2, lay2
+        return rr, lay
+
     def flow_pages(self, rr, lay, rounds: int = 12):
         """⓪f — 원고 지시 말고는 단·쪽 나눔을 모두 걷어 한글이 흐르게 둔 뒤, 잰 높이로 쪽 나눔을 계획해 박는다(plan_pages).
         그래도 쪽을 넘어 이어진 문항이 있으면 그 문항 머리에 쪽 나눔을 박는다(앞 쪽부터 하나씩, 재렌더). 같은 쪽 왼쪽 →
@@ -566,6 +609,7 @@ class _Loop:
         if changed:
             self.doc.sections[0].mark_dirty()
             rr, lay = self.render()
+        rr, lay = self.lift_tops(rr, lay)
         if not self.page_crossings(rr):
             # 흐름 그대로 쪽을 넘는 문항이 없다 — 차례가 정해진 문항을 앞에서부터 채운 배치가 이미 최소 쪽수다. 계획(합계
             # 높이 − FLOW_MARGIN)은 덩어리 경계를 몰라 빠듯한 쪽을 못 넣는다고 보고 나눔을 더해 쪽을 늘린다(12-02 6쪽 → 8쪽)

@@ -302,8 +302,17 @@ def test_렌더_번호_글리프와_분할(양식_hwpx, 오라클, tmp_path):
     assert len(heads) == 5  # (a) 번호가 문항당 한 번
     assert all(first_chunk_width(ln) < 25 for ln in heads), [round(first_chunk_width(ln), 1) for ln in heads]
     assert splits(r.pdf, kit) == []  # (f)
-    # 1번 머리가 관리박스 바로 아래(제출본 실측 y≈303pt — 줄 캐시가 남으면 ≈326pt)
-    assert heads[0].page == 1 and heads[0].col == 1 and heads[0].y0 < 312
+    # 1번 머리가 관리 구역 상자 아랫선 바로 아래 — 양식마다 상자 높이가 달라 y 고정값 대신 렌더의 아랫선에서 잰다
+    # (옛 양식 실측 y≈303pt, 줄 캐시가 남으면 한 줄 더 내려간다 ≈ +23pt)
+    import pymupdf
+
+    from exam_kit.geometry import column_lefts
+    assert heads[0].page == 1 and heads[0].col == 1
+    cl, w = column_lefts(kit)[0], kit.columns["width"] / 100.0
+    with pymupdf.open(str(r.pdf)) as pdf:
+        rules = [d["rect"].y1 for d in pdf[0].get_drawings() if d["rect"].height < 2 and d["rect"].width > w * 0.5
+                 and cl - 5 <= d["rect"].x0 <= cl + w and d["rect"].y1 < heads[0].y0]
+    assert rules and 0 < heads[0].y0 - max(rules) < 10, (heads[0].y0, max(rules, default=None))
 
 
 # ---- Task 23: 〈보기〉·자료 박스 -------------------------------------------------

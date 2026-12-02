@@ -822,3 +822,33 @@ def test_가짜_간격_나눔이_분할을_만들면_되돌린다(다섯, tmp_pa
     assert [n for n in s.notes if "고정 간격으로 되돌렸다" in n], s.notes
     assert all(_간격(saved, k) <= kit.question_gap for k in range(5))
     assert not splits(s.render.pdf, kit)
+
+
+def test_가짜_단_맨_위_간격_빼기로_앞_단에_올라간다(다섯, tmp_path):
+    """flow lift_tops: 3번이 간격 때문에 1쪽 오른쪽 단에 못 들어가 2쪽 맨 위로 밀렸다 — 간격을 빼면 1쪽 2단 맨 위에 선다."""
+    from exam_kit.layout import _Loop, head_places
+
+    kit, doc = 다섯
+    밀림 = [{1: _머리들(200, 400), 2: [("줄", 120)], "꼬리": False}, {1: _머리들(120, 300, 500), 2: [], "꼬리": True}]
+    올라감 = [{1: _머리들(200, 400), 2: _머리들(120), "꼬리": False}, {1: _머리들(120, 300), 2: [], "꼬리": True}]
+    fake = _가짜_렌더(kit, lambda d: 올라감 if _간격(d, 2) == 0 else 밀림)
+    loop = _Loop(doc, kit, tmp_path / "x.hwpx", tmp_path / "r", fake)
+    rr, lay = loop.render()
+    rr, lay = loop.lift_tops(rr, lay)
+    assert head_places(lay)[2] == (1, 2) and _간격(doc, 2) == 0
+    assert _간격(doc, 3) == 0  # 4번은 2쪽 1단 맨 위 그대로 — 간격 0이 맞다
+
+
+def test_가짜_단_맨_위_간격_빼기가_단_중간이면_되돌린다(다섯, tmp_path):
+    """간격을 빼자 3번이 앞 단 중간(2번 바로 뒤)에 붙었다 — 문항 사이 간격은 지켜야 하니 되돌린다."""
+    from exam_kit.layout import _Loop, head_places
+
+    kit, doc = 다섯
+    처음 = [{1: _머리들(200, 400), 2: [], "꼬리": False}, {1: _머리들(120, 300, 500), 2: [], "꼬리": True}]
+    붙음 = [{1: _머리들(200, 400, 700), 2: [], "꼬리": False}, {1: _머리들(120, 300), 2: [], "꼬리": True}]
+    fake = _가짜_렌더(kit, lambda d: 붙음 if _간격(d, 2) == 0 else 처음)
+    loop = _Loop(doc, kit, tmp_path / "x.hwpx", tmp_path / "r", fake)
+    before = _간격(doc, 2)
+    rr, lay = loop.render()
+    rr, lay = loop.lift_tops(rr, lay)
+    assert head_places(lay)[2] == (2, 1) and _간격(doc, 2) == before > 0
