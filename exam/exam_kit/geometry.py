@@ -593,3 +593,55 @@ def group_extents(pdf: Path, kit: Kit, set_first: set[int] = frozenset()) -> lis
                 segs.append((key[0], key[1], start, max(ys)))
         out.append(Extent(tuple(segs) or ((p, c, y0, y0),)))
     return out
+
+
+CHUNK_MIN = 20.0  # pt — 이보다 낮은 덩어리는 단 넘김 자리 앞뒤 틈(다음 단 맨 위 여백)이라 다음 덩어리에 붙인다
+
+
+def group_chunks(pdf: Path, kit: Kit, ext: list[Extent], table_answers: set[int] = frozenset()) -> list[list[float]]:
+    """flow 덩어리 — 문항마다 단을 넘길 수 있는 자리로 자른 높이(pt) 목록. 자리 = 문항 안 둘째 개체 블록(박스·표·그림)부터
+    그 윗끝(compose._flow_points: 발문은 첫 개체와, 답지는 마지막 개체와 붙는다). 개체는 세로 테두리선(높이 15pt 넘는 가는
+    선)·그림의 세로 구간을 겹치는 것끼리 묶어 잰다. 단을 넘어 나뉜 조각의 둘째 조각부터는 조각 윗끝도 자리다.
+    table_answers(0부터) = 답지가 표(답항표)인 문항 — 마지막 개체는 답지라 자리가 아니다."""
+    lefts = column_lefts(kit)
+    w = kit.columns["width"] / 100.0
+    objs: dict[tuple[int, int], list[list[float]]] = {}
+    with pymupdf.open(str(pdf)) as doc:
+        for pno, page in enumerate(doc, 1):
+            top = page_body_top(page, kit)
+            rects = [pymupdf.Rect(i["bbox"]) for i in page.get_image_info()] + \
+                    [d["rect"] for d in page.get_drawings() if d["rect"].width < 2 and d["rect"].height > 15]
+            for ci, cl in enumerate(lefts, 1):
+                iv = sorted((r.y0, r.y1) for r in rects if cl - 2 <= r.x0 and r.x1 <= cl + w + 2 and r.y0 >= top)
+                merged: list[list[float]] = []
+                for a, b in iv:
+                    if merged and a <= merged[-1][1] + 1.0:
+                        merged[-1][1] = max(merged[-1][1], b)
+                    else:
+                        merged.append([a, b])
+                objs[(pno, ci)] = merged
+    out = []
+    for k, e in enumerate(ext):
+        raw: list[float] = []
+        for si, (p, c, y0, y1) in enumerate(e.segments):
+            inside = [o for o in objs.get((p, c), []) if y0 - 0.5 <= o[0] and o[1] <= y1 + 0.5]
+            if k in table_answers and si == len(e.segments) - 1 and inside:
+                inside = inside[:-1]
+            cuts = [o[0] for o in (inside[1:] if si == 0 else inside) if o[0] > y0 + 1]
+            edges = [y0, *cuts, y1]
+            raw += [b - a for a, b in zip(edges, edges[1:])]
+        chunks: list[float] = []
+        carry = 0.0
+        for h in raw:
+            if h < CHUNK_MIN and chunks is not None:
+                carry += h
+                continue
+            chunks.append(h + carry)
+            carry = 0.0
+        if carry:
+            if chunks:
+                chunks[-1] += carry
+            else:
+                chunks.append(carry)
+        out.append(chunks or [e.height])
+    return out

@@ -852,3 +852,21 @@ def test_가짜_단_맨_위_간격_빼기가_단_중간이면_되돌린다(다�
     rr, lay = loop.render()
     rr, lay = loop.lift_tops(rr, lay)
     assert head_places(lay)[2] == (2, 1) and _간격(doc, 2) == before > 0
+
+
+def test_flow_fits_덩어리_흐름_모의():
+    """flow_fits: 왼쪽 단에 쌓다가 덩어리가 넘치면 그 덩어리부터 오른쪽 단, 단 맨 위 문항은 간격 없이."""
+    from exam_kit.layout import flow_fits
+
+    tops, lims = (100.0, 100.0), (900.0, 900.0)
+    # 왼쪽 단: 300 + 25 + 400 = 825 ≤ 894 → 두 문항 / 셋째 문항 첫 덩어리 200은 오른쪽 단 맨 위(간격 없이)
+    assert flow_fits([[300.0], [400.0], [200.0, 500.0]], tops, lims, 25.0)
+    # 둘째 문항의 둘째 덩어리가 왼쪽 단을 넘어 오른쪽 단으로 이어진다(이어진 단 맨 위 여유 FLOW_CONT 포함)
+    assert flow_fits([[500.0], [200.0, 300.0]], tops, lims, 25.0)
+    # 오른쪽 단까지 넘치면 이 쪽에 안 들어간다
+    assert not flow_fits([[700.0], [700.0], [100.0]], tops, lims, 25.0)
+    # 한 덩어리가 단보다 길면 안 들어간다
+    assert not flow_fits([[850.0]], tops, lims, 25.0)
+    # 꼬리 박스 자리 — 오른쪽 단 한계가 낮으면 같은 문항들이 안 들어간다
+    assert flow_fits([[700.0], [700.0]], tops, lims, 25.0)
+    assert not flow_fits([[700.0], [700.0]], tops, (900.0, 700.0), 25.0)

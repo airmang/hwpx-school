@@ -46,6 +46,7 @@ from .geometry import (
     PageLayout,
     body_bottom,
     column_lines,
+    group_chunks,
     group_extents,
     is_head,
     measure,
@@ -59,7 +60,35 @@ from .slots import fill_total_pages, pages_filled, read_total_pages
 from .verify import question_heads
 
 GAPS = ("fixed", "distribute")
-FLOW_MARGIN = 30.0  # pt — flow 쪽 계획에서 쪽마다 남겨 두는 여유(단 넘김 자리에서 블록이 통째로 넘어가는 몫)
+FLOW_MARGIN = 6.0  # pt — flow 쪽 계획에서 단마다 남겨 두는 여유(잰 높이와 다시 렌더한 높이의 차이 몫)
+FLOW_CONT = 11.0  # pt — 단을 넘어 이어진 덩어리가 다음 단 맨 위에서 더 차지하는 몫(개체 앞 여백, 실측 4~11pt)
+
+
+def flow_fits(groups: list[list[float]], tops: tuple[float, float], lims: tuple[float, float], gap: float,
+              margin: float = FLOW_MARGIN, cont: float = FLOW_CONT) -> bool:
+    """한 쪽 흐름 모의 — 문항(덩어리 높이 목록)을 차례로 왼쪽 단에 쌓고, 덩어리가 단 한계(lims − margin)를 넘으면 그
+    덩어리부터 오른쪽 단 맨 위로. 문항 첫 덩어리(발문 + 첫 개체)가 안 들어가면 문항째 오른쪽 단으로. 단 맨 위 문항은
+    간격 없이(lift_tops·zero_tops), 그 밖의 문항 머리 앞에는 gap. 오른쪽 단에서 넘치면 이 쪽에 안 들어간다."""
+    col, y = 0, tops[0]
+    for i, ch in enumerate(groups):
+        y0 = y if (i == 0 or y == tops[col]) else y + gap
+        if y0 + ch[0] > lims[col] - margin:
+            if col == 1:
+                return False
+            col, y0 = 1, tops[1]
+            if y0 + ch[0] > lims[1] - margin:
+                return False
+        y = y0 + ch[0]
+        for c in ch[1:]:
+            if y + c <= lims[col] - margin:
+                y += c
+                continue
+            if col == 1:
+                return False
+            col, y = 1, tops[1] + cont + c
+            if y > lims[1] - margin:
+                return False
+    return True
 PACKS = ("balanced", "greedy", "flow")  # 단 나눔: 최소 쪽수에서 고르게(⓪'') · 앞에서부터 흐르는 대로 · 문항이 같은 쪽 오른쪽 단으로 이어짐(⓪f)
 DIST_SAFETY = LINE_PT * 0.5 + 1.0  # 글리프 아래끝 ~ 줄 아래끝(160% 줄의 남는 폭) — 나눌 공간에서 뺀다
 SQUEEZE_SAFETY = 50                # 간격 줄이기 여유(HWPUNIT) — 계산한 만큼보다 0.5pt 더 줄인다
@@ -490,9 +519,9 @@ class _Loop:
         return sorted({p for p, c, _ in splits(rr.pdf, self.kit) if c == 1 and p > first})
 
     def plan_pages(self, rr, lay, forbidden: frozenset = frozenset()) -> list[int] | None:
-        """flow 쪽 나눔 계획 — 묶음 k가 앉을 쪽 번호(0부터). 한 쪽 = 두 단을 이어 쓴 높이(왼쪽 단 한계 + 오른쪽 단 한계).
-        쪽수가 가장 적은 배치 가운데 마지막 쪽을 뺀 쪽마다 남는 높이의 제곱합이 가장 작은 것(동적 계획법). 단 넘김 자리에서
-        블록이 통째로 넘어가 생기는 빈자리는 미리 알 수 없어 쪽마다 FLOW_MARGIN을 남긴다 — 그래도 넘치면 flow_pages가 고친다."""
+        """flow 쪽 나눔 계획 — 묶음 k가 앉을 쪽 번호(0부터). 한 쪽에 들어가는지는 덩어리 단위 흐름 모의(flow_fits —
+        렌더에서 잰 group_chunks)로 본다. 쪽수가 가장 적은 배치 가운데 마지막 쪽을 뺀 쪽마다 남는 높이의 제곱합이 가장
+        작은 것(동적 계획법). 모의와 렌더가 어긋나 넘치면 flow_pages가 그 쪽 묶음을 막고 다시 계획한다."""
         starts = group_starts(self.doc)
         heads = question_heads(self.doc)
         n = len(starts)
@@ -504,20 +533,27 @@ class _Loop:
             self.notes.append(f"흐름 배치: 렌더에서 잰 묶음 {len(ext)}개 ≠ 문항 {n}개 — 계획 없이 흐르게 둔다")
             return None
         h = [e.height for e in ext]
+        table_answers = set()
+        if self.scan is not None and self.kit.typeset.get("answer_table_style") != "tabs":
+            table_answers = {k for k, x in enumerate(self.scan.questions) if any(b.kind == "답항표" for b in x.blocks)}
+        chunks = group_chunks(rr.pdf, self.kit, ext, table_answers)
         gaps = [b.top[2] - a.segments[-1][3] for a, b in zip(ext, ext[1:]) if a.segments[-1][:2] == b.top[:2]]
         gap = sorted(gaps)[len(gaps) // 2] if gaps else self.kit.question_gap / 100.0 + LINE_PT - 11.0
-        lead = 2.0 + self.kit.question_gap / 100.0
         fp = self.kit.front_pages
         page_top = {c.page: c.top for p in lay for c in p.columns}
-        other = page_top.get(fp + 2, page_top.get(fp + 1)) + lead
+        other = page_top.get(fp + 2, page_top.get(fp + 1)) + 2.0  # 단 맨 위 문항은 간격 0(lift_tops·zero_tops)
         limit, tail_limit = body_bottom(self.kit) - DIST_SAFETY, _limit(self.kit)
-        first_cols = (limit - ext[0].top[2], limit - (page_top[fp + 1] + 2.0))  # 1쪽: 왼쪽은 관리 구역 아래 첫 문항부터
+        first_tops = (ext[0].top[2], page_top[fp + 1] + 2.0)  # 1쪽: 왼쪽은 관리 구역 아래 첫 문항부터
 
-        def cap(j: int, last: bool) -> float:
-            a, b = first_cols if j == 0 else (limit - other, limit - other)
-            if last:
-                b -= limit - tail_limit  # 꼬리 박스 자리
-            return a + b - FLOW_MARGIN
+        def tops(j: int) -> tuple[float, float]:
+            return first_tops if j == 0 else (other, other)
+
+        def lims(last: bool) -> tuple[float, float]:
+            return (limit, tail_limit if last else limit)  # 마지막 쪽 오른쪽 단은 꼬리 박스 위까지
+
+        def cap(j: int) -> float:
+            t = tops(j)
+            return 2 * limit - t[0] - t[1]
 
         pinned_page = {k for k, i in enumerate(starts) if k and self.is_pinned(i) and self.ps[i].page_break}
 
@@ -534,12 +570,13 @@ class _Loop:
                     if any(m in pinned_page for m in range(k + 1, b)):
                         break
                     last = b == n
-                    u = used(k, b)
-                    if u > cap(j, last):
-                        break
-                    if (k, b) in forbidden:  # 렌더해 보니 한 쪽에 안 들어간 묶음(블록이 통째로 단을 넘어간 몫)
+                    if not flow_fits(chunks[k:b], tops(j), lims(False), gap):
+                        break  # 더 담으면 더 안 들어간다
+                    if last and not flow_fits(chunks[k:b], tops(j), lims(True), gap):
+                        continue  # 꼬리 박스 자리
+                    if (k, b) in forbidden:  # 렌더해 보니 한 쪽에 안 들어간 묶음
                         continue
-                    c = cost + (0.0 if last else (cap(j, False) - u) ** 2)
+                    c = cost + (0.0 if last else (cap(j) - used(k, b)) ** 2)
                     if (b, j + 1) not in dp or c < dp[(b, j + 1)][0]:
                         dp[(b, j + 1)] = (c, k)
         ends = [(j, dp[(n, j)][0]) for (k, j) in dp if k == n]
@@ -612,7 +649,7 @@ class _Loop:
         rr, lay = self.lift_tops(rr, lay)
         if not self.page_crossings(rr):
             # 흐름 그대로 쪽을 넘는 문항이 없다 — 차례가 정해진 문항을 앞에서부터 채운 배치가 이미 최소 쪽수다. 계획(합계
-            # 높이 − FLOW_MARGIN)은 덩어리 경계를 몰라 빠듯한 쪽을 못 넣는다고 보고 나눔을 더해 쪽을 늘린다(12-02 6쪽 → 8쪽)
+            # 모의)은 잰 높이 근사라 빠듯한 쪽을 못 넣는다고 볼 수 있다 — 흐름이 이미 맞으면 건드리지 않는다(12-02 6쪽 → 8쪽 사고)
             return rr, lay
         rr0, lay0 = rr, lay  # 높이는 나눔 없는 흐름 렌더에서 한 번 잰다
         top_gap = {i: self.ps[i].para_pr_id_ref for i in starts}  # 쪽 머리에서 빠졌다 다시 돌아올 문항의 원래 간격
