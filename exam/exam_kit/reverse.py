@@ -133,7 +133,7 @@ def _수식_원고(eq) -> str:
     return f"${latex}$"
 
 
-def _run_text(run: Run, *, escape: bool = False) -> str:
+def _run_text(run: Run, *, escape: bool = False, br: bool = False) -> str:
     """run 글. 모르는 자식(도형·각주 등)은 조용히 버리지 않고 오류. 노랑 형광펜은 자리표(_펜)로 남긴다.
     수식은 원고 표기 `$LaTeX$`로. escape면 글의 달러 글자를 `\\$`로 쓴다(수식 표기와 겹치지 않게 — 코드 줄은 그대로)."""
     _check_run(run)
@@ -155,6 +155,8 @@ def _run_text(run: Run, *, escape: bool = False) -> str:
             buf.append("\t")
         elif item.name == "markpenBegin" and (item.attribute("color") or "").upper() == 노랑:
             buf.append(_펜)
+        elif br and item.name == "lineBreak":  # md 표 칸 안 줄바꿈 — 원고 `<br>`(compose.칸_토막)
+            buf.append("<br>")
         elif item.name in _공백_자식:
             buf.append(" ")
     return "".join(buf)
@@ -169,14 +171,14 @@ def _resolve_pens(s: str) -> str:
     return s
 
 
-def paragraph_text(p: Paragraph, underlined: set[str], *, floating_ok: bool = False) -> str:
+def paragraph_text(p: Paragraph, underlined: set[str], *, floating_ok: bool = False, br: bool = False) -> str:
     """문단 글: 탭 → `\\t`, 밑줄 run → `__…__`(앞뒤 공백은 밑줄 밖), 노랑 형광펜 → 원문자 앞 `*`.
     떠 있는 수식·점(그림 위 얹기)은 글이 아니다 — floating_ok(문항·세트 본문 문단)가 아니면 조용히 버리지 않고 멈춘다."""
     if not floating_ok and floats_in(p):
         raise ValueError("떠 있는 수식·점(그림 위 얹기)이 박스·표 안에 있다 — 문항 블록의 그림 위 얹기만 되돌린다")
     groups: list[list] = []  # [글, 밑줄?] — 이웃한 밑줄 run은 한 덩어리로
     for run in p.runs:
-        s = _run_text(run, escape=True)
+        s = _run_text(run, escape=True, br=br)
         ul = run.char_pr_id_ref in underlined and bool(s.replace(_펜, "").strip())
         if groups and groups[-1][1] == ul:
             groups[-1][0] += s
@@ -416,11 +418,26 @@ def classify_table(tbl: Table, underlined: set[str], *, boxes: dict | None = Non
                 raise ValueError(f"병합 칸이 있는 표 ({rows}×{cols}) — md 표로 옮길 수 없다")
             if any(_pics(p) or p.tables for p in _cell_paras(tc)):
                 raise ValueError(f"그림·표가 든 표 ({rows}×{cols}, 그림 자료표?) — 역변환하지 않는다")
-            row.append(" ".join(t for p in _cell_paras(tc) if (t := paragraph_text(p, underlined))))
+            texts = [t for p in _cell_paras(tc) if (t := paragraph_text(p, underlined, br=True))]
+            if tc.address == (0, 0) and len(texts) == 2 and _diagonal(tc):
+                row.append(f"{texts[1]}＼{texts[0]}")  # 대각선 머리 칸(compose.grid): 열 이름(오른쪽 위) 다음 행 이름(왼쪽 아래)
+            else:
+                row.append("<br>".join(texts))  # 칸 안 여러 문단·줄바꿈 = 원고 `<br>`
         md.append(row)
     lines = ["| " + " | ".join(r) + " |" for r in md]
     lines.insert(1, "|" + "---|" * len(md[0]))
     return "표", lines
+
+
+def _diagonal(tc: TableCell) -> bool:
+    """칸 테두리에 '\\' 대각선(hh:backSlash)이 그려지는가 — 문서 머리의 borderFill을 본다."""
+    try:
+        header = tc.table.section.document.headers[0].element
+    except (AttributeError, IndexError):
+        return False
+    bf = header.find(f".//{{*}}borderFill[@id='{tc.border_fill_id_ref}']")
+    sl = None if bf is None else bf.find("{*}backSlash")
+    return sl is not None and sl.get("type") not in (None, "NONE")
 
 
 def _cm(v: float) -> str:
