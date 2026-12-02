@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 from hwpx.errors import HwpxValueError
 
 from .frontmatter import FrontMatter
-from .kit import Kit, admin_tables
+from .kit import Kit, admin_paragraphs, admin_tables
 from .read import nested_raw, t_text, table_paragraphs
 
 _빨강 = "#FF0000"
@@ -63,6 +63,15 @@ def _unred(doc: HwpxDocument, run, *, upright: bool = False) -> None:
 
 
 def _field_value_runs(p0, field_id: str) -> list:
+    """p0 하나 또는 문단 목록(관리 구역 전체 — 유의 상자의 선택형·총쪽수 누름틀은 문단 1에 있다)."""
+    for top in (p0 if isinstance(p0, (list, tuple)) else [p0]):
+        got = _field_value_runs_one(top, field_id)
+        if got:
+            return got
+    return []
+
+
+def _field_value_runs_one(p0, field_id: str) -> list:
     """p0(과 그 안 문단)에서 id가 field_id인 누름틀 시작(fieldBegin)을 찾아, 그 run 다음부터 다음 컨트롤(=fieldEnd) 전까지
     글자가 있는 run들 — 그 필드가 화면에 보여주는 값. 없으면 [].
 
@@ -76,6 +85,10 @@ def _field_value_runs(p0, field_id: str) -> list:
                        == field_id for it in run.content):
                 continue
             값_run: list = []
+            # python-hwpx 7.0의 fill은 값을 fieldBegin이 든 run 안(begin과 end 사이 hp:t)에 쓴다 — 그 run이 빨강
+            # (선택형_문항수·선택형_만점·총쪽수)이면 값이 빨강으로 찍힌다(학교 검토 의견 '진하게, 검정색').
+            if _값_든_시작_run(run, field_id):
+                값_run.append(run)
             for nxt in runs[i + 1:]:
                 if any(it.container == "ctrl" for it in nxt.content):
                     break  # 다음 컨트롤(=fieldEnd)에 도달
@@ -83,6 +96,20 @@ def _field_value_runs(p0, field_id: str) -> list:
                     값_run.append(nxt)
             return 값_run
     return []
+
+
+def _값_든_시작_run(run, field_id: str) -> bool:
+    """run 안에서 id가 field_id인 fieldBegin 뒤, fieldEnd 전에 공백 아닌 글이 있는가."""
+    안 = False
+    for it in run.content:
+        if it.kind == "field_begin" and (it.attribute("id") or it.attribute("fieldid") or it.attribute("name")) == field_id:
+            안 = True
+        elif it.kind == "field_end":
+            if 안:
+                return False
+        elif 안 and it.container == "t" and it.kind == "text" and it.text.strip():
+            return True
+    return False
 
 
 def _t_첫_글(run, child_index: int) -> str:
@@ -361,12 +388,38 @@ def fill_slots(doc: HwpxDocument, kit: Kit, fm: FrontMatter, *, question_count: 
         # run 자체가 빨강인 슬롯(선택형_문항수·선택형_만점·총쪽수)은 채워도 빨강으로 남는다.
         # 방금 채운 슬롯만 손보고, 아직 안 채운(초안) 자리표시는 건드리지 않는다 — 빨강은
         # verify.py의 초안 경고가 쓰는 신호다.
-        for run in _field_value_runs(p0, fid):
+        for run in _field_value_runs(admin_paragraphs(doc, kit), fid):
             _unred(doc, run)
+    if fm.대상_목록 and "반_시작" in 채움 and "반_끝" in 채움:
+        _반_사이_쉼표(doc, kit, kit.slot_ids()["반_시작"])
     if kit.teacher_cell is not None:
         _fill_teacher(doc, kit, fm.출제교사)
     doc.sections[0].mark_dirty()
     return 채움
+
+
+_반_사이 = re.compile(r"^반\s*[~∼]")
+
+
+def _반_사이_쉼표(doc: HwpxDocument, kit: Kit, fid: str) -> None:
+    """반 목록 대상 — 반_시작 누름틀 끝 바로 뒤 양식 글 '반~'을 ','로('1,2,…,9' + ',' + '10' + '반').
+    못 찾으면 멈춘다(양식이 '[시작]반~[끝]반' 꼴이 아니면 목록을 쓸 수 없다). run의 XML 자식 차례로 본다
+    (hp:ctrl/hp:fieldEnd 다음 형제 hp:t)."""
+    def local(el) -> str:
+        return el.tag.rsplit("}", 1)[-1]
+
+    for top in admin_paragraphs(doc, kit):
+        for para in [top, *(place.paragraph for place in top.iter_paragraphs())]:
+            for run in para.runs:
+                kids = list(run.element)
+                for i, el in enumerate(kids):
+                    if local(el) == "ctrl" and any(local(c) == "fieldEnd" and c.get("beginIDRef") == fid for c in el):
+                        nxt = next((x for x in kids[i + 1:] if local(x) == "t"), None)
+                        if nxt is None or not _반_사이.match(nxt.text or ""):
+                            raise ValueError("대상 반 목록: 반_시작 누름틀 뒤에 양식 글 '반~'이 없다")
+                        nxt.text = _반_사이.sub(",", nxt.text, count=1)
+                        return
+    raise ValueError("대상 반 목록: 반_시작 누름틀 끝을 찾지 못했다")
 
 
 def _page_slots(kit: Kit) -> list[dict]:
@@ -408,6 +461,6 @@ def fill_total_pages(doc: HwpxDocument, kit: Kit, pages: int) -> None:
         return
     fid = kit.slots["총쪽수"]
     doc.fields.fill(str(pages), field_id=fid)
-    for run in _field_value_runs(doc.sections[0].paragraphs[0], fid):
+    for run in _field_value_runs(admin_paragraphs(doc, kit), fid):
         _unred(doc, run)
     doc.sections[0].mark_dirty()

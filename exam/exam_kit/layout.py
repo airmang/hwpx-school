@@ -59,7 +59,8 @@ from .slots import fill_total_pages, pages_filled, read_total_pages
 from .verify import question_heads
 
 GAPS = ("fixed", "distribute")
-PACKS = ("balanced", "greedy")  # 단 나눔: 최소 쪽수에서 고르게(⓪'') · 앞에서부터 흐르는 대로
+FLOW_MARGIN = 30.0  # pt — flow 쪽 계획에서 쪽마다 남겨 두는 여유(단 넘김 자리에서 블록이 통째로 넘어가는 몫)
+PACKS = ("balanced", "greedy", "flow")  # 단 나눔: 최소 쪽수에서 고르게(⓪'') · 앞에서부터 흐르는 대로 · 문항이 같은 쪽 오른쪽 단으로 이어짐(⓪f)
 DIST_SAFETY = LINE_PT * 0.5 + 1.0  # 글리프 아래끝 ~ 줄 아래끝(160% 줄의 남는 폭) — 나눌 공간에서 뺀다
 SQUEEZE_SAFETY = 50                # 간격 줄이기 여유(HWPUNIT) — 계산한 만큼보다 0.5pt 더 줄인다
 
@@ -302,6 +303,7 @@ class _Loop:
         self.notes: list[str] = []
         self.kept_wraps: dict[int, int] = {}  # 접혔지만 그대로 둔 문항(눌러 둔 형·scan 없음) → 그 note의 notes 자리 — note는 한 번
         self.moved_from: set[tuple[int, int]] = set()  # 꼬리 자리 때문에 문항을 다음 쪽으로 넘겨 보낸 단(쪽, 단) — 나눔 제외
+        self.flow = False  # 단 나눔 flow — 같은 쪽 왼쪽 → 오른쪽 단 이어짐은 분할로 치지 않는다
 
     # ⓪ 접힌 답지
     def fix_wraps(self, rr, lay, rounds: int):
@@ -355,6 +357,12 @@ class _Loop:
         ps = self.ps
         self.pinned = [ps[i] for i in group_starts(self.doc)
                        if ps[i].column_break or ps[i].page_break]
+        changed = False
+        for i in group_starts(self.doc):  # 지시된 나눔 문단은 늘 단 맨 위 — 맨 위 간격을 처음부터 뺀다(zero_tops와 같은 일).
+            if self.is_pinned(i):           # 간격이 남은 채 렌더하면 단에 들어갈 문항이 그 간격만큼 넘쳐 밀린다(flow 12-02)
+                changed |= self._set_prev(i, ps[i].para_pr_id_ref, 0)
+        if changed:
+            self.doc.sections[0].mark_dirty()
 
     def is_pinned(self, index: int) -> bool:
         return self.ps[index] in self.pinned  # 문단 객체는 같은 문단 요소면 같다
@@ -474,6 +482,144 @@ class _Loop:
                 set_break(self.doc, i, "column" if col else "page" if page else None)
         self.notes.append("균형 배치: 계획한 단 나눔과 렌더 자리가 두 번 다 달라 원래 흐름으로 되돌렸다")
         return self.render()
+
+    # ⓪f 흐름 배치(flow)
+    def page_crossings(self, rr) -> list[int]:
+        """쪽을 넘어 이어진 문항이 있는 쪽 — 왼쪽 단 첫 줄이 이어진 줄(머리가 아님)인 쪽(본문 첫 쪽 제외)."""
+        first = self.kit.front_pages + 1
+        return sorted({p for p, c, _ in splits(rr.pdf, self.kit) if c == 1 and p > first})
+
+    def plan_pages(self, rr, lay, forbidden: frozenset = frozenset()) -> list[int] | None:
+        """flow 쪽 나눔 계획 — 묶음 k가 앉을 쪽 번호(0부터). 한 쪽 = 두 단을 이어 쓴 높이(왼쪽 단 한계 + 오른쪽 단 한계).
+        쪽수가 가장 적은 배치 가운데 마지막 쪽을 뺀 쪽마다 남는 높이의 제곱합이 가장 작은 것(동적 계획법). 단 넘김 자리에서
+        블록이 통째로 넘어가 생기는 빈자리는 미리 알 수 없어 쪽마다 FLOW_MARGIN을 남긴다 — 그래도 넘치면 flow_pages가 고친다."""
+        starts = group_starts(self.doc)
+        heads = question_heads(self.doc)
+        n = len(starts)
+        if n < 2:
+            return None
+        set_first = {k for k in range(n) if starts[k] != heads[k]}
+        ext = group_extents(rr.pdf, self.kit, set_first)
+        if len(ext) != n:
+            self.notes.append(f"흐름 배치: 렌더에서 잰 묶음 {len(ext)}개 ≠ 문항 {n}개 — 계획 없이 흐르게 둔다")
+            return None
+        h = [e.height for e in ext]
+        gaps = [b.top[2] - a.segments[-1][3] for a, b in zip(ext, ext[1:]) if a.segments[-1][:2] == b.top[:2]]
+        gap = sorted(gaps)[len(gaps) // 2] if gaps else self.kit.question_gap / 100.0 + LINE_PT - 11.0
+        lead = 2.0 + self.kit.question_gap / 100.0
+        fp = self.kit.front_pages
+        page_top = {c.page: c.top for p in lay for c in p.columns}
+        other = page_top.get(fp + 2, page_top.get(fp + 1)) + lead
+        limit, tail_limit = body_bottom(self.kit) - DIST_SAFETY, _limit(self.kit)
+        first_cols = (limit - ext[0].top[2], limit - (page_top[fp + 1] + 2.0))  # 1쪽: 왼쪽은 관리 구역 아래 첫 문항부터
+
+        def cap(j: int, last: bool) -> float:
+            a, b = first_cols if j == 0 else (limit - other, limit - other)
+            if last:
+                b -= limit - tail_limit  # 꼬리 박스 자리
+            return a + b - FLOW_MARGIN
+
+        pinned_page = {k for k, i in enumerate(starts) if k and self.is_pinned(i) and self.ps[i].page_break}
+
+        def used(a: int, b: int) -> float:
+            return sum(h[a:b]) + gap * (b - a - 1)
+
+        # dp[k][j]: 묶음 0..k-1을 쪽 0..j-1에 담았다
+        dp = {(0, 0): (0.0, None)}
+        for j in range(n):
+            for (k, jj), (cost, _) in list(dp.items()):
+                if jj != j or k >= n:
+                    continue
+                for b in range(k + 1, n + 1):
+                    if any(m in pinned_page for m in range(k + 1, b)):
+                        break
+                    last = b == n
+                    u = used(k, b)
+                    if u > cap(j, last):
+                        break
+                    if (k, b) in forbidden:  # 렌더해 보니 한 쪽에 안 들어간 묶음(블록이 통째로 단을 넘어간 몫)
+                        continue
+                    c = cost + (0.0 if last else (cap(j, False) - u) ** 2)
+                    if (b, j + 1) not in dp or c < dp[(b, j + 1)][0]:
+                        dp[(b, j + 1)] = (c, k)
+        ends = [(j, dp[(n, j)][0]) for (k, j) in dp if k == n]
+        if not ends:
+            return None
+        pages = min(j for j, _ in ends)
+        k, j, plan = n, pages, [0] * n
+        while j:
+            prev = dp[(k, j)][1]
+            for m in range(prev, k):
+                plan[m] = j - 1
+            k, j = prev, j - 1
+        return plan
+
+    def flow_pages(self, rr, lay, rounds: int = 12):
+        """⓪f — 원고 지시 말고는 단·쪽 나눔을 모두 걷어 한글이 흐르게 둔 뒤, 잰 높이로 쪽 나눔을 계획해 박는다(plan_pages).
+        그래도 쪽을 넘어 이어진 문항이 있으면 그 문항 머리에 쪽 나눔을 박는다(앞 쪽부터 하나씩, 재렌더). 같은 쪽 왼쪽 →
+        오른쪽 단 이어짐은 그대로 둔다(compose._flow_points)."""
+        starts = group_starts(self.doc)
+        changed = False
+        for i in starts[1:]:
+            if not self.is_pinned(i):
+                changed |= self._brk(i, None)
+        if changed:
+            self.doc.sections[0].mark_dirty()
+            rr, lay = self.render()
+        if not self.page_crossings(rr):
+            # 흐름 그대로 쪽을 넘는 문항이 없다 — 차례가 정해진 문항을 앞에서부터 채운 배치가 이미 최소 쪽수다. 계획(합계
+            # 높이 − FLOW_MARGIN)은 덩어리 경계를 몰라 빠듯한 쪽을 못 넣는다고 보고 나눔을 더해 쪽을 늘린다(12-02 6쪽 → 8쪽)
+            return rr, lay
+        rr0, lay0 = rr, lay  # 높이는 나눔 없는 흐름 렌더에서 한 번 잰다
+        top_gap = {i: self.ps[i].para_pr_id_ref for i in starts}  # 쪽 머리에서 빠졌다 다시 돌아올 문항의 원래 간격
+        forbidden: set[tuple[int, int]] = set()
+        for _ in range(rounds):
+            plan = self.plan_pages(rr0, lay0, frozenset(forbidden))
+            if plan is None:
+                break
+            changed = False
+            for k, i in enumerate(starts):
+                if k and not self.is_pinned(i):
+                    head = plan[k] != plan[k - 1]
+                    changed |= self._brk(i, "page" if head else None)
+                    # 쪽 머리 문항은 맨 위 간격 0(zero_tops가 나중에 하는 일을 미리) — 간격이 남으면 그만큼 넘친 것으로 보인다
+                    if head:
+                        changed |= self._set_prev(i, top_gap[i], 0)
+                    elif self.ps[i].para_pr_id_ref != top_gap[i]:
+                        self.ps[i].para_pr_id_ref = top_gap[i]
+                        changed = True
+            if changed:
+                self.doc.sections[0].mark_dirty()
+                rr, lay = self.render()
+            body1 = self.kit.front_pages + 1
+            actual = [p - body1 for p, _ in head_places(lay)]
+            moved = [k for k in range(len(plan)) if actual[k] != plan[k]]  # 계획한 쪽에 못 앉은 문항(앞 쪽이 넘쳤다)
+            bad = self.page_crossings(rr)
+            if not bad and not moved:
+                return rr, lay
+            # 넘친 쪽(계획의 쪽 번호, 0부터) — 쪽을 넘어 이어졌거나, 문항 머리가 다음 쪽으로 밀렸다
+            cands = ([bad[0] - body1 - 1] if bad else []) + ([plan[moved[0]]] if moved else [])
+            j = min(cands)
+            members = [k for k in range(len(plan)) if plan[k] == j]
+            if not members:
+                break
+            forbidden.add((members[0], members[-1] + 1))
+        for _ in range(rounds):  # 계획으로 못 풀면 넘친 문항마다 쪽 나눔(앞에서부터)
+            bad = self.page_crossings(rr)
+            if not bad:
+                return rr, lay
+            p = bad[0]
+            places = head_places(lay)
+            k = max(k for k, (pp, _) in enumerate(places) if pp < p)
+            if k == 0 or self.ps[starts[k]].page_break:  # 이미 쪽 맨 위에서 시작한다 — 한 쪽보다 길다
+                self.notes.append(f"흐름 배치: {k + 1}번이 한 쪽보다 길어 {p - 1}~{p}쪽에 걸친다")
+                return rr, lay
+            self._brk(starts[k], "page")
+            self.doc.sections[0].mark_dirty()
+            rr, lay = self.render()
+        if self.page_crossings(rr):
+            self.notes.append(f"흐름 배치: {rounds}회 뒤에도 쪽을 넘은 문항이 남았다(쪽 {self.page_crossings(rr)})")
+        return rr, lay
 
     # ① 분할
     def resolve_splits(self, rr, lay, rounds: int):
@@ -615,11 +761,17 @@ class _Loop:
         for (p, c), ks in by_col.items():  # 흐름 고정(zero_tops가 이미 박았으면 그대로)
             if (p, c) != (1, 1) and (p, c) not in split_cols and ks[0] > 0:
                 self._brk(starts[ks[0]], "page" if c == 1 else "column")
+        before_splits = sorted((p, c) for p, c, _ in splits(rr.pdf, self.kit))
         original = {starts[k]: ps[starts[k]].para_pr_id_ref for k in range(len(starts))}
         safety = DIST_SAFETY
         for _ in range(rounds):
             for (p, c), ks in by_col.items():
-                if (p, c) in self.moved_from or len(ks) < 2:  # 한 문항 단·꼬리 때문에 넘겨 보낸 단은 위에 붙인 채로
+                # flow: 단 첫 줄이 앞 단에서 이어진 줄이면 그 단의 머리는 모두 간격을 받는다. 오른쪽 단으로 이어지는
+                # 왼쪽 단은 아래가 블록 경계에서 끊긴 자리라 건드리지 않는다(간격을 더하면 블록이 오른쪽으로 밀린다)
+                cont = self.flow and (p, c) in split_cols
+                if self.flow and c == 1 and (p, 2) in split_cols:
+                    continue
+                if (p, c) in self.moved_from or len(ks) < (1 if cont else 2):  # 한 문항 단·꼬리 때문에 넘겨 보낸 단은 위에 붙인 채로
                     continue
                 col = lay[p - 1].columns[c - 1]
                 # 단 아래 맞춤(Task 31): 마지막 문항 끝이 단 한계에 닿게 — 꼬리 단은 꼬리 박스 위 여유(_limit)까지
@@ -627,16 +779,18 @@ class _Loop:
                 slack = floor - col.bottom - safety
                 if slack <= 0:
                     continue
-                extra = int(slack * 100 / (len(ks) - 1))
+                gapped = ks if cont else ks[1:]
+                extra = int(slack * 100 / len(gapped))
                 if self.kit.gap_extra_max is not None:  # 간격 상한(Task 30) — 넘는 몫은 단 아래에 남긴다
                     extra = min(extra, self.kit.gap_extra_max)
-                for k in ks[1:]:
+                for k in gapped:
                     i = starts[k]
                     self._set_prev(i, original[i], case_prev(header, original[i]) + extra)
             self.doc.sections[0].mark_dirty()
             rr2, lay2 = self.render()
+            now_splits = sorted((p, c) for p, c, _ in splits(rr2.pdf, self.kit))
             if (head_places(lay2) == places and len(lay2) == len(lay) and tail_problem(lay2, self.kit) is None
-                    and not splits(rr2.pdf, self.kit)):  # 나눈 간격으로 문항이 단을 넘어 나뉘면 되돌린다
+                    and (now_splits == before_splits if self.flow else not now_splits)):  # 나눈 간격으로 문항이 단을 넘어 나뉘면 되돌린다
                 return rr2, lay2
             self._restore(original)  # 넘쳤다 — 되돌리고 한 줄 더 남겨 다시
             safety += LINE_PT
@@ -646,7 +800,7 @@ class _Loop:
 
 def settle(doc: HwpxDocument, kit: Kit, hwpx: Path, out_dir: Path, *, gap: str = "distribute",
            render_fn=render, rounds: int = 3, scan: Scan | None = None, fit: bool = True, lines_fn=None,
-           balance: bool = True) -> Settled:
+           balance: bool = True, flow: bool = False) -> Settled:
     """finalize_form을 거친 문서를 렌더 루프로 굳혀 hwpx에 저장한다 — 총쪽수 누름틀까지 채운 최종 렌더를 돌려준다.
 
     scan(조판에 쓴 원고)이 있으면 접힌 답지를 느슨한 형으로 다시 쓴다. 없으면 접힘을 note로만 남긴다.
@@ -657,15 +811,19 @@ def settle(doc: HwpxDocument, kit: Kit, hwpx: Path, out_dir: Path, *, gap: str =
     if scan is not None and len(scan.questions) != len(question_heads(doc)):
         raise ValueError(f"원고(scan) 문항 {len(scan.questions)}개 ≠ 문서 문항 {len(question_heads(doc))}개 — 다른 원고다")
     loop = _Loop(doc, kit, hwpx, out_dir, render_fn, scan, lines_fn or hancom_lines)
+    loop.flow = flow
     loop.pin_directed()
     rr, lay = loop.render()
     first_pages = _last_content(lay).page
     rr, lay = loop.fix_wraps(rr, lay, rounds)
     if fit:
         rr, lay = loop.fit(rr, lay)  # 답지를 다시 쓴 뒤에(다시 쓰면 자간이 사라진다), 높이를 쓰는 단계들 앞에
-    if balance:
-        rr, lay = loop.balance(rr, lay)  # 자간 맞춤으로 높이가 굳은 뒤, 분할·꼬리·간격 전에
-    rr, lay = loop.resolve_splits(rr, lay, rounds)
+    if flow:
+        rr, lay = loop.flow_pages(rr, lay)  # 단 넘김은 두고 쪽 넘김만 고친다 — 균형 배치·분할 해소 대신
+    else:
+        if balance:
+            rr, lay = loop.balance(rr, lay)  # 자간 맞춤으로 높이가 굳은 뒤, 분할·꼬리·간격 전에
+        rr, lay = loop.resolve_splits(rr, lay, rounds)
     rr, lay = loop.zero_tops(rr, lay)   # 꼬리 판단 전에: 단 맨 위 간격(≈18pt)을 뺀 자리까지 보고 넘길지 정한다
     rr, lay = loop.place_tail(rr, lay, rounds)
     rr, lay = loop.zero_tops(rr, lay)   # 꼬리 때문에 새 쪽으로 넘긴 문항도 맨 위 간격 0
@@ -679,7 +837,11 @@ def settle(doc: HwpxDocument, kit: Kit, hwpx: Path, out_dir: Path, *, gap: str =
         if rr.page_count != rendered:
             loop.notes.append(f"총쪽수를 {pages}로 채웠더니 렌더 쪽수가 {rr.page_count}로 바뀌었다")
     left = splits(rr.pdf, kit)  # 최종 렌더 재검사
-    if left:
+    if flow:
+        crossing = loop.page_crossings(rr)
+        if crossing:
+            loop.notes.append(f"최종 렌더에 쪽을 넘은 문항이 남았다: {crossing}쪽")
+    elif left:
         loop.notes.append(f"최종 렌더에 문항 분할이 남았다: {left}")
     why = tail_problem(lay, kit)
     if why is not None:

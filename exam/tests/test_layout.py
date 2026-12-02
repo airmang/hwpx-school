@@ -71,7 +71,9 @@ def 합성_md(n: int) -> str:
 def _킷():
     """발문 공백 최소값은 양식 값(1학기 모양)으로 — 이 파일의 렌더 원고는 넘침 양을 그 모양에 맞춰 짰다. 발문을 좁히는
     습관(stem_condense, G5-8)이 켜지면 줄이 줄어 넘침 자체가 사라진다."""
-    return replace(load_kit(킷_디렉터리), stem_condense=None)
+    kit = load_kit(킷_디렉터리)
+    typeset = {k: v for k, v in kit.typeset.items() if k not in ("first_question_gap", "answer_table_gap", "answer_table_style")}  # 학교 검토 의견 설정도 1학기 모양으로
+    return replace(kit, stem_condense=None, typeset=typeset)
 
 
 def _마무리(양식_hwpx, md: str):
@@ -132,7 +134,7 @@ def test_간격_기본은_distribute():
     assert inspect.signature(settle).parameters["gap"].default == "distribute"  # G2 판정(09-26)
     assert inspect.signature(build.build).parameters["gap"].default is None  # 없으면 킷 habits.json의 gap_mode
     kit = load_kit(킷_디렉터리)
-    assert (kit.gap_mode, kit.pack) == ("distribute", "balanced")  # G2·G4 판정(검수 교사 단 바닥 맞춤)
+    assert (kit.gap_mode, kit.pack) == ("distribute", "flow")  # G2 판정(단 바닥 맞춤) · 12-02 학교 검토 의견(같은 쪽 다른 단 이어짐 허용)
     assert kit.question_gap_min == 880  # 반 줄 — 간격 줄이기 켬
 
 

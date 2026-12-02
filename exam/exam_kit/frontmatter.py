@@ -14,6 +14,9 @@ from dataclasses import dataclass, field
 기본_필수 = ("양식", "학년도", "학년", "학기", "차", "과목", "시행", "출제교사")  # 킷 없이 읽을 때(lint 등)
 _시행 = re.compile(r"^(\d{1,2}|__)(?:월|\.)\s*(\d{1,2}|__)(?:일|\.)\s*\((월|화|수|목|금|토|일|_)\)\s*(\d{1,2}|_)교시$")
 _대상 = re.compile(r"^(\d)학년\s*(\d{1,2}|_)반\s*[~∼]\s*(\d{1,2}|_)반$")  # 반 미정은 `_`(초안, Task 19)
+# 반 목록 — 범위로 못 쓰는 대상(예: 7반 제외 '2학년 1,2,3,4,5,6,8,9,10반', 학교 검토 의견). 양식의 '[시작]반~[끝]반'에
+# 마지막 반 앞까지를 시작 칸에, 마지막 반을 끝 칸에 넣고 사이 글 '반~'을 ','로 바꾼다(slots.fill_slots).
+_대상_목록 = re.compile(r"^(\d)학년\s*((?:\d{1,2}\s*,\s*)+\d{1,2})반$")
 _인쇄 = re.compile(r"^(\d+|__)매\s*\*\s*(\d+|_)묶음$")
 
 
@@ -47,8 +50,17 @@ class FrontMatter:
         if self.대상 is None:
             return {"학년": None, "반_시작": None, "반_끝": None}
         m = _대상.match(self.대상)
+        if m is None:  # 반 목록
+            학년, 목록 = _대상_목록.match(self.대상).groups()
+            앞, 끝 = 목록.rsplit(",", 1)  # 원고의 띄어쓰기는 그대로 둔다 — 칸 안 줄바꿈 자리(예: '1,2,3,4,5,6, 8,9,10반')
+            return {"학년": 학년, "반_시작": 앞.rstrip(), "반_끝": 끝.strip()}
         학년, a, b = m.groups()
         return {"학년": 학년, "반_시작": _opt(a), "반_끝": _opt(b)}
+
+    @property
+    def 대상_목록(self) -> bool:
+        """대상을 반 목록('1,2,3반')으로 썼다 — 양식 사이 글 '반~'을 ','로 바꿔야 한다."""
+        return self.대상 is not None and _대상.match(self.대상) is None
 
     def 인쇄_분해(self) -> dict[str, str | None]:
         if self.인쇄 is None:
@@ -96,9 +108,9 @@ def parse_front_matter(md: str, schema: dict | None = None) -> tuple[FrontMatter
     if d.get("답항", "2행부터") not in 답항_시작:
         raise ValueError(f"답항 형식 오류: {d['답항']!r} — {' 또는 '.join(답항_시작)}")
     for key, rx in (("시행", _시행), ("대상", _대상), ("인쇄", _인쇄)):
-        if key in d and not rx.match(d[key]):
+        if key in d and not rx.match(d[key]) and not (key == "대상" and _대상_목록.match(d[key])):
             raise ValueError(f"{key} 형식 오류: {d[key]!r}")
-    반 = _대상.match(d["대상"]).groups()[1:] if "대상" in d else ()
+    반 = _대상.match(d["대상"]).groups()[1:] if "대상" in d and _대상.match(d["대상"]) else ()
     if ("_" in 반) and set(반) != {"_"}:  # 반 범위의 한쪽만 정한 것은 오타일 가능성이 크다 — 둘 다 정하거나 둘 다 `_`
         raise ValueError(f"대상 반은 둘 다 정하거나 둘 다 미정(`_반~_반`)이어야 한다: {d['대상']!r}")
     fm = FrontMatter(

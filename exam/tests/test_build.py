@@ -1,3 +1,4 @@
+from dataclasses import replace
 import dataclasses
 import os
 import re
@@ -44,6 +45,8 @@ from exam_kit.verify import errors, extract_answers, question_heads, verify_docu
 
 def _조판(양식_hwpx, *, answer_key: bool):
     kit = load_kit(킷_디렉터리)
+    # 답항표는 표로(칸 안 형광펜 자리까지 본다) — 학교 킷의 탭 줄 설정(answer_table_style)은 test_compose가 본다
+    kit = replace(kit, typeset={k: v for k, v in kit.typeset.items() if k != "answer_table_style"})
     scan = scan_markdown(견본.read_text(encoding="utf-8"))
     doc, prepared = prepare_document(양식_hwpx, kit)
     fill_slots(doc, kit, scan.front, question_count=len(scan.questions),

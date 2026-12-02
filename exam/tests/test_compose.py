@@ -22,7 +22,8 @@ _M = load_kit(kit_dir()).metrics
 
 def _1학기(kit):
     """견본 폭 박스·번호 없는 코드(1학기 모양)로 고정 — 이 파일의 치수 단언은 그 모양을 잰다. 단 폭·회색 번호(G5)는 test_g5."""
-    return replace(kit, box_fit="sample", code_style="plain")
+    typeset = {k: v for k, v in kit.typeset.items() if k not in ("first_question_gap", "answer_table_gap", "answer_table_style")}  # 학교 검토 의견 설정도 1학기 모양으로
+    return replace(kit, box_fit="sample", code_style="plain", typeset=typeset)
 
 
 def _조판(양식_hwpx, md: str, *, answer_key: bool, doctor=None):
@@ -131,6 +132,30 @@ def test_문단_보호와_문항_간격(조판):
     # 양식 원래 paraPr(24·34)는 건드리지 않는다
     assert _break(_para_pr(doc, "24")) == ("0", "0") and _prev(_para_pr(doc, "24"), "case") == 0
     assert _break(_para_pr(doc, "34")) == ("0", "0")
+
+
+def test_첫_문항_간격은_관리_상자_아래_여백(양식_hwpx):
+    """킷 first_question_gap: 첫 문항 머리 prev는 0 그대로, 관리 구역 맨 아래 떠 있는 상자의 바깥 아래 여백이 문항 간격만큼 는다
+    (한컴은 떠 있는 상자 바로 아래 문단의 prev 간격을 먹는다)."""
+    md = (픽스처 / "기본_5문항.md").read_text(encoding="utf-8")
+
+    def 아래_여백(doc, kit):
+        from exam_kit.kit import admin_paragraphs
+        floats = [t for p in admin_paragraphs(doc, kit) for r in p.runs for t in r.element.iter(q("hp", "tbl"))
+                  if t.get("textWrap") == "TOP_AND_BOTTOM" and t.find(q("hp", "pos")).get("treatAsChar") == "0"]
+        return int(floats[-1].find(q("hp", "outMargin")).get("bottom"))
+
+    kit, doc, _, _ = _조판(양식_hwpx, md, answer_key=False)
+    base = 아래_여백(doc, kit)
+    on = replace(kit, typeset={**kit.typeset, "first_question_gap": True})
+    scan = scan_markdown(md)
+    doc2, _ = prepare_document(양식_hwpx, on)
+    fill_slots(doc2, on, scan.front, question_count=len(scan.questions), total_points=sum(x.points for x in scan.questions))
+    compose(doc2, scan, on, answer_key=False, image_root=픽스처)
+    assert 아래_여백(doc2, on) == base + on.question_gap
+    h = question_heads(doc2)[0]
+    pp = _para_pr(doc2, list(doc2.sections[0].paragraphs)[h].element.get("paraPrIDRef"))
+    assert _prev(pp, "case") == 0
 
 
 def test_샘플_구역이_사라진다(조판):
@@ -634,8 +659,10 @@ def test_답항표(표그림):
     assert len(ps) - 1 == h + 3  # 답항표가 마지막 문단(꼬리 앞) — 5행 답지 문단은 없다
     폭 = _폭들(tbl)
     assert 폭[0] == _M.mark_col and max(폭[1:]) - min(폭[1:]) < len(폭)  # 균등(나머지만 끝 열에)
-    # 답지 자리(5행답항 왼여백)에서 박스 오른끝까지
-    assert sum(폭) == int(tbl.find(q("hp", "sz")).get("width")) == kit.columns["body_table_width"] - 1000
+    if kit.typeset.get("answer_table_gap") is not None:  # 킷 answer_table_gap — 왼쪽으로 모은 같은 폭 칸(박스 오른끝까지 늘리지 않는다)
+        assert sum(폭) == int(tbl.find(q("hp", "sz")).get("width")) < kit.columns["body_table_width"] - 1000
+    else:  # 답지 자리(5행답항 왼여백)에서 박스 오른끝까지
+        assert sum(폭) == int(tbl.find(q("hp", "sz")).get("width")) == kit.columns["body_table_width"] - 1000
     assert host.get("styleIDRef") == ids["5행답항"][0]
     무테 = {s: ("NONE", _테두리(doc, tbl.get("borderFillIDRef"))[s][1]) for s in ("left", "right", "top", "bottom")}
     assert _테두리(doc, tbl.get("borderFillIDRef")) == 무테
@@ -676,6 +703,31 @@ def test_표그림_검사와_마무리(표그림, tmp_path):
     doc.save(str(out))
     with zipfile.ZipFile(out) as z:
         assert [n for n in z.namelist() if n.startswith("BinData/")]  # 문항 그림은 마무리 뒤에도 남는다
+
+
+def test_답항표_탭_줄(양식_hwpx):
+    """킷 typeset.answer_table_style "tabs"(학교 검토 의견 '답에 표를 쓰지 않는다'): 답항표가 표 대신 머리 줄 + ①~⑤ 줄,
+    문단 자체 탭으로 열을 맞춘다. 정답 형광펜·정답 읽기는 그대로."""
+    md = (픽스처 / "표그림_3문항.md").read_text(encoding="utf-8")
+    kit, doc, _, _ = _조판(양식_hwpx, md, answer_key=True)
+    표_수 = len(list(doc.sections[0].element.iter(q("hp", "tbl"))))
+    on = replace(kit, typeset={**kit.typeset, "answer_table_style": "tabs"})
+    scan = scan_markdown(md)
+    doc2, _ = prepare_document(양식_hwpx, on)
+    fill_slots(doc2, on, scan.front, question_count=len(scan.questions), total_points=sum(x.points for x in scan.questions))
+    res = compose(doc2, scan, on, answer_key=True, image_root=픽스처)
+    assert len(list(doc2.sections[0].element.iter(q("hp", "tbl")))) == 표_수 - 1
+    assert res.layouts["3"] == "답항표"
+    assert extract_answers(doc2) == {"1": "②", "2": "④", "3": "③"}
+    ps = list(doc2.sections[0].paragraphs)
+    h = question_heads(doc2)[2]
+    줄 = [p for p in ps[h:] if any(True for _ in p.element.iter(q("hp", "tab")))][-6:]
+    탭 = {doc2.styles.paragraph_property(p.para_pr_id_ref).tab_pr_id_ref for p in 줄}  # 마지막 줄만 keepWithNext가 꺼져 paraPr은 둘
+    assert len(줄) == 6 and len(탭) == 1 and None not in 탭
+    assert [len(list(p.element.iter(q("hp", "tab")))) for p in 줄] == [3] * 6
+    # 왼쪽 정렬 — 양쪽 정렬이면 한컴이 탭 앞 긴 칸 글을 늘려 다음 칸을 민다
+    정렬 = {_para_pr(doc2, p.para_pr_id_ref).find(q("hh", "align")).get("horizontal") for p in 줄}
+    assert 정렬 == {"LEFT"}
 
 
 def test_답항표_문항지_판은_형광펜_없음(양식_hwpx):

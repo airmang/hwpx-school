@@ -18,6 +18,7 @@ md 표는 격자표(제출본 8번 모양), 그림은 회색조 사본, 답항�
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import io
 import re
@@ -31,7 +32,7 @@ from hwpx_automation.office.exam import profile_form
 from PIL import Image, ImageOps
 
 from . import drawing, equation, preserve, q
-from .kit import STEM_WORD_BREAKS, Kit, Metrics, style_ids
+from .kit import STEM_WORD_BREAKS, Kit, Metrics, admin_paragraphs, style_ids
 from .prepare import sample_role, is_sample_table
 from .scan import IMG_RE, OVERLAY_RE, TABLE_ROW_RE, Block, Overlay, Question, QuestionSet, Scan, figure_parts, img_attrs
 from .verify import question_heads
@@ -81,7 +82,7 @@ def _박스_넓힌_폭(tbl, rails: tuple[int, ...], d: int) -> dict:
 _항목_박스 = ("보기", "조건")  # 항목(ㄱ.·∙) 박스 — 글만 받고, 항목 문단 모양(item_pr)을 쓴다
 # 자료·〈조건〉 박스 글 줄의 머리 기호 — 킷 typeset.box_hanging이면 둘째 줄부터 이 기호 뒤 글자 자리에서 시작한다(내어쓰기).
 # 연수자료 '문단 내어쓰기(shift + Tab)'를 조판이 한다. 〈보기〉 항목은 따로(bogi_hanging_indent — 제출본 실측).
-_줄_머리 = re.compile(r"^(?:\([가-힣ㄱ-ㅎA-Za-z0-9]\)|[∘◦※]|[ㄱ-ㅎ]\.|[가-힣]{1,4}:)\s+")
+_줄_머리 = re.compile(r"^(?:\([가-힣ㄱ-ㅎA-Za-z0-9]\)|[∘◦※*]|[ㄱ-ㅎ]\.|[가-힣]{1,4}:)\s+")
 
 
 def box_kind(kit: Kit, block: Block) -> str:
@@ -390,6 +391,9 @@ class _그림:
     height: int
 
 
+_대각_머리 = re.compile(r"^(.+?)\s*[＼\\]\s*(.+)$")  # md 표 머리 첫 칸 '실제＼예측'(전각) 또는 '실제\\예측'
+
+
 @dataclass(frozen=True)
 class _칸:
     """칸 문단의 계획 — segs의 charPr가 None이면 역할 스타일 charPr, pid가 None이면 역할의 칸 문단 모양, mark는 그 글자에 형광펜."""
@@ -398,6 +402,7 @@ class _칸:
     role: str
     pid: str | None = None
     mark: str | None = None
+    then: "_칸 | None" = None  # 같은 칸의 다음 문단(대각선 머리 칸 '실제＼예측' — 오른쪽 위·왼쪽 아래)
 
 
 @dataclass
@@ -450,6 +455,8 @@ class _Para:
     room: tuple[int, int] = (0, 0)  # 얹은 글자가 그림 위·아래로 나가는 만큼 문단 위·아래 간격을 더한다(HWPUNIT)
     stem: bool = False  # 발문 문단(머리·발문 이음·블록 뒤 참고 줄·세트 지문) — 습관 stem_align·stem_word_break·stem_condense를 받는다
     drawing: object | None = None  # obj(보이지 않는 틀) 위에 그릴 :::도형(drawing.Drawing) — 선·면·곡선을 떠 있는 개체로
+    tab_stops: tuple[int, ...] = ()  # 문단 자체 탭(단 왼끝 기준 HWPUNIT) — 탭으로 열을 맞춘 답항표 줄
+    tab_kind: str = "LEFT"  # tab_stops의 탭 종류(LEFT·CENTER)
 
 
 def _body_region(doc: HwpxDocument, kit: Kit) -> tuple[int, int]:
@@ -506,6 +513,7 @@ class _Composer:
                  image_root: Path | None = None):
         self.doc, self.kit, self.samples, self.answer_key = doc, kit, samples, answer_key
         self.image_root = image_root
+        self.flow = False  # 단 나눔 flow — 문항이 같은 쪽 오른쪽 단으로 이어질 수 있다(블록 사이에서만)
         self.header = doc.parts.headers[0]
         ids = style_ids(doc)
         self.style = {role: ids[name] for role, name in kit.styles.items()}  # role → (style, paraPr, charPr)
@@ -520,7 +528,8 @@ class _Composer:
     # ---- 서식 파생 -----------------------------------------------------------
 
     def para_pr(self, role: str, *, keep: bool, gap: bool, align: str | None = None, left: int | None = None,
-                room: tuple[int, int] = (0, 0), stem: bool = False) -> str:
+                room: tuple[int, int] = (0, 0), stem: bool = False, tab_stops: tuple[int, ...] = (),
+                tab_kind: str = "LEFT") -> str:
         """역할 스타일 paraPr의 복제 — keepWithNext=keep, keepLines=1, gap이면 prev = question_gap(case)·2배(default).
 
         1행답항은 한 번에 균등 칸 탭(tab_pr)도 단다 — 양식의 1행답항 문단·스타일은 그대로. room = (위, 아래) 더 띄울 간격
@@ -528,7 +537,7 @@ class _Composer:
         """
         if stem and align is None:
             align = self.kit.stem_align  # 습관(예: 수학 교사 왼쪽 정렬) — 없으면 양식 스타일
-        key = (role, keep, gap, align, left, room, stem)
+        key = (role, keep, gap, align, left, room, stem, tab_stops, tab_kind)
         if key in self._pp:
             return self._pp[key]
         base = self.style[role][1]
@@ -548,11 +557,12 @@ class _Composer:
             condense = self.kit.stem_condense
         pid = derive_para_pr(self.header, base, prev=self.kit.question_gap if gap else None,
                              align=align, break_setting=breaks, margins=margins, condense=condense,
-                             tab_pr=self.tab_pr(self.slots(role)[1:]) if role == "choice1" else None)
+                             tab_pr=self.tab_pr(list(tab_stops), tab_kind) if tab_stops
+                             else self.tab_pr(self.slots(role)[1:]) if role == "choice1" else None)
         self._pp[key] = pid
         return pid
 
-    def tab_pr(self, positions: list[int]) -> str:
+    def tab_pr(self, positions: list[int], kind: str | None = None) -> str:
         """왼쪽 탭 positions(단 왼끝 기준 HWPUNIT)의 tabPr id — 1행답항 스타일 tabPr을 본뜬다: 탭마다 hp:switch 하나,
         case 분기 = pos(unit HWPUNIT), default 분기 = 2배(양식 실측 6000 → 12000). 같은 모양이 있으면 재사용."""
         styles = self.doc.styles
@@ -564,7 +574,7 @@ class _Composer:
             raise ValueError(f"양식이 바뀌었다: {self.kit.styles['choice1']} tabPr에 hp:switch case/default tabItem이 없다")
         item = switch.case.tab_stops[0]  # 탭 종류·채울 모양은 양식 탭 그대로
         return styles.ensure_tab_definition(
-            tab_stops=[{"pos": pos, "type": item.type or "LEFT", "leader": item.leader or "NONE"} for pos in positions],
+            tab_stops=[{"pos": pos, "type": kind or item.type or "LEFT", "leader": item.leader or "NONE"} for pos in positions],
             auto_tab_left=src.auto_tab_left, auto_tab_right=src.auto_tab_right)
 
     def underline(self, base: str) -> str:
@@ -673,6 +683,40 @@ class _Composer:
             self._pp[key] = derive_para_pr(self.header, self.style[role][1], margins={"intent": -w})
         return self._pp[key]
 
+    def cell_pr_aligned(self, role: str, align: str) -> str:
+        """칸 문단 paraPr(cell_pr)에서 정렬만 바꾼 것 — 대각선 머리 칸의 오른쪽 위·왼쪽 아래 글."""
+        key = ("칸", role, align)
+        if key not in self._pp:
+            self._pp[key] = self.header.ensure_paragraph_format(
+                base_para_pr_id=self.style[role][1], alignment=align, margins={"left": 0, "right": 0, "intent": 0})
+        return self._pp[key]
+
+    def bf_backslash(self, base: str) -> str:
+        """base borderFill에 왼쪽 위 → 오른쪽 아래 대각선(hh:backSlash CENTER + hh:diagonal 실선)을 더한 사본 — 공개 API에
+        대각선이 없어 XML로 복제한다(같은 base는 한 번만). 선 굵기·색은 base의 위 테두리를 따른다."""
+        key = ("backslash", base)
+        if key in self._bf:
+            return self._bf[key]
+        hh = "{http://www.hancom.co.kr/hwpml/2011/head}"
+        fills = self.header._border_fills_element(create=False)
+        src = next(b for b in fills.findall(f"{hh}borderFill") if b.get("id") == str(base))
+        new = copy.deepcopy(src)
+        new_id = self.header._allocate_border_fill_id(fills)
+        new.set("id", str(new_id))
+        bs = new.find(f"{hh}backSlash")
+        bs.set("type", "CENTER")
+        top = new.find(f"{hh}topBorder")
+        for old in new.findall(f"{hh}diagonal"):
+            new.remove(old)
+        diag = ET.Element(f"{hh}diagonal", {"type": "SOLID", "width": top.get("width", "0.12 mm"), "color": top.get("color", "#000000")})
+        new.find(f"{hh}bottomBorder").addnext(diag)
+        fills.append(new)
+        if fills.get("itemCnt") is not None:
+            fills.set("itemCnt", str(len(fills.findall(f"{hh}borderFill"))))
+        self.header.mark_dirty()
+        self._bf[key] = str(new_id)
+        return self._bf[key]
+
     def cell_pr(self, role: str) -> str:
         """표 칸 문단 paraPr — 역할 스타일 paraPr를 가운데 정렬로, 왼·오른 여백과 들여쓰기는 0(두 분기 모두).
 
@@ -739,6 +783,13 @@ class _Composer:
                 bf = base
             wrapped = ["\n".join(wrap_words(s, w - pad, self.kit.metrics) for s in _br(text)) for text, w in zip(row, widths)]
             cells.append([(self._plan_cell(self._segs(text, "normal"), "normal"), bf) for text in wrapped])
+            if header and r == 0 and (dg := _대각_머리.match(row[0])):
+                # '행 이름＼열 이름' 머리 칸 → 대각선 칸: 열 이름은 오른쪽 위, 행 이름은 왼쪽 아래(학교 검토 의견 '대각선 사용')
+                rows_name, cols_name = dg.group(1).strip(), dg.group(2).strip()
+                아래 = _칸(tuple(self._segs(rows_name, "normal")), "normal", self.cell_pr_aligned("normal", "LEFT"))
+                위 = _칸(tuple(self._segs(cols_name, "normal")), "normal", self.cell_pr_aligned("normal", "RIGHT"), then=아래)
+                cells[-1][0] = (위, self.bf_backslash(bf))
+                wrapped[0] = cols_name + "\n" + rows_name
             h = max(_칸_글_높이(text, w - pad, pitch, self.kit.metrics) for text, w in zip(wrapped, widths))
             heights.append(h + self.kit.metrics.char_height + self.kit.grid["in_margin"]["top"] + self.kit.grid["in_margin"]["bottom"])
         return _표(cells, widths, heights, base, dict(self.kit.grid["in_margin"]), dict(self.kit.grid["out_margin"]))
@@ -755,7 +806,10 @@ class _Composer:
         room = self.table_width() - left - self.kit.metrics.mark_col  # 답지 자리(왼여백)에서 시작해 박스 오른끝까지
         texts = [list(head)] + [r[1:] for r in rows]
         need = [max(_글폭(t[c].replace("__", ""), self.kit.metrics) for t in texts) + 282 for c in range(len(head))]  # 칸 좌우 여백 141×2
-        if max(need) <= room // len(head):  # 균등 칸에 다 들어가면 균등(G2 판정 모양) — 아니면 글 길이에 맞춘다(Task 19)
+        gap = self.kit.typeset.get("answer_table_gap")  # 킷 값이 있으면 왼쪽으로 모은 같은 폭 칸(가장 긴 칸 + gap)
+        if gap is not None and (max(need) + gap) * len(head) <= room:  # 학교 검토 의견 '번호와 너무 멀다'
+            widths = [self.kit.metrics.mark_col] + [max(need) + gap] * len(head)
+        elif max(need) <= room // len(head):  # 균등 칸에 다 들어가면 균등(G2 판정 모양) — 아니면 글 길이에 맞춘다(Task 19)
             widths = [self.kit.metrics.mark_col] + [room // len(head)] * len(head)
             widths[-1] += room - sum(widths[1:])
         else:
@@ -779,6 +833,67 @@ class _Composer:
                     for t, w in zip(row[1:], widths[1:]))
             heights.append(h + self.kit.metrics.char_height + 2 * v)
         return _표(cells, widths, heights, none, in_m, dict.fromkeys(self.kit.grid["out_margin"], 0))
+
+    def answer_lines(self, qn: Question, block: Block) -> list[_Para]:
+        """:::답항표 → 표 없이 탭으로 열을 맞춘 답지 줄(킷 typeset.answer_table_style "tabs"): 머리 줄(기호 밑줄) + ①~⑤ 줄.
+        5행 답지 문단 모양에 문단 자체 가운데 탭 — 열 가운데 = 왼여백 + 원문자 칸(mark_col) + (열 차례 + ½) × 열 폭, 머리 기호와
+        칸 글이 열 가운데에 선다(owner 12-02 '가운데에 오도록'). 킷 answer_table_gap이 들어가면 첫 열 폭은 가장 긴 칸 + gap
+        (번호 가까이), 열 가운데 사이는 2행 답지 칸 간격. 아니면 모두 균등. 칸 글이 열 폭을 넘으면 표로 짓는다(줄이 접힌다)."""
+        head = block.attrs.get("머리")
+        if not head:
+            raise ValueError(f"L{block.line_no} {qn.number}번 답항표에 머리 속성이 없다")
+        rows = [md_cells(c.text) for c in qn.choices]
+        if any(len(r) != len(head) for r in rows):
+            raise ValueError(f"L{block.line_no} {qn.number}번 답항표 열 수 {[len(r) for r in rows]} ≠ 머리 {len(head)}")
+        m = self.kit.metrics
+        left = self._margins("choice5")["left"]
+        room = self.table_width() - left - m.mark_col
+        texts = [list(head)] + rows
+        wid = [[_글폭(t.replace("__", ""), m) for t in row] for row in texts]
+        need = max(max(r) for r in wid)
+        gap = self.kit.typeset.get("answer_table_gap")
+        col = need + gap if gap is not None and (need + gap) * len(head) <= room else room // len(head)
+        if need > col:
+            self.notes.append(f"{qn.number}번 답항표 칸 글이 열 폭을 넘어 표로 지었다")
+            return [_Para("choice5", [("", None)], obj=self.answer_table(qn, block))]
+        if col != room // len(head) and len(head) > 1:
+            # 첫 열은 번호 가까이(학교 검토 의견 '번호와 너무 멀다'), 나머지 열은 남은 폭에 고르게(owner 12-02 '나머지가 너무
+            # 붙은 채로 왼쪽에 붙어 있다')
+            # 열 가운데 사이 = 2행 답지 칸 간격(다른 문항 답지 ①→② 거리, owner 12-02 '다른 문항들 정도만큼만 벌려') — 첫 열
+            # 가운데는 번호 가까이. 마지막 열이 오른끝(반 열 안쪽)을 넘으면 그 안에서 고르게
+            two = self.slots("choice2", 2)
+            step = two[1] - two[0]
+            first, last = col // 2, room - col // 2
+            if first + step * (len(head) - 1) > last:
+                step = (last - first) // (len(head) - 1)
+            centers = [first + step * i for i in range(len(head))]
+        else:
+            centers = [i * col + col // 2 for i in range(len(head))]
+        stops = tuple(left + m.mark_col + c for c in centers)
+
+        def 탭폭(x0: int, w: list[int]) -> list[int]:  # 한 줄의 hp:tab 폭 추정(한글이 다시 잰다) — x0 = 첫 탭 앞 글 끝
+            out, x = [], x0
+            for c, ww in zip(stops, w):
+                out.append(max(1, c - ww // 2 - x))
+                x = c + ww // 2
+            return out
+        ul = self.underline(self.style["choice5"][2])
+        segs: list[tuple[str | equation.Math, str | None]] = []
+        for h in head:
+            segs.append(("\t", None))
+            segs += [(x, ul) for x in equation.pieces(*equation.mask(h))] or [("", ul)]
+        mark_w = _글폭(qn.choices[0].mark, m)
+        # 왼쪽 정렬 — 양식 5행답지 문단은 양쪽 정렬이라 한컴이 탭 앞 긴 칸 글을 늘려 다음 칸을 민다(12-02 렌더 88 → 113pt)
+        out = [_Para("choice5", segs, tabs=탭폭(left, wid[0]), tab_stops=stops, tab_kind="CENTER", align="LEFT")]
+        for c, row, w in zip(qn.choices, rows, wid[1:]):
+            s: list[tuple[str | equation.Math, str | None]] = [(c.mark, None)]
+            for t in row:
+                s.append(("\t", None))
+                s += self._segs(t, "choice5")
+            mark = c.mark if (c.correct and self.answer_key) else None
+            out.append(_Para("choice5", s, mark=mark, tabs=탭폭(left + mark_w, w), tab_stops=stops, tab_kind="CENTER",
+                             align="LEFT"))
+        return out
 
     def picture(self, block: Block, avail: int) -> "_그림":
         """`![](경로){width=Ncm}` → 회색조 사본을 문서에 넣고 글자처럼 취급하는 그림(높이는 원본 비율)."""
@@ -835,6 +950,9 @@ class _Composer:
                 cell.border_fill_id_ref = bf
                 cell.vertical_alignment = "CENTER"
                 self._fill_cell(cell.paragraphs[0], k)
+                while k.then is not None:
+                    k = k.then
+                    self._fill_cell(cell.add_paragraph(""), k)
         return t
 
     def _fill_cell(self, cp, k: "_칸") -> None:
@@ -1097,7 +1215,8 @@ class _Composer:
         if qn.points is None:
             raise ValueError(f"{qn.number}번 배점이 없다")
         stems = [s for s in qn.stem if s] or [""]
-        suffix = self.kit.typeset["score_suffix"].format(points=qn.points)
+        score = self.kit.typeset["score_suffix"].format(points=qn.points)
+        suffix = "" if qn.points_line else score  # {배점=줄바꿈}: 배점은 발문 뒤 오른쪽 정렬 문단 하나로(아래)
         segs = self._segs(stems[0] + (suffix if len(stems) == 1 else ""), "number")
         if self.kit.number["mode"] == "literal":  # 스타일에 자동번호가 없다 — 견본 번호 글자 모양으로 `N. `을 쓴다
             segs = [(self.kit.number["format"].format(n=qn.number), self.samples.번호_charpr)] + segs
@@ -1106,6 +1225,8 @@ class _Composer:
         for k, text in enumerate(stems[1:], 2):
             text += suffix if k == len(stems) else ""
             out.append(_Para("normal", [(t, c or cp) for t, c in self._segs(text, "number")], left=발문_이음_왼여백, stem=True))
+        if qn.points_line:  # 학교 연수자료 '배점이 줄을 넘으면 다음 줄 오른쪽' — 발문 글자 모양, 오른쪽 정렬
+            out.append(_Para("normal", [(t, c or cp) for t, c in self._segs(score.strip(), "number")], align="RIGHT"))
         return out
 
     def _choices(self, qn: Question) -> tuple[str, list[_Para]]:
@@ -1155,6 +1276,15 @@ class _Composer:
             p.keep = True
         paras[-1].keep = False
 
+    @staticmethod
+    def _flow_points(paras: list[_Para], choices_at: int) -> None:
+        """flow — 묶음 안에서 단이 넘어가도 되는 자리를 연다(앞 문단 keepWithNext 끔): 개체 블록(박스·표·그림) 문단 앞,
+        단 첫 개체 블록 앞(발문과 첫 자료는 붙인다)과 답지 앞(답지는 앞 블록과 붙인다)은 빼고. 쪽을 넘는지는 layout이 본다
+        (학교 검토 의견 '한 문항이 두 쪽에 걸치지 않도록, 같은 쪽 다른 단은 OK')."""
+        objs = [j for j in range(choices_at) if paras[j].obj is not None]
+        for j in objs[1:]:
+            paras[j - 1].keep = False
+
     def plan(self, scan: Scan) -> list[_Para]:
         if scan.errors:
             raise ValueError("스캔 오류: " + "; ".join(f"L{e.line_no} {e.reason}" for e in scan.errors))
@@ -1182,7 +1312,10 @@ class _Composer:
                 self.layouts[qn.number] = "답항표"
                 if qn.override:
                     self.notes.append(f"{qn.number}번 {{답항={qn.override}}} — 답항표 문항이라 무시했다")
-                choices = [_Para("choice5", [("", None)], obj=self.answer_table(qn, tables[0]))]
+                if self.kit.typeset.get("answer_table_style") == "tabs":  # 학교 검토 의견: 답지에 표를 쓰지 않는다
+                    choices = self.answer_lines(qn, tables[0])
+                else:
+                    choices = [_Para("choice5", [("", None)], obj=self.answer_table(qn, tables[0]))]
             else:
                 self.layouts[qn.number], choices = self._choices(qn)
             group = self._head(qn) + boxes + choices
@@ -1192,17 +1325,33 @@ class _Composer:
                 group = self._set_head(s) + self._blocks(s.blocks, self.kit.typeset["set_head"].format(a=s.rng[0], b=s.rng[1]) + " 세트의") + group  # 세트 머리 ~ 첫 문항 끝까지 한 묶음
             group[0].brk = qn.brk  # 나눔 지시는 묶음 첫 문단(세트 첫 문항이면 세트 머리)에
             self._keep(group)
+            if self.flow:
+                self._flow_points(group, len(group) - len(choices))
             out += group
         if out:
             out[0].gap = False  # 첫 문단은 관리박스 바로 아래(제출본도 빈 줄 없음)
+            if self.kit.typeset.get("first_question_gap"):
+                self._gap_below_admin()
         return out
+
+    def _gap_below_admin(self):
+        """킷 first_question_gap(학교 검토 의견 '줄간격 주기'): 관리 구역 맨 아래 떠 있는 상자(위아래 배치) 바깥 아래 여백에
+        문항 간격만큼 더한다. 첫 문항 머리의 prev 간격은 한컴이 떠 있는 상자 밑으로 밀어 내리며 먹어 버린다(12-02 렌더)."""
+        floats = [t for p in admin_paragraphs(self.doc, self.kit) for run in p.runs for t in run.element.iter(q("hp", "tbl"))
+                  if t.get("textWrap") == "TOP_AND_BOTTOM" and (pos := t.find(q("hp", "pos"))) is not None
+                  and pos.get("treatAsChar") == "0"]
+        if not floats:
+            raise ValueError("first_question_gap: 관리 구역에 떠 있는 위아래 배치 상자가 없다 — 간격을 줄 자리를 못 찾았다")
+        om = floats[-1].find(q("hp", "outMargin"))
+        om.set("bottom", str(int(om.get("bottom", "0")) + self.kit.question_gap))
+        self.doc.sections[0].mark_dirty()
 
     # ---- 문서에 쓰기 ---------------------------------------------------------
 
     def materialize(self, spec: _Para):
         sid, _, cp = self.style[spec.role]
         pid = self.para_pr(spec.role, keep=spec.keep, gap=spec.gap, align=spec.align, left=spec.left, room=spec.room,
-                           stem=spec.stem)
+                           stem=spec.stem, tab_stops=spec.tab_stops, tab_kind=spec.tab_kind)
         sec = self.doc.sections[0]
         p = sec.add_paragraph("", para_pr_id_ref=pid, char_pr_id_ref=cp, inherit_style=False)
         p.style_id_ref = sid
@@ -1535,11 +1684,14 @@ def _box_parts(block: Block) -> list[tuple[str, object]]:
     return out
 
 
-def compose(doc: HwpxDocument, scan: Scan, kit: Kit, *, answer_key: bool, image_root: Path | None = None) -> ComposeResult:
-    """prepare_form(+fill_slots+refresh)을 거친 문서의 샘플 구역을 견본 채집 뒤 문항으로 바꾼다."""
+def compose(doc: HwpxDocument, scan: Scan, kit: Kit, *, answer_key: bool, image_root: Path | None = None,
+            flow: bool = False) -> ComposeResult:
+    """prepare_form(+fill_slots+refresh)을 거친 문서의 샘플 구역을 견본 채집 뒤 문항으로 바꾼다.
+    flow(단 나눔 flow)면 문항 안 블록 사이에 단 넘김 자리를 연다(_flow_points)."""
     samples = harvest_samples(doc, kit)
     scan = 물결_원고(scan, [tuple(x) for x in kit.typeset["text_replace"]])
     c = _Composer(doc, kit, samples, answer_key=answer_key, image_root=image_root)
+    c.flow = flow
     specs = c.plan(scan)
     if not specs:
         raise ValueError("조판할 문항이 없다")

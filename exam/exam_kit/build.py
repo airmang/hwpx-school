@@ -288,7 +288,7 @@ def build(md_path: Path, kit: Kit | Path, out_dir: Path, *, form_path: Path, dra
     fill_slots(doc, kit, scan.front, question_count=len(scan.questions),
                total_points=sum(x.points or 0.0 for x in scan.questions))
     prepared = prepared.refresh(doc)
-    res = compose(doc, scan, kit, answer_key=False, image_root=md_path.parent)
+    res = compose(doc, scan, kit, answer_key=False, image_root=md_path.parent, flow=pack == "flow")
     finalize_form(doc, kit, prepared)
     r.notes += [f"조판: {n}" for n in res.notes]
     work = out_dir / WORK_NEW  # 새 산출물은 여기서 만든다 — 끝까지 간 뒤에만 옛 것과 바꾼다
@@ -296,7 +296,7 @@ def build(md_path: Path, kit: Kit | Path, out_dir: Path, *, form_path: Path, dra
     plain_path, key_path = work / f"{stem}_문항지.hwpx", work / f"{stem}_답표시본.hwpx"
     try:
         s = settle(doc, kit, plain_path, work / "문항지", gap=gap, render_fn=render_fn, scan=scan,
-                   balance=pack == "balanced")
+                   balance=pack == "balanced", flow=pack == "flow")
         r.notes += [f"렌더: {n}" for n in s.notes]
         r.renders["문항지"], r.page_count, r.places = s.renders, s.render.page_count, head_places(s.layout)
         r.renders["자간 측정"] = s.measures
@@ -455,7 +455,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gap", choices=GAPS, default=None,
                     help="문항 간격: distribute(단 끝을 맞춰 고르게) · fixed(한 줄 고정). 없으면 킷 habits.json의 gap_mode")
     ap.add_argument("--pack", choices=PACKS, default=None,
-                    help="단 나눔: balanced(최소 쪽수에서 단마다 고르게) · greedy(앞에서부터). 없으면 킷 habits.json의 pack")
+                    help="단 나눔: balanced(최소 쪽수에서 단마다 고르게) · greedy(앞에서부터) · flow(문항이 같은 쪽 오른쪽 단으로 "
+                         "이어질 수 있다, 쪽은 넘지 않는다). 없으면 킷 habits.json의 pack")
     ap.add_argument("--compare", type=Path, help="쪽별 좌우 대조할 제출본 hwpx")
     ap.add_argument("--stage", help="보고서 맨 위 단계 표시(기본: 엔진 단계 STAGE) — 예: '원고 미확정 — 형태 검증용'")
     a = ap.parse_args(argv)

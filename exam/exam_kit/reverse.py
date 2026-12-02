@@ -579,7 +579,8 @@ class _Question:
         pm = _배점.search(head)
         self.k, self.member = k, member
         self.points = float(pm.group(1)) if pm else None
-        stem = re.sub(rf"^{k}\s*[.．)]\s*", "", _배점.sub("", head).strip())  # 글자 번호 양식의 `N. `은 번호 — 원고는 머리에 쓴다
+        self.points_line = False  # 배점이 홀로 한 문단(조판 {배점=줄바꿈}) — 머리에 지시로 되돌린다
+        stem =re.sub(rf"^{k}\s*[.．)]\s*", "", _배점.sub("", head).strip())  # 글자 번호 양식의 `N. `은 번호 — 원고는 머리에 쓴다
         self.lines = [self._head_line(), stem]
         self.text_at: list[int] = [1]  # 글 줄(발문·발문 이음)의 자리 — 배점이 머리 문단이 아니라 뒤 줄 끝에 있을 때 찾는다
         self.blocked = False  # 블록(박스·표·그림 등)을 지났는가 — 그 전의 글 문단은 발문 문단이다
@@ -599,7 +600,7 @@ class _Question:
 
     def _head_line(self) -> str:
         points = f" [{self.points:.1f}점]" if self.points is not None else ""
-        return f"{'###' if self.member else '##'} {self.k}.{points}"
+        return f"{'###' if self.member else '##'} {self.k}.{points}{' {배점=줄바꿈}' if self.points_line else ''}"
 
     def add_text(self, t: str, where: str) -> None:
         if t.lstrip("*")[:1] in 원문자:
@@ -623,6 +624,11 @@ class _Question:
             if m:
                 self.points = float(m.group(1))
                 self.lines[i] = _배점.sub("", self.lines[i]).rstrip()
+                if not self.lines[i]:  # 배점만 있던 문단(조판 {배점=줄바꿈}의 오른쪽 정렬 줄) — 줄을 걷고 지시로
+                    del self.lines[i]
+                    if i > 1 and self.lines[i - 1] == "":
+                        del self.lines[i - 1]
+                    self.points_line = True
                 self.lines[0] = self._head_line()
                 return
 

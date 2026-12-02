@@ -104,6 +104,7 @@ class Question:
     line_no: int
     set_rng: tuple[str, str] | None = None
     brk: str | None = None  # 나눔 지시 — "column"({단나눔}) · "page"({쪽나눔}): 이 문항 묶음이 새 단·새 쪽에서 시작한다
+    points_line: bool = False  # {배점=줄바꿈} — 배점을 발문 끝 대신 다음 줄 오른쪽 끝 문단에(학교 연수자료: 배점이 줄을 넘으면 다음 줄 오른쪽)
 
 
 @dataclass(frozen=True)
@@ -145,6 +146,7 @@ class _Buf:
         self.points = float(p1) if p1 else (float(p2) if p2 else None)
         self.points_raw = f"[{p1}점]" if p1 else (f"({p2}점)" if p2 else None)
         self.override, self.brk, self.bad = None, None, []
+        self.points_line = False
         for opt in re.findall(r"\{([^{}]*)\}", m.group("opts") or ""):
             opt = opt.strip()
             ov = _지시_답항.match(opt)
@@ -152,6 +154,8 @@ class _Buf:
                 self.override = ov.group(1)
             elif opt in 나눔_지시 and self.brk is None:
                 self.brk = 나눔_지시[opt]
+            elif opt == "배점=줄바꿈" and not self.points_line:
+                self.points_line = True
             else:
                 self.bad.append(opt)
         self.line_no = line_no
@@ -163,7 +167,7 @@ class _Buf:
 
     def freeze(self) -> Question:
         return Question(self.number, self.points, self.points_raw, self.override, tuple(self.stem),
-                        tuple(self.blocks), tuple(self.choices), self.line_no, self.set_rng, self.brk)
+                        tuple(self.blocks), tuple(self.choices), self.line_no, self.set_rng, self.brk, self.points_line)
 
 
 def scan_markdown(md: str, front_schema: dict | None = None) -> Scan:
@@ -301,14 +305,14 @@ def scan_markdown(md: str, front_schema: dict | None = None) -> Scan:
             flush_q()
             cur = _Buf(m.group("n"), m, i + offset + 1, set_open["rng"])
             for opt in cur.bad:
-                err(i, line, f"모르는 문항 지시 {{{opt}}}(겹친 지시 포함) — {{답항=N행}} · {{단나눔}} · {{쪽나눔}}")
+                err(i, line, f"모르는 문항 지시 {{{opt}}}(겹친 지시 포함) — {{답항=N행}} · {{단나눔}} · {{쪽나눔}} · {{배점=줄바꿈}}")
             continue
         m = Q_RE.match(line)
         if m:
             flush_q(); flush_set()
             cur = _Buf(m.group("n"), m, i + offset + 1)
             for opt in cur.bad:
-                err(i, line, f"모르는 문항 지시 {{{opt}}}(겹친 지시 포함) — {{답항=N행}} · {{단나눔}} · {{쪽나눔}}")
+                err(i, line, f"모르는 문항 지시 {{{opt}}}(겹친 지시 포함) — {{답항=N행}} · {{단나눔}} · {{쪽나눔}} · {{배점=줄바꿈}}")
             continue
         m = FENCE_OPEN_RE.match(line)
         if m:
