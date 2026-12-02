@@ -209,3 +209,18 @@ def test_BMP_그림은_회색조_PNG로_들어간다(tmp_path):
         assert bins and all(n.endswith(".png") for n in bins)
         with Image.open(io.BytesIO(z.read(bins[0]))) as im:
             assert im.mode == "L"
+
+
+@pytest.mark.parametrize("name", ["견본_전유형.md", "수식_합성.md"])
+def test_탭_줄_답항표도_왕복_불변(name, tmp_path):
+    """킷 typeset.answer_table_style "tabs" — 표 없이 탭으로 열을 맞춘 짝짓기 답지도 `:::답항표`로 돌아온다."""
+    from dataclasses import replace
+
+    kit = load_kit(킷)
+    kit = replace(kit, typeset={**kit.typeset, "answer_table_style": "tabs"})
+    md = (픽스처 / name).read_text(encoding="utf-8")
+    hwpx = rebuild(md, kit, 서식, 픽스처, tmp_path / "원안지.hwpx")
+    back = reverse(hwpx, kit, image_dir=tmp_path / "그림")
+    assert ':::답항표 머리="' in back
+    r = roundtrip(hwpx, kit, 서식, tmp_path / "rt")
+    assert r.same, r.diffs

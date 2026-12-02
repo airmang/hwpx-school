@@ -223,7 +223,9 @@ def _row_cells(line: str) -> list[str]:
 
 
 def _head_cells(line: str) -> list[str]:
-    return line.split()  # 머리 기호에는 공백이 없다 — 한 칸 띄운 `ㄱ ㄴ ㄷ`도 머리
+    # 머리 기호에는 공백이 없다 — 한 칸 띄운 `ㄱ ㄴ ㄷ`도 머리. 조판기 탭 줄 답항표(킷 answer_table_style "tabs")의 머리
+    # 기호는 밑줄이라 `__(가)__`로 읽힌다 — 밑줄 표기를 걷는다
+    return [re.sub(r"^__(.*)__$", r"\1", c) for c in line.split()]
 
 
 def _is_matching_head(line: str) -> bool:
@@ -540,16 +542,19 @@ def kit_front(doc: HwpxDocument, kit: Kit) -> dict[str, str | None]:
     def 있음(*slots: str) -> bool:  # 이 양식에 그 머리 값의 자리가 있다(없으면 원고 머리에 쓰지 않는다 — 선택 키)
         return any(x in names for x in slots)
 
+    시작, 끝 = 칸('반_시작', '_'), 칸('반_끝', '_')
+    # 반 목록(frontmatter._대상_목록 — 7반 빼기 등): 시작 칸에 마지막 반 앞까지 든 목록, 사이 글은 ',' — 원고 꼴로 다시 잇는다
+    반 = f"{시작},{끝}반" if "," in 시작 else f"{시작}반~{끝}반"
     front: dict[str, str | None] = {
         "양식": kit.name, "학년도": 학년도.group(1) if 학년도 else 값("학년도", digits=True),
         "학년": 값("머리_학년", digits=True), "학기": 값("머리_학기", digits=True), "차": 값("머리_차", digits=True),
         "과목": 값("과목"), "과목코드": 값("과목코드"),
         "시행": f"{칸('월', '__')}.{칸('일', '__')}.({칸('요일', '_')}) {칸('교시', '_')}교시",
-        "대상": None if grade is None or not 있음("반_시작", "반_끝") else f"{grade}학년 {칸('반_시작', '_')}반~{칸('반_끝', '_')}반",
+        "대상": None if grade is None or not 있음("반_시작", "반_끝") else f"{grade}학년 {반}",
         "인쇄": f"{칸('인쇄매수', '__')}매 * {칸('묶음', '_')}묶음" if 있음("인쇄매수", "묶음") else None,
         "출제교사": (값("출제교사") if kit.teacher_cell is None else None)  # 글자 자리 양식은 칸 글 그대로(슬롯)
                     or (teacher.group(1) if teacher and teacher.group(1) != tc["placeholder"] else None) or "미상",
-        "대상_반": f"{칸('반_시작', '_')}반~{칸('반_끝', '_')}반",  # 학년 누름틀이 없을 때 --front 학년과 다시 짓는다(머리에는 안 쓴다)
+        "대상_반": 반,  # 학년 누름틀이 없을 때 --front 학년과 다시 짓는다(머리에는 안 쓴다)
     }
     만점 = g("선택형_만점") or ""
     if re.fullmatch(r"\d+(?:\.\d+)?", 만점) and float(만점) != 100:

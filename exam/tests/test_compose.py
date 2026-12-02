@@ -1449,3 +1449,13 @@ def test_코드_블록_빈_줄은_빈_문단으로_남는다(양식_hwpx):
     ps = list(최상위_문단(doc))
     text = "\n".join(reverse_body(ps[본문_첫(kit):-1], {h - 본문_첫(kit) for h in question_heads(doc)}, underlined_char_prs(doc), mono=mono, boxes=kit.boxes))
     assert "```\n합성값    3\n\n길이       12\n```" in text and "```\n열A   0\n\n열B  17\n```" in text
+
+
+def test_반_목록_대상은_역변환이_원고_꼴로_되읽는다(양식_hwpx):
+    """대상 반 목록(7반 빼기 등): 시작 칸에 마지막 반 앞까지, 사이 글 '반~' → ',' — 역변환 kit_front가 원고 꼴로 다시 잇는다."""
+    from exam_kit.reverse import kit_front
+
+    md = (픽스처 / "기본_5문항.md").read_text(encoding="utf-8")
+    md = "\n".join("대상: 2학년 1,2,3,4,5,6, 8,9,10반" if ln.startswith("대상:") else ln for ln in md.splitlines()) + "\n"
+    kit, doc, _, _ = _조판(양식_hwpx, md, answer_key=False)
+    assert kit_front(doc, kit)["대상"] == "2학년 1,2,3,4,5,6, 8,9,10반"
