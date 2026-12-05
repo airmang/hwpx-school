@@ -1,0 +1,47 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 한/글 없이 도는 테스트만. 실한컴 렌더 테스트는 각 프로젝트 설정(마커·addopts)이 뺀다.
+          - project: exam
+            args: -m "not render"
+          - project: worksheet
+            args: ""   # addopts가 한컴·외부 렌더 테스트를 뺀다 — -m을 주면 그 기본을 덮는다
+          - project: assessment
+            args: ""
+          - project: report
+            args: ""
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.project }}/uv.lock
+      - name: 금칙어 목록(선택 — 저장소 비밀 HWPX_FORBIDDEN_WORDS, 한 줄에 하나)
+        if: matrix.project == 'exam'
+        env:
+          WORDS: ${{ secrets.HWPX_FORBIDDEN_WORDS }}
+        run: |
+          if [ -n "$WORDS" ]; then
+            printf '%s\n' "$WORDS" > "$RUNNER_TEMP/forbidden.txt"
+            echo "HWPX_FORBIDDEN_FILE=$RUNNER_TEMP/forbidden.txt" >> "$GITHUB_ENV"
+          fi
+      - run: uv run --frozen --python 3.13 pytest -q ${{ matrix.args }}

@@ -134,7 +134,9 @@ def test_간격_기본은_distribute():
     assert inspect.signature(settle).parameters["gap"].default == "distribute"  # G2 판정(09-26)
     assert inspect.signature(build.build).parameters["gap"].default is None  # 없으면 킷 habits.json의 gap_mode
     kit = load_kit(킷_디렉터리)
-    assert (kit.gap_mode, kit.pack) == ("distribute", "flow")  # G2 판정(단 바닥 맞춤) · 12-02 학교 검토 의견(같은 쪽 다른 단 이어짐 허용)
+    # 단 나눔: 학교 킷 습관값은 flow(12-02 학교 검토 의견 — 같은 쪽 다른 단 이어짐 허용), 습관값이 없는 킷은 엔진 기본(balanced)
+    want_pack = "flow" if kit.habits_source.startswith("킷") else "balanced"
+    assert (kit.gap_mode, kit.pack) == ("distribute", want_pack)  # G2 판정(단 바닥 맞춤)
     assert kit.question_gap_min == 880  # 반 줄 — 간격 줄이기 켬
 
 
