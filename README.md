@@ -9,7 +9,9 @@
     <a href="https://github.com/airmang/python-hwpx-automation"><img src="https://img.shields.io/badge/automation-8.0-blue" alt="python-hwpx-automation 8.0"></a>
   </p>
   <p align="center">
-    <a href="skills/exam/references/문법.md">원고 문법</a>
+    <a href="docs/교사-시작하기.md">선생님 3분 시작하기</a>
+    · <a href="docs/갤러리.md">갤러리</a>
+    · <a href="skills/exam/references/문법.md">원고 문법</a>
     · <a href="skills/exam/references/학교-등록.md">학교 등록</a>
     · <a href="exam/README.md">시험지 엔진</a>
   </p>
@@ -36,6 +38,9 @@
 | 보고서·계획서 | `report/` | 장 제목 띠(색 칠한 번호 칸), 제목표, □ㅇ-※ 위계를 견본 서식 그대로. 자기 학교·교육청 문서로 견본을 만들면 그 서식으로 나옵니다 |
 
 ## 시작하기
+
+개발 도구가 낯설면 [선생님을 위한 3분 시작하기](docs/교사-시작하기.md)를 먼저 보세요. AI 에이전트에게 말로 시키는 방법과
+PowerShell에 붙여 넣는 방법을 함께 적었습니다. 네 문서의 결과 예시는 [갤러리](docs/갤러리.md)에 있습니다.
 
 Python 3.13과 [uv](https://docs.astral.sh/uv/)가 필요합니다. 배치 확인(렌더)에는 한컴오피스 한글(Windows 또는 macOS)이 필요합니다.
 
