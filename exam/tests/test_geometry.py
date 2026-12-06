@@ -206,6 +206,23 @@ def test_Windows_한컴_PDF가_아니면_Type3_글자를_더하지_않는다(tmp
     assert hancom_windows_pdf(p) is False
 
 
+def test_형광펜_사각형_수는_노랑_채움만_센다(tmp_path):
+    """Windows 한/글은 인쇄 설정에서 형광펜이 켜져 있을 때만 노란 사각형을 그린다 — 0이면 그리지 않은 것이다."""
+    from exam_kit.geometry import markpen_rects
+
+    def pdf(name, fills):
+        p = tmp_path / name
+        doc = pymupdf.open()
+        page = doc.new_page()
+        for i, fill in enumerate(fills):
+            page.draw_rect(pymupdf.Rect(10 + 20 * i, 10, 25 + 20 * i, 20), color=None, fill=fill)
+        doc.save(str(p))
+        return p
+
+    assert markpen_rects(pdf("on.pdf", [(1, 1, 0), (1, 1, 0), (0.9, 0.9, 0.9)])) == 2
+    assert markpen_rects(pdf("off.pdf", [(0.9, 0.9, 0.9)])) == 0
+
+
 def test_Windows_한컴_PDF의_형광펜_사각형만_뺀다():
     """노란 형광펜 사각형(RGB 1, 1, 0)은 글리프가 아니다 — 성분 수가 다른 채움(회색 한 성분 1.0 등)은 앞 성분이 같아도 형광펜이
     아니다(zip은 짧은 쪽에서 멈춘다)."""

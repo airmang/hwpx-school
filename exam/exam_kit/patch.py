@@ -30,7 +30,7 @@ from hwpx.model import Paragraph
 from .build import _staged, final_layouts, publish, same_layout, same_package, write_key
 from .compose import compose
 from .fit import Spacer, _has_object, inner_paragraphs, para_text
-from .geometry import hancom_windows_pdf, measure
+from .geometry import markpen_rects, measure
 from .kit import Kit, load_kit, open_seeded, save_stamped
 from .lint import errors as lint_errors
 from .lint import lint
@@ -41,7 +41,7 @@ from .scan import Scan, scan_markdown
 from .slots import fill_slots
 from .verify import _tail_index, errors, question_heads, verify_document, verify_render
 
-MARKPEN_DRIFT = 0.4  # build와 같다 — Windows 한/글 형광펜 줄 밀림
+MARKPEN_DRIFT = 0.4  # build와 같다 — Windows 한/글이 그린 형광펜 줄의 밀림
 
 
 class NeedsRebuild(ValueError):
@@ -266,7 +266,7 @@ def patch(md_path: Path, prev: Path, kit: Kit | Path, *, form: Path, out_dir: Pa
     from .verify import _f
 
     fs += [_f("M8", f"두 판이 형광펜 말고도 다르다: {d}") for d in same_package(plain_path, key_path)]
-    drift = MARKPEN_DRIFT if hancom_windows_pdf(key_rr.pdf) else 0.0
+    drift = MARKPEN_DRIFT if markpen_rects(key_rr.pdf) else 0.0
     fs += [_f("M8", f"두 판 배치가 다르다: {d}") for d in same_layout(lay_after, measure(key_rr.pdf, kit), drift=drift)]
     r.findings["답표시본"] = fs
     # 게시 — 두 판을 한 묶음으로(build.publish): 잘린 파일도, 한 판만 새 것인 폴더도 남기지 않는다

@@ -31,7 +31,7 @@ from hwpx.document import HwpxDocument
 
 from .compose import add_answer_marks, choice_paragraphs, compose
 from .fit import summary as spacing_summary
-from .geometry import PageLayout, hancom_windows_pdf, measure
+from .geometry import PageLayout, hancom_windows_pdf, markpen_rects, measure
 from .kit import Kit, load_kit, open_seeded, style_ids
 from .layout import GAPS, PACKS, head_places, settle
 from .lint import Violation, lint
@@ -48,7 +48,10 @@ STAGE = ("엔진 산출물 — 사용자 검수 전에는 제출·인쇄에 쓰�
 WORK = "_렌더"        # 끝까지 간 실행의 작업 폴더(렌더 pdf·png, 두 판 사본)
 WORK_NEW = "_렌더_새"  # 도는 동안의 작업 폴더 — 끝까지 가면 WORK가 되고, 거부·실패하면 지운다
 HEAD_TOL = 0.5  # 두 판 문항 머리 y 허용 차(pt)
-MARKPEN_DRIFT = 0.4  # Windows 한/글: 형광펜 칠한 줄 하나가 아래 문항 머리를 미는 양의 상한(pt, 실측 약 0.3)
+MARKPEN_DRIFT = 0.4  # Windows 한/글이 형광펜을 그렸을 때: 칠한 줄 하나가 아래 문항 머리를 미는 양의 상한(pt, 실측 약 0.3)
+MARKPEN_OFF = ("렌더: 답 표시본 그림에 정답 형광펜이 없다 — 이 PC의 한/글 인쇄 설정에서 형광펜 인쇄가 꺼져 있다"
+               "([파일-인쇄] [확장] 탭 [선택 사항]의 [형광펜]). hwpx에는 형광펜이 들어 있고 정답은 hwpx에서 대조했다(M11). "
+               "답 표시본을 종이로 인쇄할 때도 이 항목을 켜야 형광펜이 나온다")
 판 = ("문항지", "답표시본")
 
 
@@ -316,7 +319,10 @@ def build(md_path: Path, kit: Kit | Path, out_dir: Path, *, form_path: Path, dra
         fs = (verify_document(key, kit, expect_answers=res.answers, answer_key=True, draft=r.draft)
               + verify_render(key_rr, key, kit, expected_pages=s.render.page_count))
         fs += [_f("M8", f"두 판이 형광펜 말고도 다르다: {d}") for d in same_package(plain_path, key_path)]
-        drift = MARKPEN_DRIFT if hancom_windows_pdf(key_rr.pdf) else 0.0  # Windows 한/글은 형광펜 줄이 머리를 조금 민다
+        drawn = markpen_rects(key_rr.pdf)  # Windows 한/글은 인쇄 설정에서 형광펜이 켜져 있을 때만 그리고, 그린 줄은 머리를 조금 민다
+        drift = MARKPEN_DRIFT if drawn else 0.0
+        if res.answers and hancom_windows_pdf(key_rr.pdf) and not drawn:
+            r.notes.append(MARKPEN_OFF)
         fs += [_f("M8", f"두 판 배치가 다르다: {d}") for d in same_layout(s.layout, measure(key_rr.pdf, kit), drift=drift)]
         r.findings["답표시본"] = fs
 
@@ -412,9 +418,10 @@ def write_report(r: BuildResult, *, md_path: Path, gap: str = "distribute", comp
         L.append(f"- {ed}: 기계 잔존 {r.residue(ed)}" + (f" · 경고 {len(warn)}" if warn else ""))
         L += [f"  - {f.code} [{f.level}] {f.msg}" for f in fs]
     L += ["- 두 판 대조는 답표시본 줄의 M8에 든다: hwpx는 절 XML에서 형광펜 태그를 빼면 바이트가 같고 나머지 zip 부분도 "
-          "바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. Windows 한/글 PDF는 형광펜 줄이 "
-          "머리를 조금 밀어, 그 단에서 앞선 정답 줄마다 아래로 0.4pt씩 더 둔다.",
-          "- 형광펜은 macOS 한컴 PDF에 그려지지 않는다(Windows는 그린다) — 답 표시본의 정답은 hwpx에서 뽑아 대조했다(M11).", ""]
+          "바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. 렌더에 형광펜이 그려지면 형광펜 "
+          "줄이 머리를 조금 밀어, 그 단에서 앞선 정답 줄마다 아래로 0.4pt씩 더 둔다.",
+          "- 형광펜은 macOS 한컴 PDF에 그려지지 않고, Windows 한/글 PDF에는 한/글 인쇄 설정에서 형광펜 인쇄가 켜져 있을 때만 "
+          "그려진다 — 답 표시본의 정답은 hwpx에서 뽑아 대조했다(M11).", ""]
 
     L += ["## 배치", f"- 쪽수 {r.page_count}" + (f"(첫 렌더 {r.pages[0]}쪽)" if r.pages else "") + f" · 단 나눔 {pack} · 간격 {gap} · 렌더 "
           + " · ".join(f"{k} {n}회" for k, n in r.renders.items() if n)]

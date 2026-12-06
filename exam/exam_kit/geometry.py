@@ -41,7 +41,8 @@ def body_bottom(kit: Kit) -> float:
     return (kit.page["height"] - m["bottom"] - m["footer"]) / 100.0
 
 
-_형광펜 = (1.0, 1.0, 0.0)  # 답 표시본 형광펜(compose.형광 #FFFF00) — Windows 한컴 PDF만 칠한 사각형으로 그린다
+_형광펜 = (1.0, 1.0, 0.0)  # 답 표시본 형광펜(compose.형광 #FFFF00) — Windows 한컴 PDF만 칠한 사각형으로 그린다. 그것도 한/글 인쇄
+# 설정 [확장] 탭 [선택 사항]의 [형광펜]이 켜져 있을 때만이다(PDF로 저장도 인쇄 기본값을 따른다, 2026-12-06 Windows 한/글 2024 실측)
 
 
 def _hancom_windows_pdf(page) -> bool:
@@ -55,8 +56,19 @@ def glyphs(page) -> list:
     windows = _hancom_windows_pdf(page)
     return [d["rect"] for d in page.get_drawings()
             if d.get("fill") is not None and 0.3 < d["rect"].width < 40 and d["rect"].height < 40
-            and not (windows and len(d["fill"]) == 3 and all(abs(a - b) < 0.01 for a, b in zip(d["fill"], _형광펜)))
+            and not (windows and _형광펜인가(d["fill"]))
             ] + type3_glyphs(page)
+
+
+def _형광펜인가(fill) -> bool:
+    return fill is not None and len(fill) == 3 and all(abs(a - b) < 0.01 for a, b in zip(fill, _형광펜))
+
+
+def markpen_rects(pdf: Path) -> int:
+    """pdf에 그려진 형광펜 사각형(노랑 채움) 수 — 0이면 한/글이 형광펜을 그리지 않았다(macOS 한컴, 또는 Windows 한/글의
+    인쇄 설정에서 형광펜이 꺼져 있다)."""
+    with pymupdf.open(str(pdf)) as doc:
+        return sum(_형광펜인가(d.get("fill")) for page in doc for d in page.get_drawings())
 
 
 def hancom_windows_pdf(pdf: Path) -> bool:

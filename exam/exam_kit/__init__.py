@@ -5,6 +5,22 @@
 
 __version__ = "0.1.0"
 
+
+def _console_never_crashes() -> None:
+    """Windows 콘솔(cp949)이 못 쓰는 글자(— 등)를 ?로 바꿔 찍는다 — 조판을 다 하고 결과를 찍다 UnicodeEncodeError로 끝 코드 1이
+    나지 않게. UTF-8 콘솔은 그대로다."""
+    import sys
+
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure") and (getattr(s, "encoding", None) or "").lower().replace("-", "") != "utf8":
+            try:
+                s.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
+_console_never_crashes()
+
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 HH = "http://www.hancom.co.kr/hwpml/2011/head"
 HC = "http://www.hancom.co.kr/hwpml/2011/core"
