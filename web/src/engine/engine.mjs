@@ -21,6 +21,12 @@ export function createEngine(workerUrl = new URL("./worker.mjs", import.meta.url
     warm: () => call({ cmd: "warm" }),
     catalog: () => call({ cmd: "catalog" }).then((r) => r.catalog),
     make: (text) => call({ cmd: "make", text }),
+    // 우리 학교 양식: files = {상대경로: Uint8Array} (브라우저에 저장해 둔 것)
+    loadSchool: (files) => call({ cmd: "school-load", files }),
+    register: (name, bytes, kit, form) => call({ cmd: "register", name, bytes, kit, form }),
+    saveSchool: (kit, form, choice) => call({ cmd: "school-save", kit, form, choice }),
+    removeSchool: (kit, form) => call({ cmd: "school-remove", kit, form }),
+    schoolList: () => call({ cmd: "school-list" }).then((r) => r.list),
   };
 }
 

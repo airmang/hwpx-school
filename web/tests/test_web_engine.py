@@ -83,3 +83,57 @@ def test_file_names_are_safe(tmp_path):
 def test_gemini_form_list_is_up_to_date():
     r = subprocess.run([sys.executable, str(ROOT / "web" / "gemini_skill.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# ---------------------------------------------------------------- 우리 학교 양식 등록
+
+def _school_form(tmp_path) -> Path:
+    """견본 사안접수보고서의 이름표를 조금 바꿔 '우리 학교 양식'처럼 만든다(띄어쓰기·괄호·빗금이 다름)."""
+    doc = HwpxDocument.open(KITS / "학교폭력" / "사안접수보고서.hwpx")
+    for a, b in [("접수 일시", "접수일시"), ("신고자(관계)", "신고자"), ("학년반", "학년/반"), ("사안 유형", "사안유형(해당란)")]:
+        doc.text.replace(a, b, everywhere=True)
+    out = tmp_path / "우리학교_사안접수.hwpx"
+    doc.save(out)
+    return out
+
+
+def test_register_school_form_guesses_places_and_fills_with_it(tmp_path):
+    school, out = tmp_path / "school", tmp_path / "out"
+    res = json.loads(web.register_school(str(_school_form(tmp_path)), "학교폭력", "사안접수보고서", KITS, school))
+    assert res["ok"], res
+    guess = {f["이름"]: f["제안"] for f in res["칸"]}
+    assert guess["접수일시"] == "접수일시 > right"
+    assert guess["신고자"] == "신고자 > right"
+    assert guess["사안유형"] == "사안유형(해당란) > right"
+    assert res["명단"]["관련학생"]["짝"]["학년반"] == "학년/반"
+    assert all("칸" in o["말"] for o in res["선택지"])
+
+    saved = json.loads(web.save_school("학교폭력", "사안접수보고서", json.dumps(
+        {"칸": guess, "명단": {"관련학생": res["명단"]["관련학생"]["짝"]}}, ensure_ascii=False),
+        KITS, school, tmp_path / "확인.hwpx"))
+    assert saved["ok"] and not saved["실패"], saved
+    assert "[접수일시]" in _texts(saved["확인용"])
+    assert json.loads(web.school_list(school)) == [{"킷": "학교폭력", "서식": "사안접수보고서"}]
+
+    made = json.loads(web.make(json.dumps({"hwpx-school": 1, "서식": "사안접수보고서", "값": {"접수일시": "2026. 12. 5. 12:40"},
+                                           "명단": {"관련학생": [{"학년반": "2-1", "성명": "학생A"}]}}, ensure_ascii=False),
+                               KITS, out, school))
+    f = made["파일"][0]
+    text = _texts(f["경로"])
+    assert "학년/반" in text and "2026. 12. 5. 12:40" in text and "2-1" in text
+    assert "우리 학교 양식" in f["알림"][0]
+
+    web.remove_school("학교폭력", "사안접수보고서", school)
+    assert json.loads(web.school_list(school)) == []
+
+
+def test_register_rejects_non_hangul_file(tmp_path):
+    bad = tmp_path / "x.hwpx"
+    bad.write_bytes(b"not a zip")
+    res = json.loads(web.register_school(str(bad), "학교폭력", "사안접수보고서", KITS, tmp_path / "s"))
+    assert not res["ok"] and "한/글" in res["말"]
+
+
+def test_place_words():
+    assert web.place_words("접수 일시 > right") == "'접수 일시' 오른쪽 칸"
+    assert web.place_words("성명[1] > down") == "'성명 (2번째)' 아래 칸"

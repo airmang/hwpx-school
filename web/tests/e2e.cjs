@@ -48,6 +48,24 @@ async function site() {
     check(fs.readFileSync(out).subarray(0, 2).toString() === "PK", "변환 페이지가 .hwpx를 내려받게 한다");
     await page.waitForFunction(() => document.querySelector("#say").className === "ok");
     check((await page.textContent("#say")).includes("1개"), "변환 페이지가 선생님 말로 결과를 알린다");
+
+    // 우리 학교 양식 등록 → 저장 → 새로 고쳐도 남음 → 그 양식으로 만들어짐
+    await page.waitForFunction(() => document.querySelectorAll("#which option").length > 5);
+    await page.selectOption("#which", "학교폭력\t사안접수보고서");
+    await page.setInputFiles("#file", path.resolve(__dirname, "../../form/kits/학교폭력/사안접수보고서.hwpx"));
+    await page.waitForSelector("#map:not([hidden])", { timeout: 60000 });
+    const guessed = await page.$$eval("#fields select", (s) => s.filter((x) => x.value).length);
+    check(guessed >= 10, `양식을 올리면 칸 자리를 짐작한다 (${guessed}칸)`);
+    const [sample] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
+    check(sample.suggestedFilename().startsWith("확인용"), "저장하면 확인용 파일을 내려받는다");
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#saved li"), null, { timeout: 60000 });
+    check((await page.textContent("#saved")).includes("사안접수보고서"), "등록한 양식이 브라우저에 남는다");
+    await page.click("summary");
+    await page.fill("#text", JSON.stringify({ "hwpx-school": 1, 서식: "사안접수보고서", 값: { 사안번호: "2026-09" } }));
+    await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.click("#go2")]);
+    await page.waitForFunction(() => document.querySelector("#say").className === "ok");
+    check((await page.textContent("#say")).includes("우리 학교 양식"), "등록한 양식으로 만들었다고 알린다");
   } finally {
     await browser.close();
     srv.close();
