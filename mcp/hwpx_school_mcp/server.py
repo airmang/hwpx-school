@@ -27,6 +27,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
 학교폭력 사안 보고서·동의서처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
+작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
@@ -419,6 +420,47 @@ def form_register(form_file: str, kit: str, name: str | None = None) -> Answer:
     return Answer("완성", f"서식을 넣었습니다. 빈칸 {len(d['빈칸'])}곳을 찾았습니다. 칸 이름을 맞춰 두겠습니다.",
                   파일={"서식 설정": str(k), "빈칸 목록": str(k / f"{d['서식']}.빈칸.json")},
                   기술_기록=r.text[-3000:])
+
+
+# ── 작년 문서를 올해로 ───────────────────────────────────────────────────────
+
+@mcp.tool(title="작년 문서 살펴보기")
+@_answer
+def renew_survey(source_file: str) -> Answer:
+    """작년 한/글 문서(.hwp/.hwpx)를 읽어 글, 나오는 해와 횟수, 날짜와 요일이 맞지 않는 곳을 돌려준다 —
+    바꿀 목록(skills/renew-document)을 짜는 첫 단계. 글은 기술_기록에 있다."""
+    f = _file(source_file, "작년 문서")
+    r = engines.run("form", ["form_kit", "survey", str(f)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None:
+        return stopped(r.text)
+    years = ", ".join(f"{y}년 {n}번" for y, n in d["해"].items()) or "없음"
+    return Answer("완성", f"작년 문서를 읽었습니다. 나오는 해: {years}.", 기술_기록=json.dumps(d, ensure_ascii=False)[-12000:])
+
+
+@mcp.tool(title="작년 문서를 올해로 바꾸기")
+@_answer
+def renew_document(source_file: str, rules_json: str, out_file: str | None = None) -> Answer:
+    """작년 문서의 해·날짜·이름을 바꿀 목록(JSON: {"바꾸기": [{"찾기", "바꿀글", "정규식"?}], "옛값": [...]})대로
+    본문·표·머리말까지 바꿔 새 파일로 저장하고, 남은 옛 값과 맞지 않는 요일을 알려 준다. 원본은 그대로 둔다."""
+    f = _file(source_file, "작년 문서")
+    rules = _file(rules_json, "바꿀 목록")
+    out = Path(out_file).expanduser() if out_file else _out(None, f.stem) / f"{f.stem}_새해.hwpx"
+    r = engines.run("form", ["form_kit", "renew", str(f), str(rules), "-o", str(out)])
+    d = _json(r.stdout)
+    if d is None or "바꿈" not in d:
+        return stopped(r.text)
+    total = sum(x["개수"] for x in d["바꿈"])
+    checks = [f"'{x['글']}'이(가) 아직 {x['개수']}곳 남아 있음: {x['앞뒤'][0]}" for x in d["남은옛값"]]
+    checks += [f"{x['글']} — {x['까닭']}" for x in d["요일확인"]]
+    checks += [f"'{x}'은(는) 문서에서 찾지 못함" for x in d["못찾음"]]
+    msg = f"새 파일로 만들었습니다({total}곳을 바꿨습니다). 작년 파일은 그대로 두었습니다."
+    todo = ["열어 보시고 날짜·이름·숫자를 한 번 더 확인해 주세요."]
+    if checks:
+        return Answer("확인할 곳 있음", msg + f" 살펴볼 곳이 {len(checks)}군데 있습니다.",
+                      ["'요일 고쳐줘'처럼 말씀하시면 바꿀 목록에 더해 다시 만듭니다.", *todo],
+                      확인할_곳=checks, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+    return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
 
 
 def main() -> None:
