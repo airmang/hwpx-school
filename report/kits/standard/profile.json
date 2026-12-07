@@ -36,6 +36,18 @@
     "참고": {
       "start": 13,
       "count": 1
+    },
+    "일정표": {
+      "start": 14,
+      "count": 2
+    },
+    "예산표": {
+      "start": 16,
+      "count": 2
+    },
+    "실적표": {
+      "start": 18,
+      "count": 2
     }
   },
   "slots": {
@@ -64,6 +76,24 @@
     ],
     "참고": [
       ""
+    ],
+    "일정표": [
+      "시기",
+      "내용",
+      "담당"
+    ],
+    "예산표": [
+      "항목",
+      "산출근거",
+      "금액",
+      "비고",
+      "합계"
+    ],
+    "실적표": [
+      "구분",
+      "계획",
+      "실적",
+      "비고"
     ]
   },
   "page": {
@@ -77,7 +107,7 @@
       "bottom": 4252
     }
   },
-  "char_pr_count": 15,
+  "char_pr_count": 16,
   "style_coverage_threshold": 0.98,
   "source_basename": "견본.hwpx",
   "ignored_static_paragraphs": 0
