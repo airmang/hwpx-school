@@ -11,9 +11,10 @@ uv run python -m form_kit fill 값.json --kit kits/학교폭력 -o 접수.hwpx  
 uv run python -m form_kit register 교육청서식.hwp --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --name 사안접수보고서
 uv run python -m form_kit check --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --standard kits/학교폭력  # 짝짓기 점검(읽기만)
 uv run python -m form_kit slots 서식.hwpx                               # 빈칸·자리표시 읽기만
+uv run python -m form_kit rows 지난조치대장.hwpx --kit kits/회의록 --name 조치대장  # 다 쓴 문서의 명단 표 읽기만(다음 회의록 '지난조치'로)
 uv run python -m form_kit survey 작년.hwp                               # 작년 문서의 해·요일 불일치
 uv run python -m form_kit renew 작년.hwp 바꿀목록.json -o 올해.hwpx       # 바꾸고 남은 옛 값·요일 확인
-uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·합계·개인정보
+uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·맞춤법과 공문 표기·합계·개인정보
 uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standards 성취기준.txt  # 킷의 점검 규칙으로 읽기만
 uv run pytest -q
 ```

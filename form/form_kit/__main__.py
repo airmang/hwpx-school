@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,check,audit} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import fill, load_kit, register, slots
+from . import fill, load_kit, register, rows, slots
 from .renew import renew, survey
-from .review import load_rules, review
+from .review import load_notation, load_rules, review
 from .check import check
 from .merge import merge
 
@@ -29,15 +29,20 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    o = sub.add_parser("rows", help="다 쓴 문서에서 서식의 명단 표를 읽는다(읽기만) — 예: 지난 조치대장")
+    o.add_argument("document")
+    o.add_argument("--kit", required=True)
+    o.add_argument("--name", help="서식 이름(명단이 있는 서식이 하나면 생략)")
     n = sub.add_parser("renew", help="작년 문서의 해·날짜를 바꾸고 남은 옛 값·요일을 확인한다")
     n.add_argument("source")
     n.add_argument("rules")
     n.add_argument("-o", "--output", required=True)
     v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치를 본다")
     v.add_argument("source")
-    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
+    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·맞춤법과 표기·합계·개인정보를 확인한다")
     w.add_argument("source")
     w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
+    w.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
     c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
@@ -86,12 +91,14 @@ def _run(a: argparse.Namespace) -> dict:
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()},
                 **({"일괄": True, "자리표시": slots(Path(a.kit) / v["파일"])["자리표시"]} if "일괄" in v else {})}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "rows":
+        out = rows(a.document, a.kit, a.name)
     elif a.cmd == "renew":
         out = renew(a.source, json.loads(Path(a.rules).read_text(encoding="utf-8")), a.output)
     elif a.cmd == "survey":
         out = survey(a.source)
     elif a.cmd == "review":
-        out = review(a.source, load_rules(a.rules))
+        out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
     elif a.cmd == "audit":

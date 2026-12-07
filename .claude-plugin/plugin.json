@@ -20,6 +20,7 @@
     "학교폭력",
     "가정통신문",
     "회의록",
+    "조치대장",
     "결재",
     "출장복명서",
     "안전점검",
@@ -32,14 +33,8 @@
   ],
   "mcpServers": {
     "hwpx-school": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--quiet",
-        "--project",
-        "${CLAUDE_PLUGIN_ROOT}/mcp",
-        "hwpx-school-mcp"
-      ],
+      "command": "${CLAUDE_PLUGIN_ROOT}/mcp/launch",
+      "args": [],
       "env": {
         "HWPX_SCHOOL_ROOT": "${CLAUDE_PLUGIN_ROOT}"
       }
