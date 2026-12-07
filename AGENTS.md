@@ -26,6 +26,14 @@
 - `exam/tests/test_no_school_names.py`는 로컬 킷 이름(`EXAM_KITS_DIR`)과 로컬 금칙어 파일
   (`HWPX_FORBIDDEN_FILE`)의 이름이 저장소에 들어오면 실패한다. 커밋 전에 돌린다.
 
+## 사용자는 선생님이다
+
+- 사용자는 대부분 컴퓨터에 익숙하지 않은 학교 선생님이다 — **사용성이 첫째다.** 선생님께 하는 말은
+  `skills/hwpx-school/SKILL.md` §1(쉬운 말·명령어와 오류 코드 숨기기·한 번에 하나)을 따른다.
+- 선생님이 쓰는 길은 플러그인(`.claude-plugin/`) + MCP 서버(`mcp/`)다. 엔진 명령의 결과·오류를 선생님 말로
+  옮기는 일은 `mcp/hwpx_school_mcp/friendly.py`가 한다 — 엔진에 새 멈춤·검사 코드를 더하면 거기에도 더한다.
+- 설치: 선생님용 `INSTALL.md`, 에이전트가 레포 주소만 받았을 때도 `INSTALL.md`의 "에이전트가 설치할 때".
+
 ## 구조
 
 | 폴더 | 내용 | 스킬 |
@@ -33,6 +41,7 @@
 | `exam/` | 원안지 조판 엔진 `exam_kit` — 학교 서식 파일 그대로 위에 조판, 새 학교 등록(`onboard`) | `skills/exam` |
 | `worksheet/` | 학습지 조판(hwpx·docx) — 씨앗 킷 `kits/standard` | `skills/worksheet` |
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
+| `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
@@ -41,5 +50,6 @@
 
 - `exam`: `uv run pytest -q -m "not render"`(한컴 없이). 학교 킷이 필요한 테스트는 환경변수가 없으면 skip — `exam/README.md`.
 - `report`: `uv run pytest -q`(한컴 렌더는 `-m hancom`).
+- `mcp`: `uv run pytest -q`(엔진·한컴 없이). 플러그인 모양은 `claude plugin validate .`.
 - `worksheet`·`assessment`: `uv run --python 3.13 pytest -q`. **`-m`을 주지 않는다** — addopts가 한컴·외부 렌더 테스트를 빼는데 `-m`이 그 기본을 덮는다.
 - 실제 한컴 렌더는 공용 자원이다: 한 번에 하나, 넣기 전 zip 검사, 다른 세션의 창·대화상자는 건드리지 않는다.

@@ -1,0 +1,12 @@
+{
+  "name": "hwpx-school",
+  "owner": { "name": "airmang" },
+  "metadata": { "description": "학교 문서(시험지·학습지·수행평가·보고서)를 학교 한/글 양식 그대로 만드는 플러그인" },
+  "plugins": [
+    {
+      "name": "hwpx-school",
+      "source": "./",
+      "description": "학교 한/글 양식 그대로 시험지·학습지·수행평가 문제지·보고서를 대화로 만든다."
+    }
+  ]
+}
