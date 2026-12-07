@@ -6,7 +6,7 @@
 
 ```bash
 uv run python -m form_kit kit --kit kits/학교폭력                       # 서식과 칸 이름
-uv run python -m form_kit kit --kit kits/출장                          # 출장 복명서·여비 명세서 견본(scripts/씨앗_출장.py)
+uv run python -m form_kit kit --kit kits/출장                          # 출장 복명서·여비 명세서·연수 결과 보고서 견본(scripts/씨앗_출장.py)
 uv run python -m form_kit fill 값.json --kit kits/학교폭력 -o 접수.hwpx  # 채우기(모르는 값은 빈칸으로 보고)
 uv run python -m form_kit register 교육청서식.hwp --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --name 사안접수보고서
 uv run python -m form_kit check --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --standard kits/학교폭력  # 짝짓기 점검(읽기만)
@@ -25,6 +25,7 @@ uv run pytest -q
 uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 --preview   # 짝짓기·빈 자리만
 uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 \
     --common '{"수여일": "2026. 12. 7.", "학교장": "○○중학교장"}' --first-numbers '{"상장번호": "2026-15"}'
+uv run python -m form_kit merge 반명단.xlsx --kit kits/명렬표 --form 이름표 -o 만든/이름표   # 책상 이름표 + 명렬표(skills/class-roster)
 ```
 
 - 쓰는 공개 API: `hwpx_automation.forms.labels`(`form_slots`·`fill_by_path`), `hwpx_automation.mail_merge`
