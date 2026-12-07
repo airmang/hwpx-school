@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "hwpx-school — Gemini 답을 한/글로",
+  "short_name": "hwpx-school",
+  "version": "0.1.0",
+  "description": "Gemini 답 아래에 '한/글로 받기' 단추를 붙입니다. 학교 서식 그대로 .hwpx를 이 컴퓨터 안에서 만듭니다(서버로 보내지 않음).",
+  "icons": { "128": "icon128.png" },
+  "permissions": ["offscreen"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

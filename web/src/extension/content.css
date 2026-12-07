@@ -1,0 +1,8 @@
+.hwpx-school-bar { margin: 10px 0 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.hwpx-school-btn {
+  font: 700 17px/1.2 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  padding: 12px 22px; border: 0; border-radius: 999px; background: #1f5fbf; color: #fff; cursor: pointer;
+}
+.hwpx-school-btn:disabled { opacity: .6; cursor: wait; }
+.hwpx-school-note { font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; white-space: pre-line; color: inherit; }
+.hwpx-school-note[data-kind="bad"] { color: #d93025; }
