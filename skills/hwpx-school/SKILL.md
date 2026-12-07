@@ -53,6 +53,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 정해진 서식 채우기(학교폭력 사안 서류, 가정통신문, 회의록 등) | `form_kit_info` → `form_fill` |
 | 정해진 서식 채우기(학교폭력 사안 서류 등) | `form_kit_info` → `form_fill` |
 | 출장 복명서·여비 명세서(`skills/business-trip`) | `form_kit_info("출장")` → `form_fill` |
+| 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → `form_fill` |
 | 교육청·학교 서식 등록 | `form_register` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
 | 받은 문서 결재 전 검토(읽기만) | `review_document` |
