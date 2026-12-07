@@ -31,7 +31,7 @@ jobs:
         working-directory: form
         run: uv run pytest -q ../web/tests
       - name: 내용 찾기 시험
-        run: node --test web/tests/
+        run: node --test web/tests/*.test.mjs
       - name: 묶음 만들기
         run: python3 web/build.py
       - name: 크롬으로 시험(변환 페이지·확장)

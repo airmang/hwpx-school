@@ -26,7 +26,7 @@ PC에서 도는 `form_kit fill`과 같은 코드가 돈다 — 같은 입력이�
 ```bash
 cd form && uv run pytest -q ../web/tests          # 모든 견본 서식을 입구로 채워 보기 + 서식목록 최신 확인
 cd form && uv run python ../web/gemini_skill.py   # 서식목록.md 다시 만들기
-node --test web/tests/                            # 내용 찾기(페이지·확장 같은 규칙)
+node --test web/tests/*.test.mjs                          # 내용 찾기(페이지·확장 같은 규칙)
 python3 web/build.py                              # 묶음 (npm·PyPI·Pyodide CDN에서 받음)
 node web/tests/e2e.cjs                            # Chromium으로 변환 페이지와 가짜 Gemini 화면 위 확장 시험 (playwright 필요)
 ```
