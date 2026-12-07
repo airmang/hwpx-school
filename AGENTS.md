@@ -59,6 +59,7 @@
 | `form/kits/문서대조` | 두 문서 맞춰 보기(`form_kit compare`: 날짜·인원·금액·이름)·공문 읽기(`form_kit gist`: 기한·붙임), 같은 뜻 이름표는 `대조규칙.json`, 견본 `scripts/씨앗_문서대조.py` | `skills/compare-documents`, `skills/letter-summary` |
 | `form/kits/가명화` | 학생 개인정보 가명화 — 이름·주민번호·전화·주소를 학생A·전화1로 바꾼 새 파일 + 로컬 대응표, 되돌리기(`form_kit pseudonymize`/`restore`), 규칙 `가명규칙.json`, 견본 `scripts/씨앗_가명화.py` | `skills/pseudonymize` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
+| `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 사진·로고(`{{역할.그림}}` 칸)·조직도(열 늘림), 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
 
