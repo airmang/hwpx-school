@@ -42,8 +42,12 @@ Claude 앱의 **Customize → Plugins → Add marketplace**에 `airmang/hwpx-sch
    - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"`
    - macOS·Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 2. **플러그인 / 도구 등록** — 쓰는 도구에 맞춰 하나.
-   - Claude Code: `claude plugin marketplace add airmang/hwpx-school` → `claude plugin install hwpx-school@hwpx-school`
-   - Claude 앱(Cowork): 사용자에게 위 "다른 방법"(Add marketplace) 한 동작을 부탁한다.
+   - Claude Code(셸에서 `claude --version`이 될 때): `claude plugin marketplace add airmang/hwpx-school` →
+     `claude plugin install hwpx-school@hwpx-school`
+   - `claude` 명령이 없을 때(Claude 앱 안의 Code 탭·Cowork는 `claude`가 PATH에 없다): 명령으로 등록하지 않는다.
+     선생님께 한 동작만 부탁한다 — "Claude 앱 왼쪽 메뉴 **Customize → Plugins → Add marketplace**를 누르고
+     `airmang/hwpx-school`을 적은 뒤, 목록에 나온 hwpx-school의 **설치**를 눌러 주세요."
+     (zip 파일이 있으면 같은 화면의 **업로드**로 올려도 된다.) 그다음 새 대화에서 "hwpx-school 준비 확인해줘".
    - Codex·Antigravity 등 MCP와 스킬을 읽는 다른 에이전트: 저장소를 사용자 홈의 `hwpx-school-app/`에 받고
      (`git clone https://github.com/airmang/hwpx-school ~/hwpx-school-app`), MCP 서버를 등록한다 —
      명령 `<받은 자리>/mcp/launch`(Windows는 `<받은 자리>\mcp\launch.cmd`, 인자 없음, uv가 없으면 스스로 받는다),
