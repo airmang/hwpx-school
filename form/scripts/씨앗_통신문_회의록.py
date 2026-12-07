@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from 씨앗_학교폭력 import _box, _caption, _new, _pairs, _roster, _title  # noqa: E402
+from 씨앗_시험용_학교폭력 import _box, _caption, _new, _pairs, _roster, _title  # noqa: E402
 
 CUT = "- - - - - - - - - - - - - - - - - - 자 르 는 선 - - - - - - - - - - - - - - - - - -"
 

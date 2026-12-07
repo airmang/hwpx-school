@@ -12,8 +12,9 @@ from form_kit import fill, load_kit, register, slots
 from form_kit.__main__ import main
 
 KITS = Path(__file__).resolve().parents[1] / "kits"
-FIXTURES = Path(__file__).resolve().parent / "fixtures" / "kits"  # 견본 없는 장르의 시험용 합성 서식
-KIT = KITS / "학교폭력"
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "kits"  # 엔진 시험용 합성 서식(선생님께 내놓지 않음)
+KIT = FIXTURES / "학교폭력합성"  # 엔진 시험용 합성(실제 견본은 kits/학교폭력)
+REAL = KITS / "학교폭력"
 KIT_DIRS = {k.name: k for root in (KITS, FIXTURES) for k in sorted(root.iterdir()) if k.is_dir()}
 ALL_FORMS = [(n, f) for n, k in KIT_DIRS.items() for f, s in load_kit(k)["서식"].items() if s.get("파일")]
 NO_SAMPLE = [k.name for k in sorted(KITS.iterdir()) if load_kit(k).get("견본없음")]
@@ -89,7 +90,7 @@ def test_cli_json_and_exit_codes(tmp_path, capsys):
     assert main(["kit", "--kit", str(KIT)]) == 0
 
 
-@pytest.mark.parametrize(("script", "kits"), [("씨앗_학교폭력.py", None), ("씨앗_통신문_회의록.py", ["가정통신문", "회의록"])])
+@pytest.mark.parametrize(("script", "kits"), [("씨앗_시험용_학교폭력.py", None), ("씨앗_통신문_회의록.py", ["가정통신문", "회의록"])])
 def test_seed_kit_is_reproducible(script, kits, tmp_path):
     """씨앗 생성기를 다시 돌리면 저장소의 킷과 같은 바이트가 나온다."""
     import runpy
@@ -97,12 +98,13 @@ def test_seed_kit_is_reproducible(script, kits, tmp_path):
     path = Path(__file__).resolve().parents[1] / "scripts" / script
     main = runpy.run_path(str(path), run_name="seed")["main"]
     if kits is None:
-        main(str(tmp_path / "학교폭력"))
-        kits = ["학교폭력"]
+        main(str(tmp_path / "학교폭력합성"))
+        kits, root = ["학교폭력합성"], FIXTURES
     else:
         main(str(tmp_path))
+        root = KITS
     for name in kits:
-        for f in sorted((KITS / name).iterdir()):
+        for f in sorted((root / name).iterdir()):
             assert (tmp_path / name / f.name).read_bytes() == f.read_bytes(), f"{name}/{f.name}"
 
 
@@ -130,7 +132,7 @@ def test_long_roster_flows_across_pages(tmp_path):
     assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
 
 
-@pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
+@pytest.mark.parametrize(("kit_name", "form"), [(k, f) for k, f in ALL_FORMS if "출처" not in load_kit(KIT_DIRS[k])])
 def test_empty_seed_form_fits_one_page(kit_name, form):
     """빈 견본 서식은 한 쪽이다(python-hwpx 쪽 수 추정 — 최종은 한/글 렌더)."""
     from hwpx.layout.pages import estimate_pages
@@ -184,3 +186,17 @@ def test_roster_header_repeats_and_unknown_column_is_reported(tmp_path):
     doc = HwpxDocument.open(str(tmp_path / "o.hwpx"))
     roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
     assert roster.repeat_header
+
+
+def test_real_violence_forms_fill_checks_and_roster(tmp_path):
+    """실제 교육청 서식 견본 — □ 자리는 값을 주면 ■, 안 주면 □가 남고, 관련학생이 4명을 넘으면 명단 칸 안에서 행이 는다."""
+    people = [{"학교명": "○○중", "학번": f"2030{i}", "성명": f"학생{i}"} for i in range(1, 6)]
+    out = fill({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-3호", "유형_언어폭력": "■"},
+                "명단": {"관련학생": people}}, REAL, tmp_path / "o.hwpx")
+    assert out["ok"] and out["명단"]["관련학생"]["늘린행"] == 1
+    text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
+    assert "○○중-2026-3호" in text and "■언어폭력" in text and "□폭행" in text and "OO고등학교" in text
+    assert "{{" not in text and text.index("학생5") < text.index("기타 사항")
+    roster = HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested[1]
+    label = next(roster.cell_map[r][0] for r in range(roster.row_count) if roster.cell_map[r][0].cell.text == "관련학생")
+    assert label.row_span == 6  # 세로 병합 이름칸도 같이 는다

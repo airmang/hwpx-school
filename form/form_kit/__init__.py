@@ -102,7 +102,8 @@ def register(form_file: str | Path, kit_dir: str | Path, name: str | None = None
 def mark(kit_dir: str | Path, name: str, pairs: dict[str, str]) -> dict[str, Any]:
     """등록한 학교 서식의 보기 글을 {{자리표시}}로 바꾼다 — 상장의 '제   호'·'홍길동'처럼 칸이 아닌 글자리.
 
-    pairs = {"서식에 적힌 글 그대로": "자리 이름"} — 값에 {{…}}가 있으면 그 글 그대로(앞뒤 글 포함). 찾은 곳마다 바꾸고, 못 찾은 글은 돌려준다. 서식 파일만 고친다.
+    pairs = {"서식에 적힌 글 그대로": "자리 이름"} — 값에 {{…}}가 있으면 그 글 그대로(앞뒤 글 포함). 찾은 곳마다 바꾸고,
+    못 찾은 글은 돌려준다. 자리 이름만 준 짝은 원래 글을 kit.json "기본값"에 적어, 채울 때 값이 없으면 원래 글이 남는다.
     """
     kit_dir = Path(kit_dir)
     spec = load_kit(kit_dir).get("서식", {}).get(name)
@@ -112,14 +113,21 @@ def mark(kit_dir: str | Path, name: str, pairs: dict[str, str]) -> dict[str, Any
     doc = open_form(target)
     done: dict[str, int] = {}
     missing: list[str] = []
+    kit = load_kit(kit_dir)
+    defaults = kit["서식"][name].setdefault("기본값", {})
     for text, key in pairs.items():
         holder = key if "{{" in key else "{{" + key + "}}"
         count = doc.text.replace(text, holder, everywhere=True)
         if count:
             done[holder] = done.get(holder, 0) + count
+            if "{{" not in key:  # 값을 안 주면 원래 글이 남게(빈 □·'OO고등학교'가 지워지지 않게)
+                defaults[key] = text
         else:
             missing.append(text)
     doc.save(target)
+    if not defaults:
+        kit["서식"][name].pop("기본값")
+    _save_kit(kit_dir, kit)
     return {"ok": not missing, "서식": name, "바꿈": done, "못찾음": missing,
             "자리표시": inspect_mail_merge_placeholders(open_form(target))["keys"]}
 
@@ -139,9 +147,23 @@ def _find_roster_table(doc: HwpxDocument, header: list[str]) -> tuple[Any, int, 
             for c, pos in enumerate(row):
                 if pos.is_anchor:
                     texts.setdefault(_norm(pos.cell.text), c)
-            if all(h in texts for h in want):
-                return table, r, [texts[h] for h in want]
+            cols = [texts.get(h, next((c for t, c in texts.items() if t.startswith(h)), None)) for h in want]
+            if None not in cols:  # 머리 칸에 안내 글이 붙어도('비고 ※중복체크 가능') 앞머리로 찾는다
+                return table, r, cols
     return None
+
+
+def _roster_rows(table: Any, head_row: int, cols: list[int]) -> int:
+    """머리 행 아래로 명단 행이 몇 줄인지 — 머리 칸과 같은 자리·너비의 칸이 이어지는 동안."""
+    grid = table.cell_map
+    spans = [grid[head_row][c].col_span for c in cols]
+    n = 0
+    for r in range(head_row + 1, table.row_count):
+        row = grid[r]
+        if not all(row[c].is_anchor and row[c].col_span == w for c, w in zip(cols, spans)):
+            break
+        n += 1
+    return n
 
 
 def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, Any]]) -> dict[str, Any]:
@@ -149,9 +171,16 @@ def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, An
     if hit is None:
         return {"ok": False, "까닭": "머리 행을 찾지 못함", "머리": header}
     table, head_row, cols = hit
-    room = table.row_count - head_row - 1
-    if len(people) > room:
-        doc.tables.insert_rows(table, table.row_count - 1, len(people) - room)
+    room = _roster_rows(table, head_row, cols)
+    if len(people) > room:  # 명단 칸 아래에 다른 칸(기타 사항 등)이 이어지는 서식도 명단 끝 행 아래로 늘린다
+        last = head_row + room
+        preset = {c: _cell_text(table, last, c) for c in cols}  # 빈 행에 미리 적힌 글(가해관련□ …)은 새 행에도
+        doc.tables.insert_rows(table, last, len(people) - room, side="above")  # 세로 병합 이름칸(관련학생)이 같이 늘게
+        grid = table.cell_map
+        for r in range(last, last + len(people) - room):
+            for c, text in preset.items():
+                if text.strip() and grid[r][c].is_anchor:
+                    grid[r][c].cell.text = text
     grid = table.cell_map
     filled = 0
     for i, person in enumerate(people):
@@ -240,9 +269,11 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
         failed.append({"칸": path_names.get(item["path"], item["path"]), "까닭": item["reason"]})
     blank += [k for k in fields if k not in values]
 
+    defaults: dict[str, str] = spec.get("기본값", {})  # 빈 값이면 서식에 원래 적힌 글(□, 'OO고등학교')을 되살린다
     for key in sorted(holders):
         value = values.get(key, "")
-        doc.text.replace("{{" + key + "}}", value, everywhere=True)
+        shown = value if value.strip() else defaults.get(key, value)
+        doc.text.replace("{{" + key + "}}", shown, everywhere=True)
         (filled if value.strip() else blank).append(key)
 
     rosters: dict[str, Any] = {}

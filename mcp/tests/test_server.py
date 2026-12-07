@@ -75,7 +75,7 @@ def test_form_kit_found_by_name_and_listed(tmp_path):
 def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     data = tmp_path / "접수.json"
     data.write_text(json.dumps({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-1호"},
-                                "명단": {"관련학생": [{"구분": "피해", "성명": "김○○"}]}}, ensure_ascii=False),
+                                "명단": {"관련학생": [{"학번": "20301", "성명": "김○○"}]}}, ensure_ascii=False),
                     encoding="utf-8")
     d = _call("form_fill", {"fill_json": str(data), "kit": "학교폭력", "out_file": str(tmp_path / "o.hwpx")})
     assert d["상태"] == "완성", d
@@ -89,14 +89,15 @@ def test_form_check_mapping_reads_sample_kit_and_flags_unmapped(tmp_path):
     assert d["상태"] == "완성", d
     assert "칸마다 이름" in d["다음_할_일"][0]
     mine = tmp_path / "home" / "학교양식" / "가상교육청-학교폭력"
-    sample = server.engines.repo_root() / "form" / "kits" / "학교폭력"
+    sample = FIX / "학교폭력합성"  # 자리표시 없는 남의 서식처럼 — 등록만 하고 아직 짝짓지 않음
     d = _call("form_register", {"form_file": str(sample / "결과보고서.hwpx"), "kit": "가상교육청-학교폭력",
-                                "name": "결과보고서"})
+                                "name": "자체해결결과보고서"})
     assert d["상태"] == "완성", d
     d = _call("form_check_mapping", {"kit": "가상교육청-학교폭력"})
-    assert d["상태"] == "확인할 곳 있음" and "결과보고서" in d["안내"]
+    assert d["상태"] == "확인할 곳 있음" and "자체해결결과보고서" in d["안내"]
     rec = json.loads(d["기술_기록"])
-    assert rec["서식"][0]["제안"]["사안번호"] == "사안번호 > right"  # 장르 이름으로 표준 견본을 찾았다
+    assert "사안접수보고서" in rec["표준에만있는서식"]  # 장르 이름으로 표준 견본을 찾았다
+    assert "사안조사내용" in rec["서식"][0]["표준에서빠짐"]
     assert (mine / "kit.json").exists()
 
 
