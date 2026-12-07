@@ -84,10 +84,13 @@ AI가 설치를 못 하는 환경이면 [설치 안내](INSTALL.md)의 다른 �
 <tr>
 <td align="center" valign="top" width="33%"><a href="docs/images/plan.png"><img src="docs/images/plan.png" width="260" alt="추진 계획서(본문 쪽) — 한/글에서 연 첫 쪽"></a><br><sub>추진 계획서(본문 쪽)</sub></td>
 <td align="center" valign="top" width="33%"><a href="docs/images/result-report.png"><img src="docs/images/result-report.png" width="260" alt="결과 보고서(본문 쪽) — 한/글에서 연 첫 쪽"></a><br><sub>결과 보고서(본문 쪽)</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/home-letter.png"><img src="docs/images/home-letter.png" width="260" alt="가정통신문(회신서 붙음) — 한/글에서 연 첫 쪽"></a><br><sub>가정통신문(회신서 붙음)</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/meeting-minutes.png"><img src="docs/images/meeting-minutes.png" width="260" alt="교과협의회 회의록 — 한/글에서 연 첫 쪽"></a><br><sub>교과협의회 회의록</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/school-violence.png"><img src="docs/images/school-violence.png" width="260" alt="학교폭력 사안접수 보고서(첫 쪽) — 한/글에서 연 첫 쪽"></a><br><sub>학교폭력 사안접수 보고서(첫 쪽)</sub></td>
 </tr>
 </table>
-
-학교폭력·가정통신문·회의록 서식은 실제 쓰이는 서식으로 견본을 바꿨고, 한/글에서 연 모양을 확인한 뒤 그림을 다시 올립니다.
 
 ## 우리 학교·교육청 양식 쓰기
 
