@@ -56,7 +56,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 현장체험학습 서류(계획서·통신문·점검표·결과 보고서) | `form_kit_info("현장체험학습")` → `form_fill` — `skills/field-trip` |
 | 교권 침해 사안 / 상담 기록 / 방과후 서식 | `form_kit_info("교권보호" / "상담기록" / "방과후")` → `form_fill` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
-| 받은 문서 결재 전 검토(읽기만) | `review_document` |
+| 받은 문서 결재 전 검토(읽기만) — 맞춤법·띄어쓰기·공문 표기 포함 | `review_document` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
 | 회의록 조치대장(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록", 조치대장) → 다음 회의 `form_read_rows` — `skills/meeting-minutes` |

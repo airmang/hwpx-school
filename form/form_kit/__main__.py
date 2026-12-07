@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import fill, load_kit, register, rows, slots
 from .renew import renew, survey
-from .review import load_rules, review
+from .review import load_notation, load_rules, review
 from .check import check
 from .merge import merge
 
@@ -39,9 +39,10 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("-o", "--output", required=True)
     v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치를 본다")
     v.add_argument("source")
-    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
+    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·맞춤법과 표기·합계·개인정보를 확인한다")
     w.add_argument("source")
     w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
+    w.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
     c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
@@ -97,7 +98,7 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "survey":
         out = survey(a.source)
     elif a.cmd == "review":
-        out = review(a.source, load_rules(a.rules))
+        out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
     elif a.cmd == "audit":

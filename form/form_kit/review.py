@@ -1,10 +1,12 @@
 """받은 문서 결재 전 검토 — 한/글 문서(.hwp/.hwpx)를 **읽기만** 하고 틀리기 쉬운 곳을 찾아 보고한다. 고치지 않는다.
 
-네 가지를 본다:
+다섯 가지를 본다:
 - 요일: 날짜와 괄호 속 요일이 맞는지(`renew.weekday_mismatches`), 해를 빼고 쓴 날짜(`3. 26.(금)`)는 바로 앞 날짜의 해로 센다.
 - 공문 꼴: 항목 기호 차례(1. → 가. → 1) → 가) → (1) → (가))와 번호 건너뜀, 끝 표시, 붙임, 날짜·금액 쓰는 법
   (python-hwpx-automation 공개 `office.compliance.official_lint`).
 - 숫자 합: 표의 계·합계·소계 칸이 위(또는 왼쪽) 칸들의 합과 같은지.
+- 표기: 맞춤법·띄어쓰기에서 흔히 틀리는 말, 이중피동(되어지다), 공문의 시각·날짜 쓰는 법, 어려운 공문 말 —
+  규칙은 모두 데이터(`kits/결재검토/표기규칙.json`, 근거 링크 포함)이고 파이썬은 찾기만 한다.
 - 개인정보: 주민등록번호·휴대전화·이메일·계좌·주소(`office.compliance.pii`)와 성명 칸에 든 실명. 보고에는 가린 값만 쓴다.
 
 무엇을 합계 이름표로, 무엇을 이름 칸으로 볼지는 킷 데이터(`kits/결재검토/검토규칙.json`)에 있다.
@@ -26,6 +28,7 @@ from . import open_form
 from .renew import DATE_WITH_DAY, WEEKDAYS, _snippet, weekday_mismatches
 
 RULES_FILE = Path(__file__).resolve().parents[1] / "kits" / "결재검토" / "검토규칙.json"
+NOTATION_FILE = RULES_FILE.with_name("표기규칙.json")
 
 _FULL_DATE = re.compile(r"(?P<y>\d{4})\s*\.\s*(?P<m>\d{1,2})\s*\.\s*(?P<d>\d{1,2})\s*\.?|(?P<y2>\d{4})년\s*(?P<m2>\d{1,2})월\s*(?P<d2>\d{1,2})일")
 # 해 없이 쓴 날짜 + 요일: '~ 3. 26.(금)', '3월 26일(금)'. 앞이 숫자·점이면 해가 붙은 날짜의 일부다.
@@ -110,9 +113,14 @@ def _numbering_gaps(paragraphs: list[str]) -> list[dict[str, str]]:
     return out
 
 
-def official_style(doc, paragraphs: list[str]) -> list[dict[str, str]]:
+def is_official(paragraphs: list[str]) -> bool:
+    """'수신'으로 시작하는 줄이 앞쪽에 있으면 공문으로 본다."""
     joined = re.sub(r"\s+", "", "".join(paragraphs[:40]))
-    doctype = "공문" if joined.startswith("수신") or "\n수신" in "\n".join(p.strip() for p in paragraphs[:40]) else None
+    return joined.startswith("수신") or "\n수신" in "\n".join(p.strip() for p in paragraphs[:40])
+
+
+def official_style(doc, paragraphs: list[str]) -> list[dict[str, str]]:
+    doctype = "공문" if is_official(paragraphs) else None
     lint = inspect_official_document_style(doc, document_type=doctype)
     seen, out = set(), []
     for v in lint["violations"]:
@@ -127,6 +135,41 @@ def official_style(doc, paragraphs: list[str]) -> list[dict[str, str]]:
                 out.append({"규칙": "date-notation", "까닭": _LINT_WORDS["date-notation"]
                             + f" — '{m.group(0)}'는 '{m[1]}. {int(m[2])}. {int(m[3])}.'", "글": text.strip()[:40]})
     return out + _numbering_gaps(paragraphs)
+
+
+# ── 표기(맞춤법·띄어쓰기·이중피동·공문 표기·쉬운 말) ─────────────────────────
+
+# 'ㄹ' 받침 글자(할·될·볼·을…) — 표기 규칙의 {ㄹ받침} 자리에 들어간다. 의존 명사 '수·때·것' 앞이 관형형인지 가린다.
+_RIEUL_FINAL = "[" + "".join(chr(0xAC00 + i) for i in range(11172) if i % 28 == 8) + "]"
+
+
+def load_notation(path: str | Path | None = None) -> dict[str, Any]:
+    return json.loads(Path(path or NOTATION_FILE).read_text(encoding="utf-8"))
+
+
+def notation(paragraphs: list[str], rules: dict[str, Any], official: bool = True) -> list[dict[str, Any]]:
+    """표기 규칙(데이터)에 걸린 글을 찾는다. 같은 규칙·같은 글은 한 줄로 모으고 몇 곳인지 센다. 고치지 않는다."""
+    basis = rules.get("근거", {})
+    compiled = [(r, re.compile(r["찾기"].replace("{ㄹ받침}", _RIEUL_FINAL)))
+                for r in rules["규칙"] if official or not r.get("공문만")]
+    found: dict[tuple[int, str], dict[str, Any]] = {}
+    for text in paragraphs:
+        taken: list[tuple[int, int]] = []  # 앞 규칙이 이미 잡은 자리는 다시 알리지 않는다(오후 4시 30분 ⊃ 4시 30분)
+        for i, (r, pat) in enumerate(compiled):
+            for m in pat.finditer(text):
+                if any(a < m.end() and m.start() < b for a, b in taken):
+                    continue
+                taken.append(m.span())
+                글 = m.group(0).strip()
+                item = found.get((i, 글))
+                if item:
+                    item["곳"] += 1
+                    continue
+                found[(i, 글)] = {"묶음": r["묶음"], "정도": r["정도"], "글": 글, "바르게": r["바르게"],
+                                 "까닭": r["까닭"], "근거": basis.get(r.get("근거", r["묶음"].replace(" ", "")), ""),
+                                 "곳": 1, "앞뒤": _snippet(text, m.start(), m.end())}
+    order = {"고쳐야 함": 0, "권함": 1}
+    return sorted(found.values(), key=lambda x: order.get(x["정도"], 2))
 
 
 # ── 숫자 합 ──────────────────────────────────────────────────────────────────
@@ -234,8 +277,10 @@ def personal_info(places: list, tables: list, rules: dict[str, Any]) -> list[dic
 
 # ── 모으기 ───────────────────────────────────────────────────────────────────
 
-def review(src: str | Path, rules: dict[str, Any] | None = None) -> dict[str, Any]:
+def review(src: str | Path, rules: dict[str, Any] | None = None,
+           notation_rules: dict[str, Any] | None = None) -> dict[str, Any]:
     rules = rules or load_rules()
+    notation_rules = notation_rules or load_notation()
     doc = open_form(src)
     text = doc.text.plain(include_tables=True)
     places = list(doc.text.iter_paragraphs())
@@ -245,6 +290,7 @@ def review(src: str | Path, rules: dict[str, Any] | None = None) -> dict[str, An
         # 해 있는 날짜는 renew가, 해 없는 날짜는 여기서(앞에 해가 없으면 짐작하지 않는다) — 같은 날짜를 두 번 알리지 않는다.
         "요일": [w for w in weekday_mismatches(text) if "짐작" not in w.get("해", "")] + short_date_weekdays(text),
         "공문꼴": official_style(doc, paragraphs),
+        "표기": notation(paragraphs, notation_rules, official=is_official(paragraphs)),
         "숫자합": table_sums(tables, rules),
         "개인정보": personal_info(places, tables, rules),
     }
