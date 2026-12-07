@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 DROP_PREFIXES = (".github/", "install/", "docs/assets/", "dist/")
 KEEP_UNDER_TESTS = ("exam/tests/fixtures/",)
+# MCP 서버 시작 파일 — 플러그인이 확장자 없이 부른다(Windows는 옆의 launch.cmd를 고른다).
+EXECUTABLE = {"mcp/launch"}
 
 
 def wanted(path: str) -> bool:
@@ -40,7 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "hwpx-school-plugin.zip")
     a = ap.parse_args(argv)
     names = files()
-    for must in (".claude-plugin/plugin.json", "mcp/pyproject.toml", "skills/hwpx-school/SKILL.md"):
+    for must in (".claude-plugin/plugin.json", "mcp/pyproject.toml", "mcp/launch", "mcp/launch.cmd",
+                 "skills/hwpx-school/SKILL.md"):
         if must not in names:
             print(f"플러그인에 꼭 있어야 할 파일이 git에 없다: {must}", file=sys.stderr)
             return 1
@@ -48,7 +51,12 @@ def main(argv: list[str] | None = None) -> int:
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(a.out, "w", zipfile.ZIP_DEFLATED) as z:
         for n in names:
-            z.write(ROOT / n, n)
+            info = zipfile.ZipInfo.from_file(ROOT / n, n)
+            # 시작 파일은 어디서 만들든(Windows에서 받은 저장소라도) 실행 권한을 붙여 담는다 — Mac에서 바로 돈다.
+            mode = 0o755 if n in EXECUTABLE else 0o644
+            info.external_attr = (0o100000 | mode) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, (ROOT / n).read_bytes())
     print(f"{a.out} — hwpx-school {version}, 파일 {len(names)}개, {a.out.stat().st_size / 1e6:.1f} MB")
     return 0
 
