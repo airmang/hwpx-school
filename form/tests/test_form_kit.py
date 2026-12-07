@@ -11,7 +11,9 @@ from hwpx.document import HwpxDocument
 from form_kit import fill, load_kit, register, slots
 from form_kit.__main__ import main
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "학교폭력"
+KITS = Path(__file__).resolve().parents[1] / "kits"
+KIT = KITS / "학교폭력"
+ALL_FORMS = [(k.name, f) for k in sorted(KITS.iterdir()) for f in load_kit(k)["서식"]]
 
 
 def _tables(path: Path) -> list[list[list[str]]]:
@@ -20,14 +22,15 @@ def _tables(path: Path) -> list[list[list[str]]]:
              for r in range(t.row_count)] for t in doc.tables.with_nested]
 
 
-@pytest.mark.parametrize("form", list(load_kit(KIT)["서식"]))
-def test_every_kit_field_reaches_a_cell(form, tmp_path):
+@pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
+def test_every_kit_field_reaches_a_cell(kit_name, form, tmp_path):
     """킷의 칸 이름마다 길이 서식의 칸에 닿는다 — 모든 칸에 값을 넣으면 실패도 빈칸도 없다."""
-    spec = load_kit(KIT)["서식"][form]
-    holders = slots(KIT / spec["파일"])["자리표시"]
+    kit = KITS / kit_name
+    spec = load_kit(kit)["서식"][form]
+    holders = slots(kit / spec["파일"])["자리표시"]
     values = {k: f"값-{k}" for k in [*spec["칸"], *holders]}
     people = {m: [{h: f"{h}1" for h in r["머리"]}] for m, r in spec.get("명단", {}).items()}
-    out = fill({"서식": form, "값": values, "명단": people}, KIT, tmp_path / "out.hwpx")
+    out = fill({"서식": form, "값": values, "명단": people}, kit, tmp_path / "out.hwpx")
     assert out["ok"], out["실패"]
     assert out["빈칸"] == []
     text = HwpxDocument.open(str(tmp_path / "out.hwpx")).text.plain()
@@ -83,14 +86,32 @@ def test_cli_json_and_exit_codes(tmp_path, capsys):
     assert main(["kit", "--kit", str(KIT)]) == 0
 
 
-def test_seed_kit_is_reproducible(tmp_path):
+@pytest.mark.parametrize(("script", "kits"), [("씨앗_학교폭력.py", None), ("씨앗_통신문_회의록.py", ["가정통신문", "회의록"])])
+def test_seed_kit_is_reproducible(script, kits, tmp_path):
     """씨앗 생성기를 다시 돌리면 저장소의 킷과 같은 바이트가 나온다."""
     import runpy
 
-    script = Path(__file__).resolve().parents[1] / "scripts" / "씨앗_학교폭력.py"
-    runpy.run_path(str(script), run_name="seed")["main"](str(tmp_path))
-    for f in sorted(KIT.iterdir()):
-        assert (tmp_path / f.name).read_bytes() == f.read_bytes(), f.name
+    path = Path(__file__).resolve().parents[1] / "scripts" / script
+    main = runpy.run_path(str(path), run_name="seed")["main"]
+    if kits is None:
+        main(str(tmp_path / "학교폭력"))
+        kits = ["학교폭력"]
+    else:
+        main(str(tmp_path))
+    for name in kits:
+        for f in sorted((KITS / name).iterdir()):
+            assert (tmp_path / name / f.name).read_bytes() == f.read_bytes(), f"{name}/{f.name}"
+
+
+def test_letter_body_keeps_line_breaks_and_school_name_everywhere(tmp_path):
+    kit = KITS / "가정통신문"
+    out = fill({"서식": "가정통신문_회신서", "값": {"학교명": "○○초등학교", "제목": "현장체험학습 안내",
+                                              "본문": "첫 문단.\n\n둘째 문단.", "회신제목": "참가 동의서"}},
+               kit, tmp_path / "o.hwpx")
+    assert out["ok"]
+    text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
+    assert text.count("○○초등학교") == 3 and "첫 문단.\n\n둘째 문단." in text
+    assert "{{" not in text and {"회신안내", "작성일"} <= set(out["빈칸"])
 
 
 def test_long_roster_flows_across_pages(tmp_path):
@@ -105,6 +126,14 @@ def test_long_roster_flows_across_pages(tmp_path):
     short = fill({"서식": "사안접수보고서", "값": {"사안번호": "1호"}}, KIT, tmp_path / "short.hwpx")
     assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
 
+
+@pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
+def test_empty_seed_form_fits_one_page(kit_name, form):
+    """빈 견본 서식은 한 쪽이다(python-hwpx 쪽 수 추정 — 최종은 한/글 렌더)."""
+    from hwpx.layout.pages import estimate_pages
+
+    spec = load_kit(KITS / kit_name)["서식"][form]
+    assert estimate_pages(str(KITS / kit_name / spec["파일"])).pages == 1
 
 def test_table_captions_keep_with_table():
     """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""
