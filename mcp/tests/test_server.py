@@ -119,6 +119,8 @@ def test_review_document_reports_without_changing(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
     assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert any("'일일히' → '일일이'" in c for c in d["확인할_곳"])
+    assert any(c.startswith("[이중피동·고쳐야 함]") for c in d["확인할_곳"])
     assert sample.read_bytes() == before
 
 
@@ -134,6 +136,20 @@ def test_form_check_lists_fixes_in_plain_words(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("합이 90입니다" in x for x in d["고칠_곳"])
     assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
+
+
+def test_form_read_rows_carries_action_ledger(tmp_path):
+    data = tmp_path / "조치.json"
+    data.write_text(json.dumps({"서식": "조치대장", "값": {"회의명": "3월 교과협의회"}, "명단": {"조치": [
+        {"번호": "1", "조치 사항": "채점 기준표 공유", "담당": "1학년 담당", "기한": "3. 11.", "조치 결과": "완료"}]}},
+        ensure_ascii=False), encoding="utf-8")
+    ledger = tmp_path / "조치대장.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록", "name": "조치대장"})
+    assert d["상태"] == "완성" and "조치 1줄" in d["안내"], d
+    assert json.loads(d["기술_기록"])["명단"]["조치"][0]["조치 결과"] == "완료"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록"})
+    assert d["상태"] == "멈춤" and "조치대장" in d["다음_할_일"][0]
 
 
 def test_form_merge_preview_then_make(tmp_path):

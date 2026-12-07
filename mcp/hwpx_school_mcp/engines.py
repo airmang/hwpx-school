@@ -41,7 +41,19 @@ def output_dir() -> Path:
 
 
 def uv_path() -> str | None:
-    return shutil.which("uv")
+    """준비 프로그램(uv) 자리 — 시작 파일(mcp/launch)이 찾거나 받아 둔 것(HWPX_SCHOOL_UV), PATH, 흔한 설치 자리 순.
+    앱에서 켠 서버는 터미널 PATH를 물려받지 않으므로 설치 자리를 직접 본다."""
+    env = os.environ.get("HWPX_SCHOOL_UV")
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("uv")
+    if found:
+        return found
+    exe = "uv.exe" if sys.platform == "win32" else "uv"
+    for d in (Path.home() / ".local" / "bin", Path.home() / ".cargo" / "bin"):
+        if (d / exe).is_file():
+            return str(d / exe)
+    return None
 
 
 @dataclass

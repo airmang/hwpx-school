@@ -1,4 +1,4 @@
-"""합성 씨앗 킷 — 출장 서류 2종(출장 복명서, 여비 명세서)을 python-hwpx 기본 템플릿에서 새로 만든다.
+"""합성 씨앗 킷 — 출장 서류 3종(출장 복명서, 여비 명세서, 연수 결과 보고서)을 python-hwpx 기본 템플릿에서 새로 만든다.
 
     cd form && uv run python scripts/씨앗_출장.py kits/출장
 
@@ -120,14 +120,43 @@ def 여비명세서(out: Path) -> dict:
     }
 
 
+def 연수결과보고서(out: Path) -> dict:
+    doc, title, center = _new()
+    _title(doc, title, center, "연수 결과 보고서")
+    doc.add_paragraph("연수자")
+    _roster(doc, TRAVELERS, 2, TRAVELER_WIDTHS)
+    doc.add_paragraph("")
+    _pairs(doc, ["연수명", "연수 기간", "연수 기관", "연수 장소", "이수 시간"])
+    doc.add_paragraph("")
+    _box(doc, "연수 내용", 12000)
+    doc.add_paragraph("")
+    _box(doc, "학교 적용 계획", 6000)
+    doc.add_paragraph("")
+    _pairs(doc, ["전달 연수", "붙임"])
+    doc.add_paragraph("")
+    doc.add_paragraph("위와 같이 연수 결과를 보고합니다.", para_pr_id_ref=center)
+    doc.add_paragraph("{{작성일}}", para_pr_id_ref=center)
+    doc.add_paragraph("보고자 {{보고자}} (서명)", para_pr_id_ref=center)
+    doc.add_paragraph("{{학교명}}장 귀하", para_pr_id_ref=center)
+    doc.save(out)
+    return {
+        "파일": out.name,
+        "칸": {"연수명": "연수명 > right", "연수기간": "연수 기간 > right", "연수기관": "연수 기관 > right",
+              "연수장소": "연수 장소 > right", "이수시간": "이수 시간 > right", "연수내용": "연수 내용 > down",
+              "학교적용계획": "학교 적용 계획 > down", "전달연수": "전달 연수 > right", "붙임": "붙임 > right"},
+        "명단": {"연수자": {"머리": TRAVELERS}},
+    }
+
+
 def main(kit_dir: str) -> None:
     root = Path(kit_dir)
     root.mkdir(parents=True, exist_ok=True)
     forms = {
         "출장복명서": 출장복명서(root / "출장복명서.hwpx"),
         "여비명세서": 여비명세서(root / "여비명세서.hwpx"),
+        "연수결과보고서": 연수결과보고서(root / "연수결과보고서.hwpx"),
     }
-    kit = {"이름": "출장 서류(표준 견본)",
+    kit = {"이름": "출장·연수 서류(표준 견본)",
            "설명": "합성 견본 서식 — 학교는 자기 학교·교육청 서식을 등록해 같은 칸 이름에 짝지어 쓴다.",
            "서식": forms}
     (root / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -134,6 +134,37 @@ def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, An
     return {"ok": True, "사람": filled, "늘린행": max(0, len(people) - room)}
 
 
+def rows(document: str | Path, kit_dir: str | Path, name: str | None = None) -> dict[str, Any]:
+    """다 쓴 문서에서 킷 서식의 명단 표를 읽어 낸다 — 읽기만 한다.
+
+    지난 회의 조치대장(선생님이 한/글에서 '조치 결과'를 손으로 적은 파일)을 다음 회의록으로 이어 쓸 때처럼,
+    채운 명단을 다시 값으로 돌려받는 데 쓴다. 칸이 모두 빈 행은 건너뛴다.
+    """
+    kit_dir = Path(kit_dir)
+    forms = {n: v for n, v in load_kit(kit_dir).get("서식", {}).items() if v.get("명단")}
+    name = name or (next(iter(forms)) if len(forms) == 1 else None)
+    if name not in forms:
+        return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": list(forms)}
+    doc = open_form(document)
+    found: dict[str, list[dict[str, str]]] = {}
+    missing: list[str] = []
+    for roster, rspec in forms[name]["명단"].items():
+        header = rspec["머리"]
+        hit = _find_roster_table(doc, header)
+        if hit is None:
+            missing.append(roster)
+            continue
+        table, head_row, cols = hit
+        people = []
+        for r in range(head_row + 1, table.row_count):
+            row = {h: _cell_text(table, r, c).strip() for h, c in zip(header, cols)}
+            if any(row.values()):
+                people.append(row)
+        found[roster] = people
+    return {"ok": not missing, "서식": name, "명단": found,
+            **({"까닭": "머리 행을 찾지 못함", "못찾은명단": missing} if missing else {})}
+
+
 def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[str, Any]:
     """채울 값(data)으로 킷의 서식 하나를 채워 output(.hwpx)에 쓴다.
 

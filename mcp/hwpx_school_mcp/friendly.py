@@ -94,7 +94,8 @@ def lint_items(text: str) -> tuple[list[str], list[str]]:
 _STOPS: list[tuple[re.Pattern, str, list[str]]] = [
     (re.compile(r"UV_MISSING"),
      "hwpx-school을 돌릴 준비 프로그램(uv)이 이 컴퓨터에 없습니다.",
-     ["'hwpx-school 준비해줘'라고 말씀하시면 설치를 도와 드립니다."]),
+     ["인터넷이 되는지 확인하신 뒤 'hwpx-school 준비 확인해줘'라고 다시 말씀해 주세요.",
+      "학교 인터넷이 막혀 있으면 정보 담당 선생님께 astral.sh·github.com 접속을 여쭤 주세요."]),
     (re.compile(r"HancomBusy|잠금을 .*넘게 쥐고"),
      "다른 작업이 한/글을 쓰고 있어 차례를 기다리다 멈췄습니다.",
      ["한/글로 하시던 작업을 마치신 뒤 '다시 해줘'라고 말씀해 주세요."]),
