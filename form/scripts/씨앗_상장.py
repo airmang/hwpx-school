@@ -29,6 +29,8 @@ DOTUM = "0"
     "직위": ["임원", "역할", "직책"],
 }
 합치기 = {"학년반": "{학년}학년 {반}반"}
+# 서식이 이미 "제 … 호"를 적어 두었으니, 값에 붙어 온 "제"·"호"는 뗀다("제2026-15호" → "2026-15").
+다듬기 = {"상장번호": ["제", "호"], "임명번호": ["제", "호"]}
 
 
 def _new():
@@ -41,14 +43,18 @@ def _new():
     return doc, run, center, right
 
 
-def _gap(doc, n=1):
+# add_paragraph에 문단 모양을 주지 않으면 앞 문단의 모양(가운데·오른쪽)을 물려받는다 — 본문은 늘 "0"(양쪽)을 준다.
+BODY = "0"
+
+
+def _gap(doc, n=1, para=BODY):
     for _ in range(n):
-        doc.add_paragraph("")
+        doc.add_paragraph("", para_pr_id_ref=para)
 
 
 def 상장(out: Path) -> dict:
     doc, run, center, right = _new()
-    doc.add_paragraph("제 {{상장번호}} 호", char_pr_id_ref=run[12])
+    doc.add_paragraph("제 {{상장번호}} 호", char_pr_id_ref=run[12], para_pr_id_ref=BODY)
     _gap(doc, 2)
     doc.add_paragraph("상    장", char_pr_id_ref=run[36], para_pr_id_ref=center)
     _gap(doc)
@@ -56,7 +62,7 @@ def 상장(out: Path) -> dict:
     _gap(doc)
     doc.add_paragraph("{{학년반}}  {{수상자}}", char_pr_id_ref=run[16], para_pr_id_ref=right)
     _gap(doc, 2)
-    doc.add_paragraph("{{내용}}", char_pr_id_ref=run[14])
+    doc.add_paragraph("{{내용}}", char_pr_id_ref=run[14], para_pr_id_ref=BODY)
     _gap(doc, 3)
     doc.add_paragraph("{{수여일}}", char_pr_id_ref=run[14], para_pr_id_ref=center)
     _gap(doc, 2)
@@ -69,16 +75,16 @@ def 상장(out: Path) -> dict:
 
 def 임명장(out: Path) -> dict:
     doc, run, center, right = _new()
-    doc.add_paragraph("제 {{임명번호}} 호", char_pr_id_ref=run[12])
+    doc.add_paragraph("제 {{임명번호}} 호", char_pr_id_ref=run[12], para_pr_id_ref=BODY)
     _gap(doc, 2)
     doc.add_paragraph("임 명 장", char_pr_id_ref=run[36], para_pr_id_ref=center)
     _gap(doc, 2)
     doc.add_paragraph("{{학년반}}  {{성명}}", char_pr_id_ref=run[16], para_pr_id_ref=right)
     _gap(doc, 2)
-    doc.add_paragraph("{{내용}}", char_pr_id_ref=run[14])
+    doc.add_paragraph("{{내용}}", char_pr_id_ref=run[14], para_pr_id_ref=BODY)
     _gap(doc)
-    doc.add_paragraph("직  위: {{직위}}", char_pr_id_ref=run[14])
-    doc.add_paragraph("임  기: {{임기}}", char_pr_id_ref=run[14])
+    doc.add_paragraph("직  위: {{직위}}", char_pr_id_ref=run[14], para_pr_id_ref=BODY)
+    doc.add_paragraph("임  기: {{임기}}", char_pr_id_ref=run[14], para_pr_id_ref=BODY)
     _gap(doc, 3)
     doc.add_paragraph("{{임명일}}", char_pr_id_ref=run[14], para_pr_id_ref=center)
     _gap(doc, 2)
@@ -114,7 +120,7 @@ def main(kit_dir: str) -> None:
     }
     kit = {"이름": "상장·임명장 일괄(표준 견본)",
            "설명": "합성 견본 서식 — 명단 한 줄마다 한 장. 학교는 자기 상장 서식에 {{자리표시}}를 적어 등록해 쓴다.",
-           "별칭": 별칭, "합치기": 합치기, "서식": forms}
+           "별칭": 별칭, "합치기": 합치기, "다듬기": 다듬기, "서식": forms}
     (root / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

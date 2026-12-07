@@ -7,6 +7,7 @@
   `학년`·`반` 열만 있으면 킷의 `합치기`("{학년}학년 {반}반")로 {{학년반}}을 만든다.
 - 모두 같은 값(수여일·학교장 …)은 `공통`으로 한 번만. 명단에 그 사람 값이 있으면 명단이 이긴다.
 - 차례 번호(상장번호)는 선생님이 준 첫 번호("2026-15")에서 끝 숫자만 하나씩 늘린다. 첫 번호가 없으면 비운다.
+- 서식에 이미 적힌 앞뒤 글자(킷 `다듬기`: "제 {{상장번호}} 호")는 값에서 뗀다 — "제 제2026-15호 호"가 되지 않게.
 - 모르는 값은 비운다 — 날짜·번호를 지어 넣지 않고, 빈 자리를 사람마다 알린다.
 - 덤: 모두를 한 파일로 이은 `모아찍기.hwpx`(한 번에 인쇄), 킷이 정하면 수상자 명단 표(`fill`) 한 장.
 
@@ -120,6 +121,16 @@ def number_from(first: str, step: int) -> str:
     return first[: m.start()] + n + first[m.end():]
 
 
+def trim(value: str, head: str = "", tail: str = "") -> str:
+    """'제2026-15호' → '2026-15' — 서식이 '제 {{상장번호}} 호'일 때 값의 '제'·'호'가 겹치지 않게."""
+    v = value.strip()
+    if head and v.startswith(head):
+        v = v[len(head):].lstrip()
+    if tail and v.endswith(tail):
+        v = v[: -len(tail)].rstrip()
+    return v
+
+
 def _filename_pattern(pattern: str | None) -> str:
     p = pattern or "{순번}_{수상자}"
     p = p.replace("{순번}", "{index:03d}")
@@ -164,6 +175,9 @@ def merge(data: str | Path | list[dict[str, Any]], kit_dir: str | Path, output_d
                 step += 1
         if step:
             source[key] = f"첫 번호 {first}부터"
+    for key, (head, tail) in (kit.get("다듬기") or {}).items():  # 서식에 이미 적힌 앞뒤 글자는 값에서 뗀다
+        for r in rows:
+            r[key] = trim(r.get(key, ""), head, tail)
     used = {c for c in source.values()} | set((columns or {}).values())
     used |= {f for j in (kit.get("합치기") or {}).values() for f in _fields(j)}
     who_keys = batch.get("누구", ["학년반", "수상자"])

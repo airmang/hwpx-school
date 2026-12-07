@@ -139,3 +139,22 @@ def test_first_number_counts_up_only_where_missing(tmp_path):
     assert out["ok"], out
     texts = [_text(f) for f in out["파일"]]
     assert "제 2026-15 호" in texts[0] and "제 특별-1 호" in texts[1] and "제 2026-16 호" in texts[2]
+
+
+def test_number_given_with_je_and_ho_is_not_doubled(tmp_path):
+    rows = [{**r, "상장번호": f"제{r['상장번호']}호"} for r in ROWS]
+    out = merge(rows, KIT, tmp_path, form="상장", common=COMMON, print_all=False)
+    assert "제 2026-11 호" in _text(out["파일"][0]) and "제 제" not in _text(out["파일"][0])
+    rows = [{k: v for k, v in r.items() if k != "상장번호"} for r in ROWS]
+    out = merge(rows, KIT, tmp_path / "b", form="상장", common=COMMON, first_numbers={"상장번호": "제2026-15호"},
+                print_all=False)
+    assert "제 2026-16 호" in _text(out["파일"][1])
+
+
+def test_body_paragraphs_are_not_centered_or_right_aligned():
+    """본문(번호·내용·직위)은 양쪽 정렬 — 앞 문단의 가운데·오른쪽 정렬을 물려받지 않는다."""
+    for name, lines in (("상장", ("{{상장번호}}", "{{내용}}")), ("임명장", ("{{임명번호}}", "{{내용}}", "{{직위}}", "{{임기}}"))):
+        doc = HwpxDocument.open(str(KIT / f"{name}.hwpx"))
+        for p in doc.sections[0].paragraphs:
+            if any(t in p.text for t in lines):
+                assert p.para_pr_id_ref in ("0", 0), (name, p.text)
