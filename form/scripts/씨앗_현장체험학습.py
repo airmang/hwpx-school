@@ -182,7 +182,7 @@ def 결과보고서(out: Path) -> dict:
     _pairs(doc, list(결과_위.values()))
     for label in 결과_글.values():
         doc.add_paragraph("")
-        _box(doc, label, 9000)
+        _box(doc, label, 6000)  # 빈 서식이 한 쪽에 들게 — 글이 차면 한/글이 칸을 늘린다
     doc.add_paragraph("")
     _caption(doc, "경비 집행")
     _roster(doc, 집행)
