@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,fill} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,check} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -25,6 +25,11 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    c = sub.add_parser("check", help="다 쓴 문서를 킷의 점검 규칙으로 본다(읽기만)")
+    c.add_argument("document")
+    c.add_argument("--kit", required=True)
+    c.add_argument("--name", help="서식 이름(점검 규칙이 있는 서식이 하나면 생략)")
+    c.add_argument("--standards", help="교육과정 성취기준 목록 파일(글 안의 [코드]만 읽는다)")
     a = ap.parse_args(argv)
 
     try:
@@ -45,9 +50,22 @@ def _run(a: argparse.Namespace) -> dict:
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()}}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "check":
+        out = _check(a)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
+
+
+def _check(a: argparse.Namespace) -> dict:
+    from .check import check, read_standards
+
+    forms = {n: v for n, v in load_kit(a.kit).get("서식", {}).items() if v.get("점검")}
+    name = a.name or (next(iter(forms)) if len(forms) == 1 else None)
+    if name not in forms:
+        return {"ok": False, "까닭": "점검 규칙이 있는 서식을 모름", "서식": name, "있는서식": list(forms)}
+    standards = read_standards(a.standards) if a.standards else None
+    return {"서식": name, **check(a.document, forms[name]["점검"], standards)}
 
 
 if __name__ == "__main__":
