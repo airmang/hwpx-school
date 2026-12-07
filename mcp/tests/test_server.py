@@ -158,3 +158,26 @@ def test_form_merge_asks_which_form_and_bad_names(tmp_path):
     bad = tmp_path / "명단.txt"
     bad.write_text("x", encoding="utf-8")
     assert _call("form_merge", {"names_file": str(bad), "form": "상장"})["상태"] == "멈춤"
+
+
+def test_record_check_reports_over_and_flags(tmp_path, monkeypatch):
+    from hwpx_school_mcp import engines
+
+    out = {"ok": False, "학년도기준": 2026, "근거": "", "넘음": 1, "확인": 1, "알림": [],
+           "붙여넣기": str(tmp_path / "나이스_붙여넣기.txt"),
+           "글": [{"번호": "1", "성명": "김○○", "영역": "행특", "과목": "", "글자": 310, "바이트": 930, "한도": 300,
+                  "넘은글자": 10, "확인": [{"낱말": "토익", "까닭": "공인어학시험"}]}]}
+    seen = {}
+
+    def fake_run(engine, args, **kw):
+        seen["args"] = args
+        return engines.Run(1, json.dumps(out, ensure_ascii=False), "")
+
+    monkeypatch.setattr(engines, "run", fake_run)
+    data = tmp_path / "글.json"
+    data.write_text("{}", encoding="utf-8")
+    d = _call("record_check", {"records_json": str(data), "out_dir": str(tmp_path)})
+    assert seen["args"][:2] == ["form_kit", "neis"] and seen["args"][4].endswith("학생부")
+    assert d["상태"] == "확인할 곳 있음"
+    assert "1번 행특: 10자 넘음" in d["확인할_곳"]
+    assert "나이스" in d["다음_할_일"][0]

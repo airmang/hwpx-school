@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--first-numbers", help='차례 번호의 첫 번호 JSON: {"상장번호": "2026-15"}')
     m.add_argument("--preview", action="store_true", help="만들지 않고 짝짓기·빈 자리만 보인다")
     m.add_argument("--no-print-all", action="store_true", help="모아찍기 파일을 만들지 않는다")
+    n = sub.add_parser("neis", help="학생부 문구의 글자 수·나이스 바이트·한도·확인할 곳(고치지 않는다)")
+    n.add_argument("data")
+    n.add_argument("--kit", required=True)
+    n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
     a = ap.parse_args(argv)
 
     try:
@@ -97,6 +101,10 @@ def _run(a: argparse.Namespace) -> dict:
                     common=json.loads(a.common) if a.common else None,
                     columns=json.loads(a.columns) if a.columns else None,
                     first_numbers=json.loads(a.first_numbers) if a.first_numbers else None)
+    elif a.cmd == "neis":
+        from .neis import run
+
+        out = run(a.data, a.kit, a.out)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
