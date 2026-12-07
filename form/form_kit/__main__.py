@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,fill} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -8,6 +8,10 @@ import sys
 from pathlib import Path
 
 from . import fill, load_kit, register, slots
+from .renew import renew, survey
+from .review import load_rules, review
+from .check import check
+from .merge import merge
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,12 +29,48 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    n = sub.add_parser("renew", help="작년 문서의 해·날짜를 바꾸고 남은 옛 값·요일을 확인한다")
+    n.add_argument("source")
+    n.add_argument("rules")
+    n.add_argument("-o", "--output", required=True)
+    v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치를 본다")
+    v.add_argument("source")
+    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
+    w.add_argument("source")
+    w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
+    c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
+    c.add_argument("--kit", required=True)
+    c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
+    c.add_argument("--sample-dir", help="시험 채움 파일(<서식>.시험채움.hwpx)을 남길 폴더")
+    d = sub.add_parser("audit", help="다 쓴 문서를 킷의 점검 규칙으로 본다(읽기만)")
+    d.add_argument("document")
+    d.add_argument("--kit", required=True)
+    d.add_argument("--name", help="서식 이름(점검 규칙이 있는 서식이 하나면 생략)")
+    d.add_argument("--standards", help="교육과정 성취기준 목록 파일(글 안의 [코드]만 읽는다)")
+    m = sub.add_parser("merge", help="명단(.xlsx·.csv·.json) 한 줄마다 서식 한 장 — 상장·임명장")
+    m.add_argument("names")
+    m.add_argument("--kit", required=True)
+    m.add_argument("--form", help="킷 안의 서식 이름(일괄 서식이 하나면 생략)")
+    m.add_argument("-o", "--output", required=True, help="만들 폴더")
+    m.add_argument("--common", help='모두 같은 값 JSON: {"수여일": "…", "학교장": "…"}')
+    m.add_argument("--columns", help='열 짝 JSON: {"수상자": "학생 이름"}')
+    m.add_argument("--first-numbers", help='차례 번호의 첫 번호 JSON: {"상장번호": "2026-15"}')
+    m.add_argument("--preview", action="store_true", help="만들지 않고 짝짓기·빈 자리만 보인다")
+    m.add_argument("--no-print-all", action="store_true", help="모아찍기 파일을 만들지 않는다")
+    n = sub.add_parser("neis", help="학생부 문구의 글자 수·나이스 바이트·한도·확인할 곳(고치지 않는다)")
+    n.add_argument("data")
+    n.add_argument("--kit", required=True)
+    n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
     a = ap.parse_args(argv)
 
     try:
         out = _run(a)
     except FileNotFoundError as e:
         out = {"ok": False, "까닭": "파일 없음", "파일": str(e.filename)}
+    except json.JSONDecodeError as e:
+        out = {"ok": False, "까닭": "값 JSON을 읽지 못함", "기술": str(e)}
+    except ValueError as e:  # 명단 파일 꼴(.txt 등)·인코딩
+        out = {"ok": False, "까닭": "명단을 읽지 못함", "기술": str(e)}
     sys.stdout.write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
     return 0 if out.get("ok") else 1
 
@@ -43,11 +83,42 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "kit":
         kit = load_kit(a.kit)
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
-            n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()}}
+            n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()},
+                **({"일괄": True, "자리표시": slots(Path(a.kit) / v["파일"])["자리표시"]} if "일괄" in v else {})}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "renew":
+        out = renew(a.source, json.loads(Path(a.rules).read_text(encoding="utf-8")), a.output)
+    elif a.cmd == "survey":
+        out = survey(a.source)
+    elif a.cmd == "review":
+        out = review(a.source, load_rules(a.rules))
+    elif a.cmd == "check":
+        out = check(a.kit, a.standard, a.sample_dir)
+    elif a.cmd == "audit":
+        out = _audit(a)
+    elif a.cmd == "merge":
+        out = merge(a.names, a.kit, a.output, form=a.form, preview=a.preview, print_all=not a.no_print_all,
+                    common=json.loads(a.common) if a.common else None,
+                    columns=json.loads(a.columns) if a.columns else None,
+                    first_numbers=json.loads(a.first_numbers) if a.first_numbers else None)
+    elif a.cmd == "neis":
+        from .neis import run
+
+        out = run(a.data, a.kit, a.out)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
+
+
+def _audit(a: argparse.Namespace) -> dict:
+    from .audit import check, read_standards
+
+    forms = {n: v for n, v in load_kit(a.kit).get("서식", {}).items() if v.get("점검")}
+    name = a.name or (next(iter(forms)) if len(forms) == 1 else None)
+    if name not in forms:
+        return {"ok": False, "까닭": "점검 규칙이 있는 서식을 모름", "서식": name, "있는서식": list(forms)}
+    standards = read_standards(a.standards) if a.standards else None
+    return {"서식": name, **check(a.document, forms[name]["점검"], standards)}
 
 
 if __name__ == "__main__":

@@ -34,6 +34,12 @@ def _title(doc, title, center, text):
     doc.add_paragraph("")
 
 
+def _caption(doc, text: str):
+    """표 바로 위 이름 줄 — 다음 문단(표)과 같은 쪽에 둔다(표가 다음 쪽으로 넘어가면 같이 넘어간다)."""
+    keep = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", break_setting={"keep_with_next": True}))
+    doc.add_paragraph(text, para_pr_id_ref=keep)
+
+
 def _pairs(doc, bold, rows: list[str], weights=(1, 3)):
     """이름표 | 빈칸 두 열 표."""
     t = doc.add_table(len(rows), 2)
@@ -47,6 +53,7 @@ def _roster(doc, header: list[str], blank_rows: int = 3):
     t = doc.add_table(blank_rows + 1, len(header))
     for c, h in enumerate(header):
         t.set_cell_text(0, c, h)
+    t.set_header_rows(1)  # 명단이 다음 쪽으로 넘어가면 머리 행을 쪽마다 되풀이한다
     return t
 
 
@@ -66,7 +73,7 @@ def 사안접수보고서(out: Path) -> dict:
     _title(doc, title, center, "학교폭력 사안 접수 보고서")
     _pairs(doc, bold, ["사안번호", "접수 일시", "접수자", "신고자(관계)", "신고 방법", "발생 일시", "발생 장소", "사안 유형"])
     doc.add_paragraph("")
-    doc.add_paragraph("관련학생")
+    _caption(doc, "관련학생")
     _roster(doc, ROSTER)
     doc.add_paragraph("")
     _box(doc, "사안 개요")
@@ -89,12 +96,12 @@ def 전담기구심의결과보고서(out: Path) -> dict:
     _title(doc, title, center, "학교폭력 전담기구 심의 결과 보고서")
     _pairs(doc, bold, ["사안번호", "심의 일시", "심의 장소", "참석 위원"])
     doc.add_paragraph("")
-    doc.add_paragraph("관련학생")
+    _caption(doc, "관련학생")
     _roster(doc, ROSTER)
     doc.add_paragraph("")
     _box(doc, "사안 조사 결과")
     doc.add_paragraph("")
-    doc.add_paragraph("학교장 자체해결 요건 확인")
+    _caption(doc, "학교장 자체해결 요건 확인")
     req = doc.add_table(5, 2)
     req.set_column_widths([4, 1])
     for r, label in enumerate(["요건", "2주 이상의 신체적·정신적 치료를 요하는 진단서를 발급받지 않음",
@@ -123,7 +130,7 @@ def 결과보고서(out: Path) -> dict:
     _title(doc, title, center, "학교폭력 사안 처리 결과 보고서")
     _pairs(doc, bold, ["사안번호", "처리 구분", "처리 일자"])
     doc.add_paragraph("")
-    doc.add_paragraph("관련학생")
+    _caption(doc, "관련학생")
     _roster(doc, ROSTER)
     doc.add_paragraph("")
     _box(doc, "처리 내용")

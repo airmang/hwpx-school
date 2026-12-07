@@ -2,8 +2,9 @@
 name = "form"
 version = "0.1.0"
 requires-python = ">=3.12,<3.14"
-# forms.labels(이름표 길로 칸 채우기)·mail_merge(자리표시 찾기)는 python-hwpx-automation 공개 모듈이다.
-dependencies = ["python-hwpx>=7.0,<8", "python-hwpx-automation>=8.0,<9"]
+# forms.labels(이름표 길로 칸 채우기)·mail_merge(자리표시 찾기·명단 일괄)는 python-hwpx-automation 공개 모듈이다.
+# [xlsx]는 명단 엑셀(.xlsx)을 읽는 openpyxl을 함께 받는다.
+dependencies = ["python-hwpx>=7.0,<8", "python-hwpx-automation[xlsx]>=8.0,<9"]
 
 [dependency-groups]
 dev = [
