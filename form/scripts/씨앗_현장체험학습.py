@@ -31,6 +31,12 @@ def _new():
     return doc, title, center
 
 
+def _caption(doc, text):
+    """표 위 이름 줄 — 다음 문단(표)과 같은 쪽에 붙어 다니게 한다(쪽 끝에 이름만 남지 않게)."""
+    keep = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", break_setting={"keep_with_next": True}))
+    doc.add_paragraph(text, para_pr_id_ref=keep)
+
+
 def _title(doc, title, center, text):
     doc.add_paragraph(text, char_pr_id_ref=title, para_pr_id_ref=center)
     doc.add_paragraph("")
@@ -110,14 +116,14 @@ def 운영계획서(out: Path) -> dict:
     _title(doc, title, center, "현장체험학습 운영 계획서")
     _pairs(doc, list(계획_위.values()))
     doc.add_paragraph("")
-    doc.add_paragraph("세부 일정")
+    _caption(doc, "세부 일정")
     _roster(doc, 일정, 4)
     doc.add_paragraph("")
     _box(doc, "안전 대책")
     doc.add_paragraph("")
     _pairs(doc, list(계획_아래.values()))
     doc.add_paragraph("")
-    doc.add_paragraph("소요 예산")
+    _caption(doc, "소요 예산")
     _roster(doc, 예산)
     doc.save(out)
     return {"파일": out.name,
@@ -129,29 +135,19 @@ def 가정통신문및동의서(out: Path) -> dict:
     doc, title, center = _new()
     _title(doc, title, center, "{{통신문제목}}")
     doc.add_paragraph("{{인사말}}")
-    doc.add_paragraph("")
     _pairs(doc, list(통신문_안내.values()))
-    doc.add_paragraph("")
     doc.add_paragraph("{{안내본문}}")
-    doc.add_paragraph("")
     doc.add_paragraph("{{발행일}}", para_pr_id_ref=center)
     doc.add_paragraph("{{학교명}}장", para_pr_id_ref=center)
-    doc.add_paragraph("")
     doc.add_paragraph("- - - - - - - - - - - - (자르는 선) - - - - - - - - - - - -", para_pr_id_ref=center)
-    doc.add_paragraph("")
-    _title(doc, title, center, "{{동의서제목}}")
+    doc.add_paragraph("{{동의서제목}}", char_pr_id_ref=title, para_pr_id_ref=center)
     form = _pairs(doc, ["학년 반 번호", "학생 성명", "참가 여부", "건강 특이 사항", "보호자 성명", "보호자 연락처"])
     form.set_cell_text(2, 1, "□ 참가함      □ 참가하지 않음")
-    doc.add_paragraph("")
     doc.add_paragraph("{{개인정보안내}}")
     agree = _pairs(doc, ["개인정보 수집·이용"])
     agree.set_cell_text(0, 1, "□ 동의함      □ 동의하지 않음")
-    doc.add_paragraph("")
     doc.add_paragraph("{{동의본문}}")
-    doc.add_paragraph("")
-    doc.add_paragraph("년      월      일", para_pr_id_ref=center)
-    doc.add_paragraph("보호자                    (서명)", para_pr_id_ref=center)
-    doc.add_paragraph("")
+    doc.add_paragraph("년      월      일      보호자                    (서명)", para_pr_id_ref=center)
     doc.add_paragraph("{{학교명}}장 귀하", para_pr_id_ref=center)
     doc.save(out)
     # 동의서 아래쪽(학생·보호자 칸)은 보호자가 손으로 쓴다 — 채울 칸으로 두지 않는다.
@@ -188,7 +184,7 @@ def 결과보고서(out: Path) -> dict:
         doc.add_paragraph("")
         _box(doc, label, 9000)
     doc.add_paragraph("")
-    doc.add_paragraph("경비 집행")
+    _caption(doc, "경비 집행")
     _roster(doc, 집행)
     doc.add_paragraph("")
     _pairs(doc, ["작성자"])
