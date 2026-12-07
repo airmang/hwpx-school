@@ -194,3 +194,30 @@ def test_report_build_tells_blanks_and_wrong_total(tmp_path):
     assert "합계" in d["안내"] and "400,000" in d["확인할_곳"][0]
     assert "산출근거" in d["안내"]  # 비운 칸을 알린다
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_find_standards_gives_verbatim_text_with_attribution():
+    d = _call("find_standards", {"query": "[9과01-01], 9과77-01"})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert d["자료"][0]["코드"] == "[9과01-01]" and d["자료"][0]["성취기준"].endswith("있다.")
+    assert "CC BY 4.0" in d["출처"] and "교육부" in d["출처"]
+    assert any("[9과77-01]" in x for x in d["확인할_곳"])
+    assert _call("find_standards", {})["상태"] == "선택 필요"
+    d = _call("find_standards", {"query": "광합성", "school_level": "중"})
+    assert d["상태"] == "완성" and all(x["학교급"] == "중학교" for x in d["자료"])
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_check_with_standards_scope(tmp_path):
+    data = tmp_path / "계획.json"
+    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {
+        "평가영역": [{"구분": "지필", "평가 영역": "1회", "반영 비율": "100", "만점": "100", "평가 시기": "4월"}],
+        "성취기준": [{"성취기준": "[9과01-01] …", "평가 영역": "1회", "평가 방법": "선택형"}]}}, ensure_ascii=False),
+        encoding="utf-8")
+    plan = tmp_path / "계획.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9과01"})
+    assert any("빠진 성취기준" in x and "[9과01-02]" in x for x in d["고칠_곳"]), d
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9수99"})
+    assert d["상태"] == "멈춤" and "9수99" in d["안내"]

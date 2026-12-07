@@ -60,6 +60,8 @@ class Answer:
     확인할_곳: list[str] = field(default_factory=list)
     파일: dict[str, str] = field(default_factory=dict)
     쪽_그림: list[str] = field(default_factory=list)
+    자료: list[dict] = field(default_factory=list)  # 찾은 원문(예: 성취기준) — 그대로 옮겨 쓰라고 준다
+    출처: str = ""  # 자료의 출처 표기(라이선스) — 문서에 옮길 때 함께 적는다
     기술_기록: str = ""
 
     def as_dict(self) -> dict:

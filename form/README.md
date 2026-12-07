@@ -15,6 +15,8 @@ uv run python -m form_kit survey 작년.hwp                               # 작�
 uv run python -m form_kit renew 작년.hwp 바꿀목록.json -o 올해.hwpx       # 바꾸고 남은 옛 값·요일 확인
 uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·합계·개인정보
 uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standards 성취기준.txt  # 킷의 점검 규칙으로 읽기만
+uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standards "9과01, 9과02"  # 범위 글 = 그 영역 성취기준 모두
+uv run python -m form_kit standards 9과01 광합성 --level 중 [--explain]  # 2022 개정 교육과정 성취기준 원문 찾기
 uv run pytest -q
 ```
 
@@ -37,6 +39,10 @@ uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o �
   다 쓴 문서를 읽기만 한다. 판정은 오류·경고·판정 불가(표를 못 찾음 — 통과 아님)·통과. `kits/평가계획`은 합성 견본이다
   (`scripts/씨앗_평가계획.py`). 점검 항목 아이디어는 [hong-jame/pyeongga-checker](https://github.com/hong-jame/pyeongga-checker)
   (라이선스 없음)에서 얻었고 코드·글은 가져오지 않았다.
+- `data/성취기준/`은 2022 개정 교육과정 성취기준 6,444건이다 — [k-curriculum-2022](https://github.com/greatsong/k-curriculum-2022)
+  (CC BY 4.0) `v3.0.0`, 원문은 교육부 고시. 출처·바꾼 것은 `data/성취기준/출처.md`, 다시 받기는 `scripts/성취기준_받기.py`(관리자용).
+  선생님 PC는 내려받지 않는다(저장소에 담음 — 학교망에서 GitHub가 막혀도 첫 실행부터 된다). `standards`(`form_kit/standards.py`)와
+  `audit`의 성취기준 규칙(교육과정에 없는 코드 경고, 범위 글로 빠진 성취기준)이 쓴다.
 - 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
   [Nampard/school-violence-docs](https://github.com/Nampard/school-violence-docs)(MIT)의 작업 원칙을 참고했다. 코드와 서식은 가져오지 않았다.
 - `kits/현장체험학습`도 합성 견본이다(`scripts/씨앗_현장체험학습.py`, 스킬 `skills/field-trip`). 서류를 한 번에 엮는 흐름은

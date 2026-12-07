@@ -50,6 +50,7 @@
 | `form/kits/교권보호`·`상담기록`·`방과후` | 합성 견본(`form/scripts/씨앗_교권상담방과후.py`로 생성, 바이트 재현 테스트) | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
 | `form/kits/상장` | 명단 일괄 — 명단 한 줄마다 한 장(`form_kit merge`, mail_merge 감쌈)·모아찍기·수상자 명단, 견본 `scripts/씨앗_상장.py` | `skills/award-batch` |
 | `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트 점검(`form_kit neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
+| `form/data/성취기준` | 2022 개정 교육과정 성취기준 6,444건(k-curriculum-2022, CC BY 4.0 — `출처.md`) — 원문 찾기 `form_kit standards`, 평가계획 점검이 코드 확인에 씀 | `skills/assessment-plan`, `skills/student-records`, `skills/exam` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
