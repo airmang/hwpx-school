@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit,merge,neis,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,gist,check,audit,merge,neis,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
