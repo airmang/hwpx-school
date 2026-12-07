@@ -60,7 +60,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
-| 학생부 문구 글자 수·나이스 붙여넣기 글(세특·창체·행특) | `record_check` → `skills/student-records` |
+| 학생부 문구 글자 수·금칙 낱말·학생 사이 겹치는 문장·나이스 붙여넣기 글(세특·창체·행특) | `record_check` → `skills/student-records` |
 
 - 선생님 자료 자리: 학교 양식은 `~/hwpx-school/학교양식/<이름>/`(폴더 하나 = 양식 하나, 빈 원안지 양식 파일도 그 안에),
   만든 문서는 `~/hwpx-school/만든문서/<원고 이름>/`. 원고 파일도 만든문서 아래 그 문서 폴더에 둔다.

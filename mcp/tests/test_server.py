@@ -166,7 +166,9 @@ def test_record_check_reports_over_and_flags(tmp_path, monkeypatch):
     out = {"ok": False, "학년도기준": 2026, "근거": "", "넘음": 1, "확인": 1, "알림": [],
            "붙여넣기": str(tmp_path / "나이스_붙여넣기.txt"),
            "글": [{"번호": "1", "성명": "김○○", "영역": "행특", "과목": "", "글자": 310, "바이트": 930, "한도": 300,
-                  "넘은글자": 10, "확인": [{"낱말": "토익", "까닭": "공인어학시험"}]}]}
+                  "넘은글자": 10, "확인": [{"낱말": "토익", "까닭": "공인어학시험", "근거": "가. 공인어학시험"}],
+                  "겹침": [{"문장": "수업 시간에 적극적으로 참여하며 친구들과 협력함.", "닮음": 100,
+                           "상대": ["2번 이○○ 행특"]}]}]}
     seen = {}
 
     def fake_run(engine, args, **kw):
@@ -180,6 +182,9 @@ def test_record_check_reports_over_and_flags(tmp_path, monkeypatch):
     assert seen["args"][:2] == ["form_kit", "neis"] and seen["args"][4].endswith("학생부")
     assert d["상태"] == "확인할 곳 있음"
     assert "1번 행특: 10자 넘음" in d["확인할_곳"]
+    assert any("금지 항목 가." in x for x in d["확인할_곳"])
+    assert any("2번 이○○ 행특 글과 같은 문장" in x for x in d["확인할_곳"])
+    assert "같거나 비슷한 문장이 1군데" in d["안내"]
     assert "나이스" in d["다음_할_일"][0]
 
 

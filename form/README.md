@@ -44,7 +44,7 @@ uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o �
 
 ## 학생부 문구 — 나이스 붙여넣기 글
 ```bash
-uv run python -m form_kit neis 글.json --kit kits/학생부 --out 폴더   # 글자 수·나이스 바이트·한도·확인할 곳 + 나이스_붙여넣기.txt
+uv run python -m form_kit neis 글.json --kit kits/학생부 --out 폴더   # 글자 수·나이스 바이트·한도·확인할 곳(금칙 근거)·학생 사이 겹치는 문장 + 나이스_붙여넣기.txt
 uv run python scripts/씨앗_학생부.py kits/학생부                    # 합성 검토표 다시 만들기
 ```
 - 학생부는 나이스에 붙여 넣는 글이라 한/글 파일이 아니다. `form_kit neis`는 세고 짚기만 하고 고치지 않는다.
