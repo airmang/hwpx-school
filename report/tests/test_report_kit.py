@@ -147,13 +147,25 @@ def test_caption_above_a_table_keeps_with_it(tmp_path: Path) -> None:
         assert not next(p for p in paras if p.text and "본문" in p.text).keep_with_next
 
 
+def test_row_tables_split_at_page_end(tmp_path: Path) -> None:
+    """짧은 표도 '글자처럼 취급'이 아니고 셀 단위로 나뉜다 — 통째로 다음 쪽으로 밀려 띠만 남지 않게(실한컴에서 본 문제)."""
+    from hwpx import HwpxDocument
+
+    out = tmp_path / "s.hwpx"
+    report_kit.make({"blocks": [{"role": "일정표", "rows": [{"시기": "11월", "내용": "안내", "담당": "교무"}]}]},
+                    STANDARD, out)
+    with HwpxDocument.open(out) as doc:
+        table = next(iter(doc.tables.with_nested))
+        assert not table.treat_as_char and table.page_split == "CELL"
+
+
 def test_long_table_flows_over_the_page(tmp_path: Path) -> None:
     from hwpx import HwpxDocument
 
     rows = [{"시기": f"{i}주", "내용": "운영", "담당": "교무"} for i in range(80)]
     out = tmp_path / "long.hwpx"
     result = report_kit.make({"blocks": [{"role": "일정표", "rows": rows}]}, STANDARD, out)
-    assert any(w.startswith("TABLE_FLOWS_OVER_PAGE") for w in result["warnings"])
+    assert result["ok"]
     with HwpxDocument.open(out) as doc:
         table = next(iter(doc.tables.with_nested))
         assert table.row_count == 81 and not table.treat_as_char and table.page_split == "CELL"

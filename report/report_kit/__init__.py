@@ -92,6 +92,12 @@ def _grow_rows(output: Path, grow: dict[int, tuple[str, list[str], list[dict[str
                 continue
             table, r = hit
             _keep_caption_with(doc, table)
+            # 줄이 늘어나는 표는 쪽 끝에서 나뉘어야 한다. '글자처럼 취급' 표는 한/글이 나누지 않아 통째로 다음 쪽으로
+            # 밀리고(앞 쪽에 띠·머리 글만 남음) 쪽보다 길면 아래가 잘린다 — 셀 단위로 나뉘는 표로 둔다.
+            if table.treat_as_char:
+                table.treat_as_char = False
+            if table.page_split != "CELL":
+                table.page_split = "CELL"
             if not rows:
                 table.delete_rows([r])
                 continue
