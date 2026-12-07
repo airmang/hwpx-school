@@ -61,3 +61,12 @@ def test_seed_kit_is_reproducible(tmp_path):
     runpy.run_path(str(ROOT / "scripts" / "씨앗_출장.py"), run_name="seed")["main"](str(tmp_path))
     for f in sorted(KIT.iterdir()):
         assert (tmp_path / f.name).read_bytes() == f.read_bytes(), f.name
+
+
+def test_unknown_roster_column_fails_plainly(tmp_path):
+    """옛 열 이름(출발지·도착지)으로 넘기면 버리지 않고 실패로 알린다."""
+    rows = [{"일자": "5. 12.", "출발지": "학교", "도착지": "○○"}]
+    out = fill({"서식": "여비명세서", "명단": {"여비": rows}}, KIT, tmp_path / "out.hwpx")
+    assert not out["ok"]
+    assert [f["칸"] for f in out["실패"]] == ["여비의 '도착지'", "여비의 '출발지'"]
+    assert "구간" in out["실패"][0]["까닭"]
