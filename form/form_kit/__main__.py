@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from . import fill, load_kit, register, slots
 from .renew import renew, survey
 from .review import load_rules, review
+from .check import check
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
     w.add_argument("source")
     w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
+    c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
+    c.add_argument("--kit", required=True)
+    c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
+    c.add_argument("--sample-dir", help="시험 채움 파일(<서식>.시험채움.hwpx)을 남길 폴더")
     a = ap.parse_args(argv)
 
     try:
@@ -62,6 +67,8 @@ def _run(a: argparse.Namespace) -> dict:
         out = survey(a.source)
     elif a.cmd == "review":
         out = review(a.source, load_rules(a.rules))
+    elif a.cmd == "check":
+        out = check(a.kit, a.standard, a.sample_dir)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
