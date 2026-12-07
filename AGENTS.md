@@ -22,7 +22,7 @@
 - 학교 킷·학교 스킬·서식 원본·실제 문항·학생 정보는 저장소에 넣지 않는다 — 각 사용자 로컬.
 - 저장소에는 학교 무관 엔진·범용 스킬·합성 씨앗 킷·합성 테스트만 둔다. 씨앗 스켈레톤·합성 서식은
   python-hwpx 기본 템플릿에서 생성기로 만든다(`exam/tools/make_synthetic_form.py`,
-  `worksheet/scripts/씨앗_스켈레톤.py`, `assessment/scripts/씨앗_스켈레톤.py`, `form/scripts/씨앗_학교폭력.py`).
+  `worksheet/scripts/씨앗_스켈레톤.py`, `assessment/scripts/씨앗_스켈레톤.py`, `form/scripts/씨앗_*.py`).
 - `exam/tests/test_no_school_names.py`는 로컬 킷 이름(`EXAM_KITS_DIR`)과 로컬 금칙어 파일
   (`HWPX_FORBIDDEN_FILE`)의 이름이 저장소에 들어오면 실패한다. 커밋 전에 돌린다.
 
@@ -42,7 +42,7 @@
 | `worksheet/` | 학습지 조판(hwpx·docx) — 씨앗 킷 `kits/standard` | `skills/worksheet` |
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
-| `form/` | 정해진 서식 채우기와 작년 문서 갱신(바꾸기 + 남은 옛 값·요일 검사) — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/학교폭력` | `skills/form`, `skills/school-violence`, `skills/renew-document` |
+| `form/` | 정해진 서식 채우기와 작년 문서 갱신(바꾸기 + 남은 옛 값·요일 검사) — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/`(학교폭력·가정통신문·회의록) | `skills/form`, `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes`, `skills/renew-document` |
 | `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
@@ -52,7 +52,7 @@
 
 - `exam`: `uv run pytest -q -m "not render"`(한컴 없이). 학교 킷이 필요한 테스트는 환경변수가 없으면 skip — `exam/README.md`.
 - `report`: `uv run pytest -q`(한컴 렌더는 `-m hancom`).
-- `form`: `uv run pytest -q`(한컴 없이). 견본 서식은 `scripts/씨앗_학교폭력.py`로 다시 만들고, 테스트가 바이트 일치를 본다.
+- `form`: `uv run pytest -q`(한컴 없이). 견본 서식은 `scripts/씨앗_*.py`로 다시 만들고, 테스트가 바이트 일치를 본다.
 - `mcp`: `uv run pytest -q`(엔진·한컴 없이). 플러그인 모양은 `claude plugin validate .`.
 - `worksheet`·`assessment`: `uv run --python 3.13 pytest -q`. **`-m`을 주지 않는다** — addopts가 한컴·외부 렌더 테스트를 빼는데 `-m`이 그 기본을 덮는다.
 - 실제 한컴 렌더는 공용 자원이다: 한 번에 하나, 넣기 전 zip 검사, 다른 세션의 창·대화상자는 건드리지 않는다.
