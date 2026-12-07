@@ -91,3 +91,16 @@ def test_seed_kit_is_reproducible(tmp_path):
     runpy.run_path(str(script), run_name="seed")["main"](str(tmp_path))
     for f in sorted(KIT.iterdir()):
         assert (tmp_path / f.name).read_bytes() == f.read_bytes(), f.name
+
+
+def test_long_roster_flows_across_pages(tmp_path):
+    """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
+    people = [{"구분": "목격", "학년반": "2-3", "성명": f"학생{i}"} for i in range(60)]
+    out = fill({"서식": "사안접수보고서", "값": {"사안개요": "\n".join(["줄"] * 30)}, "명단": {"관련학생": people}},
+               KIT, tmp_path / "out.hwpx")
+    assert out["쪽넘김표"] >= 1
+    doc = HwpxDocument.open(str(tmp_path / "out.hwpx"))
+    roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
+    assert roster.treat_as_char is False and roster.page_split == "CELL"
+    short = fill({"서식": "사안접수보고서", "값": {"사안번호": "1호"}}, KIT, tmp_path / "short.hwpx")
+    assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
