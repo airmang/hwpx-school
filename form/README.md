@@ -11,6 +11,7 @@ uv run python -m form_kit register 교육청서식.hwp --kit ~/hwpx-school/학�
 uv run python -m form_kit slots 서식.hwpx                               # 빈칸·자리표시 읽기만
 uv run python -m form_kit survey 작년.hwp                               # 작년 문서의 해·요일 불일치
 uv run python -m form_kit renew 작년.hwp 바꿀목록.json -o 올해.hwpx       # 바꾸고 남은 옛 값·요일 확인
+uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·합계·개인정보
 uv run pytest -q
 ```
 

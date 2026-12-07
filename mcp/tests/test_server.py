@@ -93,3 +93,14 @@ def test_renew_document_flags_weekdays_and_leftovers(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("화요일" in c for c in d["확인할_곳"]) and any("김○○" in c for c in d["확인할_곳"])
     assert src.exists() and (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_review_document_reports_without_changing(tmp_path):
+    sample = server.engines.repo_root() / "form" / "kits" / "결재검토" / "견본_검토할공문.hwpx"
+    before = sample.read_bytes()
+    d = _call("review_document", {"source_file": str(sample)})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
+    assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert sample.read_bytes() == before
