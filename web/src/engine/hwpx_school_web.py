@@ -173,6 +173,11 @@ def _score(want: list[str], label: str) -> int:
     return best
 
 
+def _aliases() -> dict[str, list[str]]:
+    f = Path(__file__).with_name("다른이름.json")
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
 def _label_of_path(path: str) -> str:
     return re.split(r"(?<!\\)>", path, maxsplit=1)[0].strip()
 
@@ -196,14 +201,14 @@ def _roster_rows(doc) -> list[list[str]]:
     return rows
 
 
-def _match_roster(heads: list[str], rows: list[list[str]]) -> dict[str, str]:
+def _match_roster(heads: list[str], rows: list[list[str]], alias: dict[str, list[str]] | None = None) -> dict[str, str]:
     """표준 머리 이름마다 우리 학교 표의 머리 칸 — 가장 많이 맞는 행 하나에서."""
     best: dict[str, str] = {}
     for row in rows:
         pairs: dict[str, str] = {}
         used: set[str] = set()
         for h in heads:
-            scored = sorted(((_score([h], t), t) for t in row if t and t not in used), reverse=True)
+            scored = sorted(((_score([h, *(alias or {}).get(h, [])], t), t) for t in row if t and t not in used), reverse=True)
             if scored and scored[0][0] > 0:
                 pairs[h] = scored[0][1]
                 used.add(scored[0][1])
@@ -231,8 +236,9 @@ def register_school(src: str, kit: str, form: str, kits: Path = KITS, school: Pa
     rows = _roster_rows(doc)
     rosters = {}
     head_labels: set[str] = set()
+    alias = _aliases()
     for roster, rspec in std.get("명단", {}).items():
-        pairs = _match_roster(rspec["머리"], rows)
+        pairs = _match_roster(rspec["머리"], rows, alias)
         head_labels |= set(pairs.values())
         rosters[roster] = {"짝": pairs, "못찾은열": [h for h in rspec["머리"] if h not in pairs]}
     from form_kit import _norm
@@ -248,10 +254,10 @@ def register_school(src: str, kit: str, form: str, kits: Path = KITS, school: Pa
         if name in holders:
             fields.append({"이름": name, "제안": "{{" + name + "}}", "자리표시": True})
             continue
-        want = [name, _label_of_path(std_fields.get(name, ""))]
-        scored = sorted(((_score(want, _label_of_path(o["길"])), o["길"]) for o in options if o["길"] not in taken),
-                        reverse=True)
-        pick = scored[0][1] if scored and scored[0][0] > 0 and (len(scored) == 1 or scored[1][0] < scored[0][0]) else None
+        want = [name, _label_of_path(std_fields.get(name, "")), *alias.get(name, [])]
+        scored = [(_score(want, _label_of_path(o["길"])), o["길"]) for o in options if o["길"] not in taken]
+        top = max((sc for sc, _ in scored), default=0)
+        pick = next(p for sc, p in scored if sc == top) if top > 0 else None  # 같은 점수면 앞(위쪽) 칸
         if pick:
             taken.add(pick)
         fields.append({"이름": name, "제안": pick})

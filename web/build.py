@@ -109,6 +109,7 @@ def python_bundle(dest: Path, wheels_dir: Path | None) -> dict:
         for p in sorted((ROOT / "form" / "form_kit").glob("*.py")):
             z.write(p, f"site/form_kit/{p.name}")
         z.write(WEB / "src" / "engine" / "hwpx_school_web.py", "site/hwpx_school_web.py")
+        z.write(WEB / "src" / "engine" / "다른이름.json", "site/다른이름.json")
         for kit in sorted((ROOT / "form" / "kits").iterdir()):
             if not kit.is_dir() or kit.name in SKIP_KITS or not (kit / "kit.json").exists():
                 continue
