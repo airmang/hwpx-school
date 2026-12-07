@@ -29,6 +29,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
+계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents, 공문 요약(무엇을·언제까지·누가)은 read_official_letter(둘 다 읽기만).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
@@ -607,6 +608,65 @@ def review_document(source_file: str) -> Answer:
     return Answer("확인할 곳 있음", f"살펴볼 곳이 {len(checks)}군데 있습니다({summary}). {tail}",
                   ["보내신 분께 고쳐 달라고 할 내용을 정리해 드릴까요?", "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
                   확인할_곳=checks, 기술_기록=r.stdout[-6000:])
+
+
+# ── 두 문서 맞춰 보기 · 공문 읽기 ──────────────────────────────────────────
+
+@mcp.tool(title="두 문서 맞춰 보기")
+@_answer
+def compare_documents(first_file: str, second_file: str) -> Answer:
+    """같은 일을 적은 한/글 문서 두 개(계획서↔결과보고서, 공문↔붙임, 신청서↔명단)를 읽기만 하고
+    날짜·인원·금액·이름이 서로 어긋난 곳을 찾는다. 같은 이름표(기간=일시=일정, 금액=예산=집행액, 표의 '강사료 · 금액')
+    아래 값이 다르면 '어긋남', 한쪽에만 나오는 값은 '한쪽에만'. 이름은 가려서(김○○)만 돌려주고 한 글자만 다르면
+    오타일 수 있다고 알린다. 파일은 고치지 않는다. 자세한 결과는 기술_기록(JSON)에 있다."""
+    a = _file(first_file, "첫째 문서")
+    b = _file(second_file, "둘째 문서")
+    r = engines.run("form", ["form_kit", "compare", str(a), str(b)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None or "센것" not in d:
+        return stopped(r.text)
+    na, nb = a.stem, b.stem
+    fix: list[str] = []
+    look: list[str] = []
+    for x in d["어긋남"]:
+        fix.append(f"[{x['종류']}] {x['이름표']}: {na}에는 {', '.join(x['가'])}, {nb}에는 {', '.join(x['나'])}")
+    for x in d["이름"]:
+        if "가" in x and "나" in x:
+            fix.append(f"[이름] {na} {x['가자리']}의 '{x['가']}'와 {nb} {x['나자리']}의 '{x['나']}' — {x['까닭']}")
+        else:
+            side = "가" if "가" in x else "나"
+            look.append(f"[이름] '{x[side]}'이(가) {na if side == '가' else nb}에만 있음({x[side + '자리']})")
+    for x in d["한쪽에만"]:
+        where = na if x["있는쪽"] == "가" else nb
+        look.append(f"[{x['종류']}] {x['값']}이(가) {where}에만 있음" + (f" — '{x['이름표']}'" if x["이름표"] else ""))
+    n = d["센것"]
+    tail = "파일은 고치지 않았습니다."
+    if not fix and not look:
+        return Answer("완성", f"두 문서의 날짜·인원·금액·이름을 맞춰 봤는데 어긋난 곳이 없습니다({n['맞음']}가지가 같음). {tail}",
+                      ["기계는 숫자와 이름만 봅니다. 내용은 선생님이 한 번 더 읽어 봐 주세요."], 기술_기록=r.stdout[-6000:])
+    return Answer("확인할 곳 있음",
+                  f"어긋난 곳 {len(fix)}군데, 한쪽에만 있는 것 {len(look)}가지를 찾았습니다({n['맞음']}가지는 같음). {tail}",
+                  ["계획과 결과는 원래 다를 수 있습니다. 어느 쪽이 맞는지 알려 주시면 고칠 문장을 정리해 드릴게요.",
+                   "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
+                  고칠_곳=fix, 확인할_곳=look[:15], 기술_기록=r.stdout[-6000:])
+
+
+@mcp.tool(title="공문 읽고 요약 재료 찾기")
+@_answer
+def read_official_letter(source_file: str) -> Answer:
+    """받은 공문(.hwp/.hwpx)을 읽기만 하고 제목·수신·발신·시행, 기계가 찾은 기한(날짜 + '까지'·'제출', 오늘부터 남은 날),
+    붙임, 본문 문단을 돌려준다 — 에이전트는 기술_기록의 JSON으로 '무엇을·언제까지·누가' 요약을 쓴다(skills/letter-summary).
+    날짜는 기한 목록에 있는 것만 쓰고 지어내지 않는다. 개인정보는 가려서 돌려준다."""
+    f = _file(source_file, "공문")
+    r = engines.run("form", ["form_kit", "gist", str(f)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None or "기한" not in d:
+        return stopped(r.text)
+    dues = [f"{x['날짜']}" + (f"({x['말']})" if x.get("말") else "") + f" — {x['글']}" for x in d["기한"]]
+    title = f"'{d['제목']}' 공문을 읽었습니다." if d["제목"] else "공문을 읽었습니다."
+    msg = title + (f" 기한이 {len(dues)}개 있습니다." if dues else " 기한('까지'·'제출')이 적힌 날짜는 찾지 못했습니다.")
+    return Answer("완성", msg, ["요약(무엇을·언제까지·누가)을 정리해 드릴게요. 날짜는 공문 원문과 한 번 더 맞춰 봐 주세요."],
+                  확인할_곳=dues, 기술_기록=r.stdout)  # 요약 재료 — 자르면 JSON이 깨진다(엔진이 본문 길이를 이미 줄인다)
 
 
 @mcp.tool(title="다 쓴 문서 점검하기")

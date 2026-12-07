@@ -57,6 +57,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 교권 침해 사안 / 상담 기록 / 방과후 서식 | `form_kit_info("교권보호" / "상담기록" / "방과후")` → `form_fill` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
 | 받은 문서 결재 전 검토(읽기만) | `review_document` |
+| 두 문서 맞춰 보기(계획서↔결과보고서, 공문↔붙임) / 공문 요약(무엇을·언제까지·누가) | `compare_documents` — `skills/compare-documents` / `read_official_letter` — `skills/letter-summary` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |

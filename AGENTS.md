@@ -48,6 +48,7 @@
 | `form/` 안전보건 | 합성 견본 `kits/안전보건`(`scripts/씨앗_안전보건.py`) — 안전 점검표·위험성평가표·협의체 회의록·사고 보고서·이행 서약서 | `skills/school-safety` |
 | `form/kits/현장체험학습` | 현장체험학습 서류(계획서·통신문+동의서·안전 점검표·결과 보고서·교외체험학습) 합성 견본 — `form/scripts/씨앗_현장체험학습.py` | `skills/field-trip` |
 | `form/kits/교권보호`·`상담기록`·`방과후` | 합성 견본(`form/scripts/씨앗_교권상담방과후.py`로 생성, 바이트 재현 테스트) | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
+| `form/kits/문서대조` | 두 문서 맞춰 보기(`form_kit compare`: 날짜·인원·금액·이름)·공문 읽기(`form_kit gist`: 기한·붙임), 같은 뜻 이름표는 `대조규칙.json`, 견본 `scripts/씨앗_문서대조.py` | `skills/compare-documents`, `skills/letter-summary` |
 | `form/kits/상장` | 명단 일괄 — 명단 한 줄마다 한 장(`form_kit merge`, mail_merge 감쌈)·모아찍기·수상자 명단, 견본 `scripts/씨앗_상장.py` | `skills/award-batch` |
 | `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트 점검(`form_kit neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |

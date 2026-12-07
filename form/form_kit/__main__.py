@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,compare,gist,check,audit,merge,neis} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -38,6 +38,15 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
     w.add_argument("source")
     w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
+    cp = sub.add_parser("compare", help="두 문서(계획서↔결과보고서, 공문↔붙임)의 날짜·인원·금액·이름이 어긋난 곳을 찾는다(읽기만)")
+    cp.add_argument("first")
+    cp.add_argument("second")
+    cp.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
+    cp.add_argument("--show-names", action="store_true", help="이름을 가리지 않고 보인다(선생님 컴퓨터 안에서만)")
+    gs = sub.add_parser("gist", help="공문을 읽어 요약할 재료(제목·수신·기한·붙임·본문)를 낸다(읽기만)")
+    gs.add_argument("source")
+    gs.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
+    gs.add_argument("--today", help="남은 날을 셀 오늘(YYYY-MM-DD, 기본: 오늘)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
     c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
@@ -92,6 +101,16 @@ def _run(a: argparse.Namespace) -> dict:
         out = survey(a.source)
     elif a.cmd == "review":
         out = review(a.source, load_rules(a.rules))
+    elif a.cmd in ("compare", "gist"):
+        import datetime as dt
+
+        from . import compare as cmp
+
+        rules = cmp.load_rules(a.rules)
+        if a.cmd == "compare":
+            out = cmp.compare(a.first, a.second, rules, show_names=a.show_names)
+        else:
+            out = cmp.gist(a.source, rules, dt.date.fromisoformat(a.today) if a.today else None)
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
     elif a.cmd == "audit":
