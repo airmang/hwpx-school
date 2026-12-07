@@ -70,6 +70,110 @@ AI가 설치를 못 하는 환경이면 [설치 안내](INSTALL.md)의 다른 �
 
 모르는 내용은 지어 넣지 않고 비워 둔 뒤 "이 칸은 비워 두었습니다"라고 알려 드립니다. 만들기 전에 핵심 내용을 한 번만 확인합니다.
 
+## 문서 갤러리
+
+아래 그림은 모두 저장소에 든 **견본 양식**에 지어낸 값(○○중학교, 가상의 학생 이름)을 넣어 만든 파일을 한/글 2024로 열어 첫 쪽을 찍은 것입니다.
+우리 학교 양식을 등록하면 같은 내용이 그 양식 모양으로 나옵니다. 그림을 누르면 크게 볼 수 있습니다.
+
+### 평가
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/exam.png"><img src="docs/images/exam.png" width="260" alt="지필평가 원안지(문항지) — 한/글에서 연 첫 쪽"></a><br><sub>지필평가 원안지(문항지)</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/assessment.png"><img src="docs/images/assessment.png" width="260" alt="수행평가 문제지(학생용) — 한/글에서 연 첫 쪽"></a><br><sub>수행평가 문제지(학생용)</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/eval-plan.png"><img src="docs/images/eval-plan.png" width="260" alt="교과 평가 계획서 — 한/글에서 연 첫 쪽"></a><br><sub>교과 평가 계획서</sub></td>
+</tr>
+</table>
+
+### 수업
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/worksheet.png"><img src="docs/images/worksheet.png" width="260" alt="학습지 — 한/글에서 연 첫 쪽"></a><br><sub>학습지</sub></td>
+</tr>
+</table>
+
+### 생활지도
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/sv-report.png"><img src="docs/images/sv-report.png" width="260" alt="학교폭력 사안 접수 보고서 — 한/글에서 연 첫 쪽"></a><br><sub>학교폭력 사안 접수 보고서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/sv-review.png"><img src="docs/images/sv-review.png" width="260" alt="전담기구 심의 결과 보고서 — 한/글에서 연 첫 쪽"></a><br><sub>전담기구 심의 결과 보고서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/sv-result.png"><img src="docs/images/sv-result.png" width="260" alt="학교폭력 사안 처리 결과 보고서 — 한/글에서 연 첫 쪽"></a><br><sub>학교폭력 사안 처리 결과 보고서</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/sv-consent.png"><img src="docs/images/sv-consent.png" width="260" alt="학교장 자체해결 동의서 — 한/글에서 연 첫 쪽"></a><br><sub>학교장 자체해결 동의서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/teacher-rights.png"><img src="docs/images/teacher-rights.png" width="260" alt="교육활동 침해 사안 보고서 — 한/글에서 연 첫 쪽"></a><br><sub>교육활동 침해 사안 보고서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/counsel-log.png"><img src="docs/images/counsel-log.png" width="260" alt="상담 일지 — 한/글에서 연 첫 쪽"></a><br><sub>상담 일지</sub></td>
+</tr>
+</table>
+
+### 학부모
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/letter.png"><img src="docs/images/letter.png" width="260" alt="가정통신문 — 한/글에서 연 첫 쪽"></a><br><sub>가정통신문</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/letter-reply.png"><img src="docs/images/letter-reply.png" width="260" alt="가정통신문과 회신서 — 한/글에서 연 첫 쪽"></a><br><sub>가정통신문과 회신서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/counsel-request.png"><img src="docs/images/counsel-request.png" width="260" alt="학부모 상담 신청서 — 한/글에서 연 첫 쪽"></a><br><sub>학부모 상담 신청서</sub></td>
+</tr>
+</table>
+
+### 회의
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/minutes.png"><img src="docs/images/minutes.png" width="260" alt="교과협의회 회의록 — 한/글에서 연 첫 쪽"></a><br><sub>교과협의회 회의록</sub></td>
+</tr>
+</table>
+
+### 계획과 보고
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/plan.png"><img src="docs/images/plan.png" width="260" alt="추진 계획서(본문 쪽) — 한/글에서 연 첫 쪽"></a><br><sub>추진 계획서(본문 쪽)</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/result-report.png"><img src="docs/images/result-report.png" width="260" alt="결과 보고서(본문 쪽) — 한/글에서 연 첫 쪽"></a><br><sub>결과 보고서(본문 쪽)</sub></td>
+</tr>
+</table>
+
+### 행사·학년
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/trip-plan.png"><img src="docs/images/trip-plan.png" width="260" alt="현장체험학습 운영 계획서 — 한/글에서 연 첫 쪽"></a><br><sub>현장체험학습 운영 계획서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/trip-letter.png"><img src="docs/images/trip-letter.png" width="260" alt="체험학습 안내 통신문과 동의서 — 한/글에서 연 첫 쪽"></a><br><sub>체험학습 안내 통신문과 동의서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/trip-request.png"><img src="docs/images/trip-request.png" width="260" alt="교외체험학습 신청서 — 한/글에서 연 첫 쪽"></a><br><sub>교외체험학습 신청서</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/award.png"><img src="docs/images/award.png" width="260" alt="상장 — 한/글에서 연 첫 쪽"></a><br><sub>상장</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/appointment.png"><img src="docs/images/appointment.png" width="260" alt="임명장 — 한/글에서 연 첫 쪽"></a><br><sub>임명장</sub></td>
+</tr>
+</table>
+
+### 학생부
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/record-review.png"><img src="docs/images/record-review.png" width="260" alt="학생부 문구 검토표 — 한/글에서 연 첫 쪽"></a><br><sub>학생부 문구 검토표</sub></td>
+</tr>
+</table>
+
+### 행정
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/trip-report.png"><img src="docs/images/trip-report.png" width="260" alt="출장 복명서 — 한/글에서 연 첫 쪽"></a><br><sub>출장 복명서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/travel-cost.png"><img src="docs/images/travel-cost.png" width="260" alt="여비 명세서 — 한/글에서 연 첫 쪽"></a><br><sub>여비 명세서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/safety-check.png"><img src="docs/images/safety-check.png" width="260" alt="안전 점검표 — 한/글에서 연 첫 쪽"></a><br><sub>안전 점검표</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="docs/images/risk.png"><img src="docs/images/risk.png" width="260" alt="위험성평가표 — 한/글에서 연 첫 쪽"></a><br><sub>위험성평가표</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/afterschool-apply.png"><img src="docs/images/afterschool-apply.png" width="260" alt="방과후 수강 신청서 — 한/글에서 연 첫 쪽"></a><br><sub>방과후 수강 신청서</sub></td>
+<td align="center" valign="top" width="33%"><a href="docs/images/afterschool-roll.png"><img src="docs/images/afterschool-roll.png" width="260" alt="방과후 출석부 — 한/글에서 연 첫 쪽"></a><br><sub>방과후 출석부</sub></td>
+</tr>
+</table>
+
+결재 전 검토와 작년 문서 고치기는 새 문서를 만드는 일이 아니라서 그림을 따로 싣지 않았습니다.
+
 ## 우리 학교·교육청 양식 쓰기
 
 처음에는 저장소에 든 **견본 양식**으로 만들어집니다. 우리 학교나 교육청 양식으로 바꾸려면 빈 양식 파일(.hwp도 됩니다)을
