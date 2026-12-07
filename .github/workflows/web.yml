@@ -1,0 +1,68 @@
+name: Gemini용 변환 페이지·크롬 확장
+
+# 브라우저 엔진 묶음(web/)을 만들고 진짜 크롬으로 시험한다.
+# main에 올라가면 변환 페이지를 GitHub Pages(https://airmang.github.io/hwpx-school/)에 올린다.
+#   처음 한 번: 저장소 Settings → Pages → Source를 'GitHub Actions'로.
+# v로 시작하는 태그를 올리면 크롬 확장 zip을 Releases에 붙인다(크롬 웹스토어에 올릴 파일).
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["web/**", "form/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "form/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 엔진 입구 시험(PC 파이썬)
+        working-directory: form
+        run: uv run pytest -q ../web/tests
+      - name: 내용 찾기 시험
+        run: node --test web/tests/*.test.mjs
+      - name: 묶음 만들기
+        run: python3 web/build.py
+      - name: 크롬으로 시험(변환 페이지·확장)
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node web/tests/e2e.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hwpx-school-chrome
+          path: dist/web/hwpx-school-chrome-*.zip
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist/web/site
+      - name: Releases에 확장 붙이기
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/web/hwpx-school-chrome-*.zip
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
