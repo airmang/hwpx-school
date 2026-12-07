@@ -51,11 +51,12 @@ REPLY = [  # (글, 가운데?)
     ("", False),
     ("{{회신안내}}", False),
     ("{{학교명}}장 귀하", True),
+    ("", False),  # 틀 아랫선과 띄운다
 ]
 
 
 FIT = 72000  # 바깥 표 전체 높이(HWPUNIT) — 쪽 본문 높이(84188 - 위·아래·머리말 여백 9069 = 75119)보다 낮게
-REPLY_H = 20000  # 회신서: 마지막 칸에 더하는 회신란 12줄 높이(그만큼 본문 칸이 줄어 표 전체는 FIT)
+REPLY_H = 22000  # 회신서: 마지막 칸에 더하는 회신란 12줄 높이(그만큼 본문 칸이 줄어 표 전체는 FIT)
 
 
 def _fit_page(table, total: int) -> None:
@@ -95,7 +96,7 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
     _replace(doc, "20○○년 ○○○○ 안내", "제목", defaults)
     _replace(doc, "인사말과 안내 취지를 1~2문장으로 씁니다.", "인사말", defaults, keep=False)
     _replace(doc, "핵심 안내 제목 - 기간 ○. ○.(○)~○. ○.(○)", "핵심안내", defaults, keep=False)
-    _replace(doc, "안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
+    _replace(doc, "  안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
              "본문", defaults, keep=False)
 
     if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 틀 표가 글 뒤에 떠 있어(원본 그대로) 표 밖 문단은 위에 겹친다.
