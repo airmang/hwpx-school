@@ -18,3 +18,18 @@ uv run pytest -q
   저장소에 넣지 않는다.
 - 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
   [Nampard/school-violence-docs](https://github.com/Nampard/school-violence-docs)(MIT)의 작업 원칙을 참고했다. 코드와 서식은 가져오지 않았다.
+
+## 학생부 문구 — 나이스 붙여넣기 글
+
+```bash
+uv run python -m form_kit neis 글.json --kit kits/학생부 --out 폴더   # 글자 수·나이스 바이트·한도·확인할 곳 + 나이스_붙여넣기.txt
+uv run python scripts/씨앗_학생부.py kits/학생부                    # 합성 검토표 다시 만들기
+```
+
+- 학생부는 나이스에 붙여 넣는 글이라 한/글 파일이 아니다. `form_kit neis`는 세고 짚기만 하고 고치지 않는다.
+  한도·바이트 규칙·확인 낱말은 `kits/학생부/나이스규칙.json`(2026학년도 기재요령 기준, 근거 적힘) — 해마다 이 파일만 고친다.
+- `kits/학생부/검토표.hwpx`는 협의회용 합성 검토표(학생 한 명 한 행, 사람 수만큼 행이 는다).
+- 작성 원칙(관찰 근거만, 초안으로 건넴, 글자 수와 NEIS Byte를 따로 셈)은
+  [blueshadow62/korean-school-records-toolkit](https://github.com/blueshadow62/korean-school-records-toolkit)의
+  생각을 참고했다. 그 저장소의 글·자료·코드는 가져오지 않았다(학생부 스킬은 비영리 조건 라이선스라 섞지 않는다).
+  기재요령 원문은 저장소에 넣지 않고 링크한다.

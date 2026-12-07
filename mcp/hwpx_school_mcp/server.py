@@ -27,6 +27,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
 학교폭력 사안 보고서·동의서처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
+학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
@@ -419,6 +420,36 @@ def form_register(form_file: str, kit: str, name: str | None = None) -> Answer:
     return Answer("완성", f"서식을 넣었습니다. 빈칸 {len(d['빈칸'])}곳을 찾았습니다. 칸 이름을 맞춰 두겠습니다.",
                   파일={"서식 설정": str(k), "빈칸 목록": str(k / f"{d['서식']}.빈칸.json")},
                   기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="학생부 문구 글자 수 확인")
+@_answer
+def record_check(records_json: str, out_dir: str | None = None) -> Answer:
+    """학생부 문구(세특·창체·행특 …) 파일(JSON: {"학교급": "중학교", "학년도": 2026, "글": [{"번호", "성명", "영역",
+    "과목", "글"}]})의 글자 수·나이스 바이트를 그해 기재요령 한도와 견주고, 직접 봐야 할 낱말을 짚는다.
+    고치지 않는다. 나이스에 붙여 넣을 글(나이스_붙여넣기.txt)을 만든다(skills/student-records/SKILL.md)."""
+    data = _file(records_json, "학생부 문구")
+    out = Path(out_dir).expanduser() if out_dir else _out(None, data.stem)
+    # 새 학년도 기재요령으로 고친 규칙이 선생님 학교양식 폴더에 있으면 그것을 먼저 쓴다.
+    mine = engines.forms_dir() / "학생부"
+    k = mine if (mine / "나이스규칙.json").exists() else engines.repo_root() / "form" / "kits" / "학생부"
+    r = engines.run("form", ["form_kit", "neis", str(data), "--kit", str(k), "--out", str(out)])
+    d = _json(r.stdout)
+    if d is None or "글" not in d:
+        return stopped(r.text)
+    over = [f"{i['번호']}번 {i['과목']} {i['영역']}: {i['넘은글자']}자 넘음".replace("  ", " ")
+            for i in d["글"] if "넘은글자" in i]
+    look = [f"{i['번호']}번 {i['영역']}: '{f['낱말']}' — {f['까닭']}" for i in d["글"] for f in i["확인"]]
+    files = {"나이스 붙여넣기 글": d.get("붙여넣기", "")}
+    msg = f"문구 {len(d['글'])}개의 글자 수를 셌습니다({d['학년도기준']}학년도 기재요령 기준)."
+    todo = ["나이스에 붙여 넣은 뒤 나이스 화면의 글자 수를 최종으로 봐 주세요. 내기 전에 꼭 직접 확인해 주세요."]
+    if over or look or d["알림"]:
+        if over:
+            msg += f" 한도를 넘은 문구가 {len(over)}개 있습니다."
+        if look:
+            msg += f" 직접 봐 주셔야 할 곳이 {len(look)}군데 있습니다."
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=d["알림"] + over + look, 파일=files, 기술_기록=r.text[-3000:])
+    return Answer("완성", msg + " 모두 한도 안이고 자동 점검에서 걸린 곳이 없습니다.", todo, 파일=files, 기술_기록=r.text[-3000:])
 
 
 def main() -> None:

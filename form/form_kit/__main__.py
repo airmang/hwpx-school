@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,fill} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,fill,neis} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -25,6 +25,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    n = sub.add_parser("neis", help="학생부 문구의 글자 수·나이스 바이트·한도·확인할 곳(고치지 않는다)")
+    n.add_argument("data")
+    n.add_argument("--kit", required=True)
+    n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
     a = ap.parse_args(argv)
 
     try:
@@ -45,6 +49,10 @@ def _run(a: argparse.Namespace) -> dict:
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()}}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "neis":
+        from .neis import run
+
+        out = run(a.data, a.kit, a.out)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out

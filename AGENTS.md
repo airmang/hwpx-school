@@ -43,6 +43,7 @@
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
 | `form/` | 정해진 서식 채우기 — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/학교폭력` | `skills/form`, `skills/school-violence` |
+| `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트 점검(`form_kit neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
