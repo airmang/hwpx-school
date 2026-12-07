@@ -12,3 +12,11 @@ Hancom Inc. (한글과컴퓨터). This project is an independent,
 unofficial implementation and is not affiliated with, endorsed by,
 or sponsored by Hancom Inc.
 ────────────────────────────────────────
+
+────────────────────────────────────────
+Third-party data — form/data/성취기준/
+
+2022 개정 교육과정 성취기준 데이터는 k-curriculum-2022 (greatsong, CC BY 4.0,
+https://github.com/greatsong/k-curriculum-2022)에서 왔다. 성취기준 원문: 교육부 2022 개정
+교육과정(교육부 고시 제2022-33호). 바꾼 것과 출처 표기는 form/data/성취기준/출처.md.
+────────────────────────────────────────
