@@ -65,7 +65,7 @@ def load_rules(path: str | Path | None = None) -> dict[str, Any]:
 def short_date_weekdays(text: str) -> list[dict[str, str]]:
     """해 없이 쓴 날짜의 요일 — 바로 앞에 나온 해 있는 날짜의 해로 센다. 앞에 해가 없으면 보지 않는다(해를 짐작하지 않는다)."""
     years = [(m.start(), int(m["y"] or m["y2"])) for m in _FULL_DATE.finditer(text)]
-    full = [(m.start(), m.end()) for m in DATE_WITH_DAY.finditer(text)]
+    full = [(m.start(), m.end()) for m in DATE_WITH_DAY.finditer(text) if m["y"]]  # 해 없는 날짜는 아래에서 본다
     out = []
     for m in _SHORT_DATE_DAY.finditer(text):
         if any(a <= m.end() and m.start() < b for a, b in full):  # 해 있는 날짜의 뒷부분 — 이미 weekday_mismatches가 본다
@@ -242,7 +242,8 @@ def review(src: str | Path, rules: dict[str, Any] | None = None) -> dict[str, An
     paragraphs = [p.paragraph.text or "" for p in places if p.where in ("body", "cell")]
     tables = [t for p in places for t in p.paragraph.tables]
     found = {
-        "요일": weekday_mismatches(text) + short_date_weekdays(text),
+        # 해 있는 날짜는 renew가, 해 없는 날짜는 여기서(앞에 해가 없으면 짐작하지 않는다) — 같은 날짜를 두 번 알리지 않는다.
+        "요일": [w for w in weekday_mismatches(text) if "짐작" not in w.get("해", "")] + short_date_weekdays(text),
         "공문꼴": official_style(doc, paragraphs),
         "숫자합": table_sums(tables, rules),
         "개인정보": personal_info(places, tables, rules),
