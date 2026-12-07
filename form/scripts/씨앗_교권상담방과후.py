@@ -48,6 +48,7 @@ def _roster(doc, header: list[str], blank_rows: int = 3, weights: list[int] | No
         t.set_column_widths(weights)
     for c, h in enumerate(header):
         t.set_cell_text(0, c, h)
+    t.set_header_rows(1)  # 머리 행을 제목 행으로 — 명단이 쪽을 넘으면 다음 쪽에도 머리 행이 다시 나온다
 
 
 def _box(doc, label: str, height: int = 14000) -> dict[str, str]:

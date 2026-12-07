@@ -78,3 +78,6 @@ def test_long_roster_flows_to_next_page(kit, form, roster, n, tmp_path):
     out = fill({"서식": form, "값": {}, "명단": {roster: people}}, KITS / kit, tmp_path / "o.hwpx")
     assert out["명단"][roster]["사람"] == n
     assert out["쪽넘김표"] >= 1
+    doc = HwpxDocument.open(str(tmp_path / "o.hwpx"))
+    table = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == head[0])
+    assert table.repeat_header and table.header_rows == 1  # 다음 쪽에도 머리 행
