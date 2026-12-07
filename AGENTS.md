@@ -46,6 +46,7 @@
 | `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
 | `form/` | 정해진 서식 채우기 — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/학교폭력` | `skills/form`, `skills/school-violence` |
 | `form/` 안전보건 | 합성 견본 `kits/안전보건`(`scripts/씨앗_안전보건.py`) — 안전 점검표·위험성평가표·협의체 회의록·사고 보고서·이행 서약서 | `skills/school-safety` |
+| `form/kits/현장체험학습` | 현장체험학습 서류(계획서·통신문+동의서·안전 점검표·결과 보고서·교외체험학습) 합성 견본 — `form/scripts/씨앗_현장체험학습.py` | `skills/field-trip` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.

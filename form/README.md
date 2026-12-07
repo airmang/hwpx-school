@@ -23,3 +23,5 @@ uv run pytest -q
 - `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`). 흐름 착안은 kimjonghyeok62/safety-form(라이선스 없음 — 아이디어만, 코드·서식·글 가져오지 않음).
 - 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
   [Nampard/school-violence-docs](https://github.com/Nampard/school-violence-docs)(MIT)의 작업 원칙을 참고했다. 코드와 서식은 가져오지 않았다.
+- `kits/현장체험학습`도 합성 견본이다(`scripts/씨앗_현장체험학습.py`, 스킬 `skills/field-trip`). 서류를 한 번에 엮는 흐름은
+  [WBmaker2/school-trip-builder](https://github.com/WBmaker2/school-trip-builder)에서 착안했다(라이선스 없음 — 생각만, 코드·글은 가져오지 않음).
