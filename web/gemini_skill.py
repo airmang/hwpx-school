@@ -33,8 +33,13 @@ def render() -> str:
     ]
     for kit, info in cat.items():
         lines += [f"## 킷: {kit}", ""]
+        if info.get("견본없음"):
+            lines += ["(견본 없음: 학교마다 양식이 달라, 선생님이 변환 페이지에 학교 양식을 한 번 등록해야 파일이 나온다. "
+                      "내용은 아래 칸 이름 그대로 써 준다.)", ""]
         for form, spec in info["서식"].items():
             lines.append(f"### 서식: {form}")
+            if spec["견본없음"] and not info["견본없음"]:
+                lines.append("- (견본 없음: 학교 양식을 등록해야 파일이 나온다)")
             if spec["칸"]:
                 lines.append("- 칸: " + ", ".join(spec["칸"]))
             extra = [h for h in spec["자리표시"] if h not in spec["칸"]]

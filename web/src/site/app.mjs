@@ -140,7 +140,7 @@ async function refreshSaved() {
   const cat = await engine.catalog();
   which.replaceChildren(new Option("— 고르세요 —", ""));
   for (const [kit, info] of Object.entries(cat)) {
-    for (const form of Object.keys(info.서식)) which.add(new Option(`${kit} — ${form.replaceAll("_", " ")}`, `${kit}\t${form}`));
+    for (const [form, spec] of Object.entries(info.서식)) which.add(new Option(`${kit} — ${form.replaceAll("_", " ")}${spec.견본없음 ? " (견본 없음: 등록하면 이 양식으로)" : ""}`, `${kit}\t${form}`));
   }
   refreshSaved();
 })();
