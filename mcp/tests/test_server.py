@@ -194,3 +194,29 @@ def test_report_build_tells_blanks_and_wrong_total(tmp_path):
     assert "합계" in d["안내"] and "400,000" in d["확인할_곳"][0]
     assert "산출근거" in d["안내"]  # 비운 칸을 알린다
     assert (tmp_path / "o.hwpx").exists()
+
+
+def test_report_build_puts_photos_and_says_what_is_missing(tmp_path):
+    import struct
+    import zlib
+
+    def png(w, h):
+        def chunk(t, d):
+            return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+        raw = (b"\0" + b"\x80" * 3 * w) * h
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+    (tmp_path / "사진").mkdir()
+    (tmp_path / "사진" / "1.png").write_bytes(png(40, 30))
+    plan = tmp_path / "결과.json"
+    plan.write_text(json.dumps({"blocks": [
+        {"role": "사진", "pictures": [{"file": "사진/1.png", "caption": "공개 수업"}, "사진/없음.jpg"]},
+        {"role": "조직도", "values": {"위": "교장"}, "columns": [{"부서": "교무", "사람": ""}]},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    d = _call("report_build", {"plan_json": str(plan), "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert d["확인할_곳"] == ["사진 파일을 찾지 못했습니다: 없음.jpg"]
+    assert "조직도 1째 칸(사람)" in d["안내"]
+    assert any("[입력]-[그림]" in t for t in d["다음_할_일"])
+    assert "PICTURE" not in json.dumps(d["안내"], ensure_ascii=False)

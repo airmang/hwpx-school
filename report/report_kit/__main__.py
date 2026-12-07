@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         out = roles(args.kit)
     else:
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-        out = make(plan, args.kit, args.output)
+        out = make(plan, args.kit, args.output, base_dir=Path(args.plan).resolve().parent)  # 사진 경로는 계획 파일 옆 기준
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0 if out.get("ok", True) else 1
 

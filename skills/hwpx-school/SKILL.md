@@ -50,6 +50,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 한/글에서 손으로 고친 곳 찾기 | `exam_find_hand_edits` |
 | 학교 양식 살펴보기(등록 첫 단계) | `form_scan` |
 | 학습지 / 수행평가 / 보고서 | `worksheet_build` / `assessment_build` / `report_build` |
+| 보고서에 활동 사진·학교 로고·추진 조직도 넣기 | `report_build`(계획의 `pictures`·`columns`) — `skills/report` |
 | 정해진 서식 채우기(학교폭력 사안 서류, 가정통신문, 회의록 등) | `form_kit_info` → `form_fill` |
 | 출장 복명서·여비 명세서(`skills/business-trip`) | `form_kit_info("출장")` → `form_fill` |
 | 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → `form_fill` |

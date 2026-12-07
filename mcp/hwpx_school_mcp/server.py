@@ -26,6 +26,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 만든 파일은 경로를 읽어 주지 말고 '만든문서 폴더의 ○○ 파일'처럼 말하고, 가능하면 폴더를 직접 열어 드린다.
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
+보고서의 활동 사진·로고·조직도도 report_build로 넣는다(사진은 선생님 컴퓨터의 파일 경로, 학생 얼굴이 나온 사진은 공개 동의를 먼저 여쭌다).
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
@@ -340,7 +341,8 @@ def assessment_build(manuscript: str, kit: str | None = None, out_file: str | No
 @_answer
 def report_build(plan_json: str, kit: str | None = None, out_file: str | None = None) -> Answer:
     """보고서·계획서 계획(JSON, skills/report/SKILL.md 형식)으로 견본 서식 그대로의 문서(hwpx)를 만든다.
-    일정표·예산표·실적표는 블록의 rows(줄마다 칸 이름 → 값)로 줄 수만큼 늘린다. 빈칸과 합계 어긋남을 알려 준다."""
+    일정표·예산표·실적표는 블록의 rows(줄마다 칸 이름 → 값)로 줄 수만큼 늘린다. 빈칸과 합계 어긋남을 알려 준다.
+    사진·로고는 블록의 pictures/picture(사진 파일 경로, 계획 파일 옆 기준), 조직도 부서는 columns로 넣는다."""
     plan = _file(plan_json, "보고서 계획")
     k = _resolve_kit(kit, "보고서")
     out = Path(out_file).expanduser() if out_file else _out(None, plan.stem) / f"{plan.stem}.hwpx"
