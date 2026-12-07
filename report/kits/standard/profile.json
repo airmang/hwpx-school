@@ -48,6 +48,18 @@
     "실적표": {
       "start": 18,
       "count": 2
+    },
+    "사진": {
+      "start": 20,
+      "count": 2
+    },
+    "로고": {
+      "start": 22,
+      "count": 2
+    },
+    "조직도": {
+      "start": 24,
+      "count": 2
     }
   },
   "slots": {
@@ -94,6 +106,21 @@
       "계획",
       "실적",
       "비고"
+    ],
+    "사진": [
+      "그림1",
+      "그림2",
+      "설명1",
+      "설명2"
+    ],
+    "로고": [
+      "그림"
+    ],
+    "조직도": [
+      "위",
+      "가운데",
+      "부서",
+      "사람"
     ]
   },
   "page": {
@@ -107,7 +134,7 @@
       "bottom": 4252
     }
   },
-  "char_pr_count": 16,
+  "char_pr_count": 17,
   "style_coverage_threshold": 0.98,
   "source_basename": "견본.hwpx",
   "ignored_static_paragraphs": 0

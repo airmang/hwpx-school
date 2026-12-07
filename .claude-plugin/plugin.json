@@ -20,25 +20,23 @@
     "학교폭력",
     "가정통신문",
     "회의록",
+    "조치대장",
     "결재",
+    "문서대조·공문요약",
     "출장복명서",
     "안전점검",
     "현장체험학습",
     "교권·상담·방과후",
     "평가계획",
     "상장",
-    "학생부"
+    "학생부",
+    "개인정보 가명화",
+    "명렬표·이름표·늘봄"
   ],
   "mcpServers": {
     "hwpx-school": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--quiet",
-        "--project",
-        "${CLAUDE_PLUGIN_ROOT}/mcp",
-        "hwpx-school-mcp"
-      ],
+      "command": "${CLAUDE_PLUGIN_ROOT}/mcp/launch",
+      "args": [],
       "env": {
         "HWPX_SCHOOL_ROOT": "${CLAUDE_PLUGIN_ROOT}"
       }
