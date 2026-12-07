@@ -6,6 +6,7 @@
 
 ```bash
 uv run python -m form_kit kit --kit kits/학교폭력                       # 서식과 칸 이름
+uv run python -m form_kit kit --kit kits/출장                          # 출장 복명서·여비 명세서 견본(scripts/씨앗_출장.py)
 uv run python -m form_kit fill 값.json --kit kits/학교폭력 -o 접수.hwpx  # 채우기(모르는 값은 빈칸으로 보고)
 uv run python -m form_kit register 교육청서식.hwp --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --name 사안접수보고서
 uv run python -m form_kit slots 서식.hwpx                               # 빈칸·자리표시 읽기만
