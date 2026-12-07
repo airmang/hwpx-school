@@ -33,7 +33,9 @@ def _new():
     face = doc.styles.fonts("HANGUL")[DOTUM].face
     title = doc.styles.ensure_run(base_char_pr_id_ref="0", size=16, font=face, bold=True)
     center = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", alignment="CENTER"))
-    return doc, title, center
+    # 표 제목 줄은 다음 문단(표)과 같은 쪽에 — 제목만 쪽 끝에 남지 않게.
+    caption = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", break_setting={"keep_with_next": True}))
+    return doc, title, center, caption
 
 
 def _pairs(doc, rows: list[str], weights=(1, 3)):
@@ -61,23 +63,23 @@ def _box(doc, label: str):
 
 
 def 평가계획서(out: Path) -> dict:
-    doc, title, center = _new()
+    doc, title, center, caption = _new()
     doc.add_paragraph("{{학년도}}학년도 {{학기}}학기 {{과목}} 평가 계획", char_pr_id_ref=title, para_pr_id_ref=center)
     doc.add_paragraph("")
     _pairs(doc, ["대상 학년", "주당 시수", "담당 교사"])
     doc.add_paragraph("")
     _box(doc, "평가 방침")
     doc.add_paragraph("")
-    doc.add_paragraph("1. 평가 영역별 반영 비율")
+    doc.add_paragraph("1. 평가 영역별 반영 비율", para_pr_id_ref=caption)
     _roster(doc, AREAS, weights=[2, 3, 2, 1, 2])
     doc.add_paragraph("")
-    doc.add_paragraph("2. 성취기준과 평가 연계")
+    doc.add_paragraph("2. 성취기준과 평가 연계", para_pr_id_ref=caption)
     _roster(doc, STANDARDS, blank_rows=6, weights=[5, 2, 2])
     doc.add_paragraph("")
-    doc.add_paragraph("3. 수행평가 채점 기준")
+    doc.add_paragraph("3. 수행평가 채점 기준", para_pr_id_ref=caption)
     _roster(doc, RUBRIC, weights=[2, 2, 5, 1])
     doc.add_paragraph("")
-    doc.add_paragraph("4. 성적 처리")
+    doc.add_paragraph("4. 성적 처리", para_pr_id_ref=caption)
     _pairs(doc, RULES_LABELS)
     doc.save(out)
     table = {"머리": ["평가 영역", ["반영 비율", "반영비율", "비율"]]}
