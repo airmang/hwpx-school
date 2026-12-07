@@ -1,4 +1,4 @@
-"""명렬표·이름표 — 합성 씨앗 킷(kits/명렬표)과 합성 명단으로 한컴 없이 검사한다."""
+"""명렬표·이름표 — 합성 씨앗 킷(tests/fixtures/kits/명렬표)과 합성 명단으로 한컴 없이 검사한다."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from hwpx.document import HwpxDocument
 
 from form_kit import fill, merge
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "명렬표"
+KIT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "kits" / "명렬표"
 ROWS = [{"학년": "1", "반": "2", "번호": str(i + 1), "이름": f"학생{i:02d}"} for i in range(3)]
 COMMON = {"학교명": "○○초등학교", "학년도": "2027학년도", "담임": "김교사"}
 

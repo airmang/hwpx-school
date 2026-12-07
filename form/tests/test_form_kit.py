@@ -12,8 +12,11 @@ from form_kit import fill, load_kit, register, slots
 from form_kit.__main__ import main
 
 KITS = Path(__file__).resolve().parents[1] / "kits"
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "kits"  # 견본 없는 장르의 시험용 합성 서식
 KIT = KITS / "학교폭력"
-ALL_FORMS = [(k.name, f) for k in sorted(KITS.iterdir()) for f in load_kit(k)["서식"]]
+KIT_DIRS = {k.name: k for root in (KITS, FIXTURES) for k in sorted(root.iterdir()) if k.is_dir()}
+ALL_FORMS = [(n, f) for n, k in KIT_DIRS.items() for f, s in load_kit(k)["서식"].items() if s.get("파일")]
+NO_SAMPLE = [k.name for k in sorted(KITS.iterdir()) if load_kit(k).get("견본없음")]
 
 
 def _tables(path: Path) -> list[list[list[str]]]:
@@ -25,7 +28,7 @@ def _tables(path: Path) -> list[list[list[str]]]:
 @pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
 def test_every_kit_field_reaches_a_cell(kit_name, form, tmp_path):
     """킷의 칸 이름마다 길이 서식의 칸에 닿는다 — 모든 칸에 값을 넣으면 실패도 빈칸도 없다."""
-    kit = KITS / kit_name
+    kit = KIT_DIRS[kit_name]
     spec = load_kit(kit)["서식"][form]
     holders = slots(kit / spec["파일"])["자리표시"]
     values = {k: f"값-{k}" for k in [*spec.get("칸", {}), *holders]}  # 일괄 서식(상장)은 자리표시만 있다
@@ -132,8 +135,34 @@ def test_empty_seed_form_fits_one_page(kit_name, form):
     """빈 견본 서식은 한 쪽이다(python-hwpx 쪽 수 추정 — 최종은 한/글 렌더)."""
     from hwpx.layout.pages import estimate_pages
 
-    spec = load_kit(KITS / kit_name)["서식"][form]
-    assert estimate_pages(str(KITS / kit_name / spec["파일"])).pages == 1
+    spec = load_kit(KIT_DIRS[kit_name])["서식"][form]
+    assert estimate_pages(str(KIT_DIRS[kit_name] / spec["파일"])).pages == 1
+
+
+@pytest.mark.parametrize("kit_name", NO_SAMPLE)
+def test_kit_without_sample_asks_for_school_form(kit_name, tmp_path):
+    """학교마다 양식이 다른 장르는 견본 서식이 없다 — 채우기·일괄은 지어 낸 모양 대신 '학교 양식 필요'로 멈춘다."""
+    from form_kit import merge
+
+    kit = KITS / kit_name
+    assert [f.name for f in kit.iterdir()] == ["kit.json"]
+    for form, spec in load_kit(kit)["서식"].items():
+        assert "파일" not in spec
+        out = fill({"서식": form, "값": {}}, kit, tmp_path / "o.hwpx")
+        assert out == {"ok": False, "까닭": "학교 양식 필요", "서식": form, "킷": kit_name}
+        if "일괄" in spec:
+            assert merge([{"성명": "가"}], kit, tmp_path / "m", form=form)["까닭"] == "학교 양식 필요"
+
+
+def test_mark_turns_sample_text_into_placeholders(tmp_path):
+    """등록한 학교 서식의 보기 글(상장 '홍길동')을 자리표시로 바꾼다 — 못 찾은 글은 알린다."""
+    from form_kit import mark
+
+    kit = tmp_path / "우리학교-상장"
+    register(FIXTURES / "상장" / "상장.hwpx", kit, "상장")
+    out = mark(kit, "상장", {"{{수상자}}": "성명", "없는 글": "학년반"})
+    assert out["바꿈"] == {"{{성명}}": 1} and out["못찾음"] == ["없는 글"] and not out["ok"]
+    assert "성명" in out["자리표시"] and "수상자" not in out["자리표시"]
 
 def test_table_captions_keep_with_table():
     """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""

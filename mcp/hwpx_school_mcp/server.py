@@ -373,6 +373,16 @@ def _resolve_form_kit(kit: str) -> Path:
                       ["list_school_forms로 등록된 서식을 확인하거나, 서식 파일을 끌어다 놓고 등록부터 합니다."]))
 
 
+def _need_school_form(d: dict | None, text: str) -> Answer | None:
+    """견본 없는 장르(상장·출장·체험학습 신청서 …)는 학교마다 모양이 달라 선생님 학교 양식이 있어야 한다."""
+    if not d or d.get("까닭") != "학교 양식 필요":
+        return None
+    form = d.get("서식") or "이 서식"
+    return Answer("멈춤", f"{form}은(는) 학교마다 모양이 달라서 기본 양식을 두지 않았습니다.",
+                  [f"선생님 학교에서 쓰는 빈 {form} 파일(.hwp도 됩니다)을 대화창에 끌어다 놓아 주세요. "
+                   "한 번 넣어 두면 다음부터는 바로 채워 드립니다."], 기술_기록=text[-2000:])
+
+
 def _json(text: str) -> dict | None:
     try:
         return json.loads(text[text.index("{"):])
@@ -391,8 +401,13 @@ def form_kit_info(kit: str) -> Answer:
     if r.code != 0 or d is None:
         return stopped(r.text)
     names = ", ".join(d["서식"])
-    return Answer("완성", f"'{d.get('이름') or k.name}' 서식 설정에는 {names}이(가) 있습니다.",
-                  파일={"서식 설정": str(k)}, 기술_기록=json.dumps(d["서식"], ensure_ascii=False))
+    need = [n for n, v in d["서식"].items() if v.get("양식필요")]
+    msg = f"'{d.get('이름') or k.name}' 서식 설정에는 {names}이(가) 있습니다."
+    todo = []
+    if need:
+        msg += f" 이 가운데 {', '.join(need)}은(는) 학교마다 모양이 달라 기본 양식이 없습니다."
+        todo = ["쓰실 서식의 빈 양식 파일(.hwp도 됩니다)을 대화창에 끌어다 놓아 주세요. 한 번만 넣어 두시면 됩니다."]
+    return Answer("완성", msg, todo, 파일={"서식 설정": str(k)}, 기술_기록=json.dumps(d["서식"], ensure_ascii=False))
 
 
 @mcp.tool(title="서식 채우기")
@@ -406,6 +421,8 @@ def form_fill(fill_json: str, kit: str, out_file: str | None = None) -> Answer:
     r = engines.run("form", ["form_kit", "fill", str(data), "--kit", str(k), "-o", str(out)])
     d = _json(r.stdout)
     if d is None or "채움" not in d:
+        if need := _need_school_form(d, r.text):
+            return need
         if d and d.get("까닭") == "서식 이름을 모름":
             return Answer("멈춤", "어느 서식을 채울지 정해지지 않았습니다.",
                           [f"서식 이름을 다음 중 하나로 정합니다: {', '.join(d.get('있는서식', []))}."], 기술_기록=r.text[-2000:])
@@ -443,6 +460,8 @@ def form_merge(names_file: str, kit: str = "상장", form: str | None = None, co
     r = engines.run("form", args)
     d = _json(r.stdout)
     if d is None or "사람수" not in d:
+        if need := _need_school_form(d, r.text):
+            return need
         why = (d or {}).get("까닭")
         if why == "서식 이름을 모름":
             return Answer("선택 필요", "어느 서식으로 만들지 정해 주세요: " + ", ".join(d.get("있는서식", [])) + ".",
@@ -497,6 +516,29 @@ def form_register(form_file: str, kit: str, name: str | None = None) -> Answer:
     return Answer("완성", f"서식을 넣었습니다. 빈칸 {len(d['빈칸'])}곳을 찾았습니다. 칸 이름을 맞춰 두겠습니다.",
                   파일={"서식 설정": str(k), "빈칸 목록": str(k / f"{d['서식']}.빈칸.json")},
                   기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="등록한 서식의 보기 글을 채울 자리로 바꾸기")
+@_answer
+def form_mark(kit: str, name: str, pairs: dict[str, str]) -> Answer:
+    """form_register로 넣은 학교 서식에서, 칸이 아니라 글 속에 있는 자리(상장의 '제   호'·보기 이름 '홍길동'·
+    '○○상')를 채울 자리로 바꾼다. pairs = {서식에 적힌 글 그대로: 자리 이름}. 자리 이름은 표준 서식 설정
+    (form_kit_info)의 자리 이름을 쓴다. 등록한 서식 파일만 고친다."""
+    k = _resolve_form_kit(kit)
+    r = engines.run("form", ["form_kit", "mark", "--kit", str(k), "--name", name,
+                             json.dumps(pairs, ensure_ascii=False)])
+    d = _json(r.stdout)
+    if d is None or "바꿈" not in d:
+        if d and d.get("까닭") == "서식 이름을 모름":
+            return Answer("멈춤", f"'{name}' 서식을 이 서식 설정에서 찾지 못했습니다.",
+                          ["먼저 서식 파일을 등록합니다."], 기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    if d["못찾음"]:
+        return Answer("확인할 곳 있음", f"채울 자리 {len(d['바꿈'])}곳을 만들었습니다. 서식에서 찾지 못한 글이 있습니다.",
+                      ["서식에 적힌 글자를 띄어쓰기까지 그대로 다시 보고 고칩니다."], 확인할_곳=d["못찾음"],
+                      파일={"서식 설정": str(k)}, 기술_기록=r.text[-2000:])
+    return Answer("완성", f"채울 자리 {len(d['바꿈'])}곳을 만들었습니다.", 파일={"서식 설정": str(k)},
+                  기술_기록=r.text[-2000:])
 
 
 def _standard_kit(k: Path, standard: str | None) -> Path | None:

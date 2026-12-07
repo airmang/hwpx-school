@@ -1,6 +1,6 @@
 """합성 씨앗 킷 3종 — 교권 보호(교육활동 침해 사안·민원 대응 기록)·상담 기록(선택과목 상담 포함)·방과후학교(늘봄 포함) 서식을 python-hwpx 기본 템플릿에서 새로 만든다.
 
-    cd form && uv run python scripts/씨앗_교권상담방과후.py kits
+    cd form && uv run python scripts/씨앗_교권상담방과후.py tests/fixtures/kits
 
 `kits/교권보호`, `kits/상담기록`, `kits/방과후` 세 폴더가 생긴다. 교육청·학교 서식을 가공하지 않는다. 칸 이름은
 그 업무에 늘 나오는 항목(발생 일시·상담 주제·강좌명…)으로만 짓고, 모양(표 배치·글꼴)은 이 생성기가 정한 것이다.
@@ -332,4 +332,4 @@ def main(kits_root: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "kits")
+    main(sys.argv[1] if len(sys.argv) > 1 else "tests/fixtures/kits")

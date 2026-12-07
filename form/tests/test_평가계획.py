@@ -1,4 +1,4 @@
-"""평가 계획서 — 합성 견본(kits/평가계획) 채우기와 점검(form_kit audit)을 한컴 없이 검사한다."""
+"""평가 계획서 — 합성 견본(tests/fixtures/kits/평가계획) 채우기와 점검(form_kit audit)을 한컴 없이 검사한다."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from form_kit import fill, load_kit
 from form_kit.__main__ import main
 from form_kit.audit import ERROR, PASS, UNKNOWN, WARN, check, read_standards
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "평가계획"
+KIT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "kits" / "평가계획"
 RULES = load_kit(KIT)["서식"]["평가계획서"]["점검"]
 
 

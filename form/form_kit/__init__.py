@@ -27,6 +27,12 @@ from hwpx_automation.forms.labels import fill_by_path, form_slots
 from hwpx_automation.mail_merge import inspect_mail_merge_placeholders
 
 KIT_FILE = "kit.json"
+NEED_FORM = "학교 양식 필요"
+
+
+def need_form(kit_dir: str | Path, name: str) -> dict[str, Any]:
+    """견본 서식이 없는 표준 킷(학교마다 양식이 다른 장르) — 선생님 학교 양식을 등록해야 채울 수 있다."""
+    return {"ok": False, "까닭": NEED_FORM, "서식": name, "킷": Path(kit_dir).name}
 
 
 def _norm(text: str) -> str:
@@ -91,6 +97,31 @@ def register(form_file: str | Path, kit_dir: str | Path, name: str | None = None
     _save_kit(kit_dir, kit)
     (kit_dir / f"{name}.빈칸.json").write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"ok": True, "서식": name, "파일": str(target), **found}
+
+
+def mark(kit_dir: str | Path, name: str, pairs: dict[str, str]) -> dict[str, Any]:
+    """등록한 학교 서식의 보기 글을 {{자리표시}}로 바꾼다 — 상장의 '제   호'·'홍길동'처럼 칸이 아닌 글자리.
+
+    pairs = {"서식에 적힌 글 그대로": "자리 이름"} — 값에 {{…}}가 있으면 그 글 그대로(앞뒤 글 포함). 찾은 곳마다 바꾸고, 못 찾은 글은 돌려준다. 서식 파일만 고친다.
+    """
+    kit_dir = Path(kit_dir)
+    spec = load_kit(kit_dir).get("서식", {}).get(name)
+    if spec is None or not spec.get("파일"):
+        return {"ok": False, "까닭": "서식 이름을 모름", "서식": name}
+    target = kit_dir / spec["파일"]
+    doc = open_form(target)
+    done: dict[str, int] = {}
+    missing: list[str] = []
+    for text, key in pairs.items():
+        holder = key if "{{" in key else "{{" + key + "}}"
+        count = doc.text.replace(text, holder, everywhere=True)
+        if count:
+            done[holder] = done.get(holder, 0) + count
+        else:
+            missing.append(text)
+    doc.save(target)
+    return {"ok": not missing, "서식": name, "바꿈": done, "못찾음": missing,
+            "자리표시": inspect_mail_merge_placeholders(open_form(target))["keys"]}
 
 
 def _cell_text(table: Any, row: int, col: int) -> str:
@@ -178,6 +209,8 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     if name not in forms:
         return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": list(forms)}
     spec = forms[name]
+    if not spec.get("파일"):
+        return need_form(kit_dir, name)
     doc = open_form(kit_dir / spec["파일"])
     values: dict[str, Any] = {k: ("" if v is None else str(v)) for k, v in (data.get("값") or {}).items()}
     fields: dict[str, str] = spec.get("칸", {})

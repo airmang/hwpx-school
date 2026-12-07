@@ -1,4 +1,4 @@
-"""출장 서류 합성 견본(kits/출장) — 칸이 서식에 닿는지, 명단이 늘어나는지, 생성기가 같은 바이트를 내는지."""
+"""출장 서류 합성 견본(tests/fixtures/kits/출장) — 칸이 서식에 닿는지, 명단이 늘어나는지, 생성기가 같은 바이트를 내는지."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 from form_kit import fill, load_kit, slots
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "kits" / "출장"
+KIT = ROOT / "tests" / "fixtures" / "kits" / "출장"
 
 
 def _tables(path: Path) -> list[list[list[str]]]:
