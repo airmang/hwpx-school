@@ -65,3 +65,16 @@ def test_seed_kits_are_reproducible(tmp_path):
     for name in NAMES:
         for f in sorted((KITS / name).iterdir()):
             assert (tmp_path / name / f.name).read_bytes() == f.read_bytes(), f"{name}/{f.name}"
+
+
+@pytest.mark.parametrize(("kit", "form", "roster", "n"), [
+    ("상담기록", "상담누가기록", "상담기록", 12),
+    ("방과후", "출석부", "수강생", 40),
+])
+def test_long_roster_flows_to_next_page(kit, form, roster, n, tmp_path):
+    """명단이 길어 쪽을 넘는 표는 쪽을 넘어 흐르게 고친다 — 한/글에서 뒷사람이 잘려 인쇄되지 않게."""
+    head = load_kit(KITS / kit)["서식"][form]["명단"][roster]["머리"]
+    people = [{h: f"{h}-{i}-" + "긴 요지 문장입니다. " * 6 for h in head} for i in range(n)]
+    out = fill({"서식": form, "값": {}, "명단": {roster: people}}, KITS / kit, tmp_path / "o.hwpx")
+    assert out["명단"][roster]["사람"] == n
+    assert out["쪽넘김표"] >= 1
