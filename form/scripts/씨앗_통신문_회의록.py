@@ -68,16 +68,17 @@ def 회의록(out: Path) -> dict:
     _title(doc, title, center, "{{제목}}")
     _pairs(doc, bold, ["회의명", "일시", "장소", "참석", "불참"])
     doc.add_paragraph("")
-    _box(doc, "안건")
+    # 빈 회의록이 한 쪽에 들게 칸은 낮게 둔다 — 글이 차면 한/글이 칸을 늘린다.
+    _box(doc, "안건", 3600)
     doc.add_paragraph("")
-    _box(doc, "협의 내용")
+    _box(doc, "협의 내용", 9000)
     doc.add_paragraph("")
-    _box(doc, "결정 사항")
+    _box(doc, "결정 사항", 4500)
     doc.add_paragraph("")
     _pairs(doc, bold, ["작성자", "확인자"])
     doc.add_paragraph("")
     doc.add_paragraph("참석자 확인")
-    _roster(doc, ATTEND, blank_rows=4)
+    _roster(doc, ATTEND, blank_rows=3)
     doc.save(out)
     return {"파일": out.name,
             "칸": {"회의명": "회의명 > right", "일시": "일시 > right", "장소": "장소 > right",
