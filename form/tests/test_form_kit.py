@@ -90,7 +90,7 @@ def test_cli_json_and_exit_codes(tmp_path, capsys):
     assert main(["kit", "--kit", str(KIT)]) == 0
 
 
-@pytest.mark.parametrize(("script", "kits"), [("씨앗_시험용_학교폭력.py", None), ("씨앗_통신문_회의록.py", ["가정통신문", "회의록"])])
+@pytest.mark.parametrize(("script", "kits"), [("씨앗_시험용_학교폭력.py", None), ("씨앗_시험용_회의록.py", ["회의록합성"])])
 def test_seed_kit_is_reproducible(script, kits, tmp_path):
     """씨앗 생성기를 다시 돌리면 저장소의 킷과 같은 바이트가 나온다."""
     import runpy
@@ -102,21 +102,38 @@ def test_seed_kit_is_reproducible(script, kits, tmp_path):
         kits, root = ["학교폭력합성"], FIXTURES
     else:
         main(str(tmp_path))
-        root = KITS
+        root = FIXTURES
     for name in kits:
         for f in sorted((root / name).iterdir()):
             assert (tmp_path / name / f.name).read_bytes() == f.read_bytes(), f"{name}/{f.name}"
 
 
 def test_letter_body_keeps_line_breaks_and_school_name_everywhere(tmp_path):
+    """실제 학교 가정통신문 서식 — 학교명은 머리와 회신란 '귀하'에, 본문은 줄을 바꿔 넣고, 쓰는 법 안내 글은 남지 않는다."""
     kit = KITS / "가정통신문"
     out = fill({"서식": "가정통신문_회신서", "값": {"학교명": "○○초등학교", "제목": "현장체험학습 안내",
                                               "본문": "첫 문단.\n\n둘째 문단.", "회신제목": "참가 동의서"}},
                kit, tmp_path / "o.hwpx")
     assert out["ok"]
     text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
-    assert text.count("○○초등학교") == 3 and "첫 문단.\n\n둘째 문단." in text
-    assert "{{" not in text and {"회신안내", "작성일"} <= set(out["빈칸"])
+    assert text.count("○○초등학교") == 2 and "첫 문단.\n\n둘째 문단." in text and "자 르 는 선" in text
+    assert "{{" not in text and "씁니다" not in text and "Middle School" not in text and "example.kr" not in text
+    assert {"회신안내", "작성일", "인사말"} <= set(out["빈칸"])
+    # 안내만 하는 통신문에는 회신란이 없다. 원본의 설문 문항도 지웠다.
+    plain = HwpxDocument.open(str(kit / "가정통신문.hwpx")).text.plain()
+    assert "자 르 는 선" not in plain and "문항" not in plain
+
+
+def test_real_minutes_fills_item_table_and_asks_for_ledger_form(tmp_path):
+    """실제 학교 회의록 서식 — 항목 표 오른쪽 칸을 채우고, 조치대장은 견본이 없어 학교 양식을 달라고 한다."""
+    kit = KITS / "회의록"
+    out = fill({"서식": "회의록", "값": {"제목": "2027학년도 제1차 정보과 교과협의회 회의록", "회의명": "정보과 교과협의회",
+                                     "안건": "1. 평가 계획\n2. 기자재", "후속조치": "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)",
+                                     "작성자": "김○○"}}, kit, tmp_path / "m.hwpx")
+    assert out["ok"] and set(out["채움"]) == {"제목", "회의명", "안건", "후속조치", "작성자"}
+    text = HwpxDocument.open(str(tmp_path / "m.hwpx")).text.plain()
+    assert "회 의 명\t정보과 교과협의회" in text and "작 성 자:  김○○  (서명)" in text and "○○○○" not in text
+    assert fill({"서식": "조치대장", "값": {}}, kit, tmp_path / "l.hwpx")["까닭"] == "학교 양식 필요"
 
 
 def test_long_roster_flows_across_pages(tmp_path):
@@ -200,3 +217,16 @@ def test_real_violence_forms_fill_checks_and_roster(tmp_path):
     roster = HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested[1]
     label = next(roster.cell_map[r][0] for r in range(roster.row_count) if roster.cell_map[r][0].cell.text == "관련학생")
     assert label.row_span == 6  # 세로 병합 이름칸도 같이 는다
+
+
+def test_rows_reads_follow_up_cell_of_last_minutes(tmp_path):
+    """지난 회의록의 '후속 조치' 칸을 읽어 다음 회의록의 '지난 조치 확인'으로 잇는다 — 조치대장 서식이 없어도 된다."""
+    from form_kit import rows
+
+    kit = KITS / "회의록"
+    todo = "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)\n- 노트북 점검 요청(담당: 정보부장, 기한: 3. 15.)"
+    fill({"서식": "회의록", "값": {"회의명": "3월 정보과 교과협의회", "후속조치": todo}}, kit, tmp_path / "m.hwpx")
+    got = rows(tmp_path / "m.hwpx", kit, "회의록")
+    assert got["ok"] and got["칸"]["후속조치"] == todo and got["칸"]["회의명"] == "3월 정보과 교과협의회"
+    assert got["칸"]["장소"] == "" and got["명단"] == {}
+    assert rows(tmp_path / "m.hwpx", kit)["까닭"] == "서식 이름을 모름"  # 회의록·조치대장 둘 중 하나를 고른다

@@ -12,7 +12,7 @@ uv run python -m form_kit fill 값.json --kit kits/학교폭력 -o 접수.hwpx  
 uv run python -m form_kit register 교육청서식.hwp --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --name 사안접수보고서
 uv run python -m form_kit check --kit ~/hwpx-school/학교양식/우리교육청-학교폭력 --standard kits/학교폭력  # 짝짓기 점검(읽기만)
 uv run python -m form_kit slots 서식.hwpx                               # 빈칸·자리표시 읽기만
-uv run python -m form_kit rows 지난조치대장.hwpx --kit kits/회의록 --name 조치대장  # 다 쓴 문서의 명단 표 읽기만(다음 회의록 '지난조치'로)
+uv run python -m form_kit rows 지난회의록.hwpx --kit kits/회의록 --name 회의록  # 다 쓴 문서의 칸·명단 표 읽기만(다음 회의록 '지난 조치 확인'으로)
 uv run python -m form_kit survey 작년.hwp                               # 작년 문서의 해·요일 불일치
 uv run python -m form_kit renew 작년.hwp 바꿀목록.json -o 올해.hwpx       # 바꾸고 남은 옛 값·요일 확인
 uv run python -m form_kit pseudonymize 사안.hwpx -o 폴더   # 가명 새 파일 + 대응표(로컬), restore 사안_가명.hwpx --map 대응표.json로 되돌림
@@ -35,11 +35,12 @@ uv run python -m form_kit merge 반명단.xlsx --kit <학교 명렬표 설정> -
 
 - 쓰는 공개 API: `hwpx_automation.forms.labels`(`form_slots`·`fill_by_path`), `hwpx_automation.mail_merge`
   (`inspect_mail_merge_placeholders`), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
-- `kits/`(학교폭력·가정통신문·회의록)는 합성 견본이다(`scripts/씨앗_*.py`로 생성, 테스트가 바이트 일치 확인). 교육청 서식 원본은
-  (`inspect_mail_merge_placeholders`·`load_mail_merge_rows`·`merge_template_rows`),
-  python-hwpx `hwpx.tools.document_merge.append_document`·`hwpx.tools.id_integrity`(모아찍기), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
-  저장소에 넣지 않는다.
-- `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`).
+- 명단 일괄(`merge`)은 `hwpx_automation.mail_merge`(`inspect_mail_merge_placeholders`·`load_mail_merge_rows`·`merge_template_rows`),
+  python-hwpx `hwpx.tools.document_merge.append_document`·`hwpx.tools.id_integrity`(모아찍기)를 쓴다.
+- `kits/학교폭력`·`가정통신문`·`회의록`은 실제 한/글 서식(MIT)에 채울 자리만 표시한 견본이다(`scripts/씨앗_학교폭력.py`,
+  `scripts/씨앗_통신문_회의록.py` — 원본 폴더를 받아 만든다. 출처·바꾼 것은 각 킷의 `출처.md`). 학교·교육청 서식 원본은
+  저장소에 넣지 않는다. 엔진 시험용 합성 서식은 `tests/fixtures/kits/`(`scripts/씨앗_시험용_*.py`, 테스트가 바이트 일치 확인).
+- `kits/안전보건`은 교육청마다 서식이 달라 견본 없이 표준 칸 이름만 둔다. 엔진 시험용 합성 서식은 `tests/fixtures/kits/안전보건`(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`).
 - `audit`(`form_kit/audit.py`)는 킷의 `"점검"` 규칙(합계·빈칸없음·묶음합계·성취기준·칸채움·들어있음·남은말·요일)으로
   다 쓴 문서를 읽기만 한다. 판정은 오류·경고·판정 불가(표를 못 찾음 — 통과 아님)·통과. `kits/평가계획`은 점검 규칙만 두고 견본 서식은 없다
   (`scripts/씨앗_평가계획.py`, 시험용 `tests/fixtures/kits/평가계획`).

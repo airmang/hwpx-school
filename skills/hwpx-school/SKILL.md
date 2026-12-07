@@ -53,7 +53,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 보고서에 활동 사진·학교 로고·추진 조직도 넣기 | `report_build`(계획의 `pictures`·`columns`) — `skills/report` |
 | 정해진 서식 채우기(학교폭력 사안 서류, 가정통신문, 회의록 등) | `form_kit_info` → `form_fill` |
 | 출장 복명서·여비 명세서(`skills/business-trip`) | `form_kit_info("출장")` → `form_fill` |
-| 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → `form_fill` |
+| 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → (교육청 양식이 없으면 먼저 등록) `form_fill` — `skills/school-safety` |
 | 현장체험학습 서류(계획서·통신문·점검표·결과 보고서) | `form_kit_info("현장체험학습")` → `form_fill` — `skills/field-trip` |
 | 교권 침해 사안 / 상담 기록 / 방과후 서식 | `form_kit_info("교권보호" / "상담기록" / "방과후")` → `form_fill` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
@@ -63,7 +63,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
 | 성취기준 원문 찾기(코드·단원·낱말, 2022 개정 교육과정) | `find_standards` |
-| 회의록 조치대장(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록", 조치대장) → 다음 회의 `form_read_rows` — `skills/meeting-minutes` |
+| 회의록 후속 조치(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록") → 다음 회의 `form_read_rows`(name "회의록") — `skills/meeting-minutes` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 | 반 명렬표 / 책상 이름표(늘봄·연수 보고서·선택과목 상담·민원 기록은 각 킷에) | `form_fill`("명렬표") / `form_merge`("명렬표", form="이름표") — `skills/class-roster` |
 | 학생부 문구 글자 수·나이스 붙여넣기 글(세특·창체·행특) | `record_check` → `skills/student-records` |

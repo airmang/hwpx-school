@@ -10,7 +10,7 @@ from hwpx.document import HwpxDocument
 from form_kit import fill, load_kit, rows
 from form_kit.__main__ import main
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "회의록"
+KIT = Path(__file__).resolve().parent / "fixtures" / "kits" / "회의록합성"  # 명단 표가 있는 시험용 합성 서식
 
 ACTIONS = [
     {"번호": "1", "조치 사항": "1학기 수행평가 채점 기준표 공유", "담당": "1학년 담당", "기한": "2027. 3. 11.(목)"},

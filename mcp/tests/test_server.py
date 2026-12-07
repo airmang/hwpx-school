@@ -169,11 +169,14 @@ def test_form_read_rows_carries_action_ledger(tmp_path):
         {"번호": "1", "조치 사항": "채점 기준표 공유", "담당": "1학년 담당", "기한": "3. 11.", "조치 결과": "완료"}]}},
         ensure_ascii=False), encoding="utf-8")
     ledger = tmp_path / "조치대장.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "완성"
-    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록", "name": "조치대장"})
+    # 기본 회의록 설정에는 조치대장 견본이 없다 — 학교 양식을 달라고 멈춘다.
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "멈춤"
+    kit = str(FIX / "회의록합성")
+    assert _call("form_fill", {"fill_json": str(data), "kit": kit, "out_file": str(ledger)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": kit, "name": "조치대장"})
     assert d["상태"] == "완성" and "조치 1줄" in d["안내"], d
     assert json.loads(d["기술_기록"])["명단"]["조치"][0]["조치 결과"] == "완료"
-    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록"})
+    d = _call("form_read_rows", {"document": str(ledger), "kit": kit})
     assert d["상태"] == "멈춤" and "조치대장" in d["다음_할_일"][0]
 
 
@@ -303,3 +306,15 @@ def test_form_check_with_standards_scope(tmp_path):
     assert any("빠진 성취기준" in x and "[9과01-02]" in x for x in d["고칠_곳"]), d
     d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획"), "standards_scope": "9수99"})
     assert d["상태"] == "멈춤" and "9수99" in d["안내"]
+
+
+def test_form_read_rows_reads_follow_up_of_last_minutes(tmp_path):
+    data = tmp_path / "회의.json"
+    data.write_text(json.dumps({"서식": "회의록", "값": {"회의명": "3월 교과협의회",
+                                                   "후속조치": "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)"}},
+                               ensure_ascii=False), encoding="utf-8")
+    minutes = tmp_path / "회의록.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(minutes)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(minutes), "kit": "회의록", "name": "회의록"})
+    assert d["상태"] == "완성" and "칸 2개" in d["안내"], d
+    assert json.loads(d["기술_기록"])["칸"]["후속조치"].startswith("- 채점 기준표 공유")

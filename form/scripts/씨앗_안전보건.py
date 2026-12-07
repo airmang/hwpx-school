@@ -1,6 +1,6 @@
 """합성 씨앗 킷 — 학교 안전·중대재해 예방 서식 5종을 python-hwpx 기본 템플릿에서 새로 만든다.
 
-    cd form && uv run python scripts/씨앗_안전보건.py kits/안전보건
+    cd form && uv run python scripts/씨앗_안전보건.py tests/fixtures/kits/안전보건
 
 교육청·노동부 서식을 가공하지 않는다. 칸 이름은 안전점검·위험성평가·도급 안전관리에 늘 나오는 항목
 (점검 일시·유해·위험 요인·감소 대책…)으로만 짓고, 모양(표 배치·글꼴)은 이 생성기가 정한 것이다.
@@ -200,4 +200,4 @@ def main(kit_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "kits/안전보건")
+    main(sys.argv[1] if len(sys.argv) > 1 else "tests/fixtures/kits/안전보건")

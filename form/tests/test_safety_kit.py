@@ -1,4 +1,4 @@
-"""안전·중대재해 예방 합성 견본(kits/안전보건) — 칸마다 길이 닿고, 명단이 늘고, 생성기가 같은 바이트를 낸다."""
+"""안전·중대재해 예방 엔진 시험용 합성 서식(tests/fixtures/kits/안전보건) — 칸마다 길이 닿고, 명단이 늘고, 생성기가 같은 바이트를 낸다."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 from form_kit import fill, load_kit, slots
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "kits" / "안전보건"
+KIT = ROOT / "tests" / "fixtures" / "kits" / "안전보건"  # 엔진 시험용 합성 서식
 
 
 def _tables(path: Path) -> list[list[list[str]]]:

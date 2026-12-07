@@ -35,7 +35,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
 성취기준 코드의 원문(2022 개정 교육과정)은 find_standards로 찾는다 — 성취기준 문장을 기억으로 쓰지 않는다.
-회의록 조치대장(무엇을·누가·언제까지)은 kit '회의록'의 '조치대장', 다음 회의 때 form_read_rows로 지난 조치대장을 읽어 회의록 '지난조치' 명단에 잇는다.
+회의록의 할 일(무엇을·누가·언제까지)은 회의록 '후속조치' 칸에 적고, 다음 회의 때 form_read_rows로 지난 회의록을 읽어 '지난 조치 확인'으로 잇는다(학교 조치대장 양식이 있으면 등록해 '조치대장'으로).
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
 학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
@@ -901,9 +901,10 @@ def find_standards(query: str = "", subject: str | None = None, grade: str | Non
 @mcp.tool(title="다 쓴 서식의 명단 표 읽기")
 @_answer
 def form_read_rows(document: str, kit: str, name: str | None = None) -> Answer:
-    """다 쓴 서식 문서(.hwpx/.hwp)에서 명단 표를 읽어 값으로 돌려준다 — 읽기만 한다.
-    예: 지난 회의의 조치대장(kit '회의록', name '조치대장')을 읽어 다음 회의록의 '지난조치' 명단으로 넘긴다.
-    선생님이 한/글에서 손으로 적은 '조치 결과'도 읽힌다. 읽은 행은 기술_기록의 JSON("명단")에 있다."""
+    """다 쓴 서식 문서(.hwpx/.hwp)에서 명단 표와 칸을 읽어 값으로 돌려준다 — 읽기만 한다.
+    예: 지난 회의록(kit '회의록', name '회의록')의 '후속조치' 칸을 읽어 다음 회의록 협의 내용의 '지난 조치 확인'으로 잇는다.
+    학교 조치대장 양식을 등록했으면 그 표(name '조치대장')도 읽는다. 선생님이 한/글에서 손으로 적은 글도 읽힌다.
+    읽은 값은 기술_기록의 JSON("명단", "칸")에 있다."""
     doc = _file(document, "읽을 문서")
     k = _resolve_form_kit(kit)
     r = engines.run("form", ["form_kit", "rows", str(doc), "--kit", str(k)] + (["--name", name] if name else []))
@@ -913,8 +914,9 @@ def form_read_rows(document: str, kit: str, name: str | None = None) -> Answer:
     if "명단" not in d:
         return Answer("멈춤", "어느 서식의 표를 읽을지 정해지지 않았습니다.",
                       [f"서식 이름을 다음 중 하나로 정합니다: {', '.join(d.get('있는서식', []))}."], 기술_기록=r.text[-2000:])
-    counts = ", ".join(f"{m} {len(v)}줄" for m, v in d["명단"].items())
-    rec = json.dumps({"서식": d["서식"], "명단": d["명단"]}, ensure_ascii=False)
+    filled = {k: v for k, v in d.get("칸", {}).items() if v}
+    counts = ", ".join([f"{m} {len(v)}줄" for m, v in d["명단"].items()] + ([f"칸 {len(filled)}개"] if filled else []))
+    rec = json.dumps({"서식": d["서식"], "명단": d["명단"], "칸": d.get("칸", {})}, ensure_ascii=False)
     if d.get("못찾은명단"):
         return Answer("확인할 곳 있음", f"{d['서식']}의 표를 다 찾지 못했습니다({counts or '읽은 표 없음'}).",
                       ["이 문서가 그 서식으로 만든 것이 맞는지 확인해 주세요."],

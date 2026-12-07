@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from hwpx.document import HwpxDocument
-from hwpx_automation.forms.labels import fill_by_path, form_slots
+from hwpx_automation.forms.labels import fill_by_path, find_cell_by_label, form_slots
 from hwpx_automation.mail_merge import inspect_mail_merge_placeholders
 
 KIT_FILE = "kit.json"
@@ -195,20 +195,28 @@ def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, An
 
 
 def rows(document: str | Path, kit_dir: str | Path, name: str | None = None) -> dict[str, Any]:
-    """다 쓴 문서에서 킷 서식의 명단 표를 읽어 낸다 — 읽기만 한다.
+    """다 쓴 문서에서 킷 서식의 명단 표와 칸을 읽어 낸다 — 읽기만 한다.
 
-    지난 회의 조치대장(선생님이 한/글에서 '조치 결과'를 손으로 적은 파일)을 다음 회의록으로 이어 쓸 때처럼,
-    채운 명단을 다시 값으로 돌려받는 데 쓴다. 칸이 모두 빈 행은 건너뛴다.
+    지난 회의 조치대장(선생님이 한/글에서 '조치 결과'를 손으로 적은 파일)이나 지난 회의록의 '후속 조치' 칸을 다음
+    회의록으로 이어 쓸 때처럼, 채운 값을 다시 돌려받는 데 쓴다. 칸이 모두 빈 행은 건너뛴다. 칸은 이름표 한 걸음
+    (`이름표 > right|down`)으로 된 것만 읽고, 이름표가 문서에 하나뿐일 때만 돌려준다.
     """
     kit_dir = Path(kit_dir)
-    forms = {n: v for n, v in load_kit(kit_dir).get("서식", {}).items() if v.get("명단")}
+    forms = {n: v for n, v in load_kit(kit_dir).get("서식", {}).items() if v.get("명단") or v.get("칸")}
     name = name or (next(iter(forms)) if len(forms) == 1 else None)
     if name not in forms:
         return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": list(forms)}
     doc = open_form(document)
+    fields: dict[str, str] = {}
+    for key, path in forms[name].get("칸", {}).items():
+        m = re.fullmatch(r"(.+?) > (right|down)", path, flags=re.S)
+        if m and not re.search(r"\[\d+\]$", m.group(1)):
+            hit = find_cell_by_label(doc, m.group(1), m.group(2))
+            if hit["count"] == 1:
+                fields[key] = hit["matches"][0]["target_cell"]["text"].strip()
     found: dict[str, list[dict[str, str]]] = {}
     missing: list[str] = []
-    for roster, rspec in forms[name]["명단"].items():
+    for roster, rspec in forms[name].get("명단", {}).items():
         header = rspec["머리"]
         hit = _find_roster_table(doc, header)
         if hit is None:
@@ -221,7 +229,7 @@ def rows(document: str | Path, kit_dir: str | Path, name: str | None = None) -> 
             if any(row.values()):
                 people.append(row)
         found[roster] = people
-    return {"ok": not missing, "서식": name, "명단": found,
+    return {"ok": not missing, "서식": name, "명단": found, "칸": fields,
             **({"까닭": "머리 행을 찾지 못함", "못찾은명단": missing} if missing else {})}
 
 
