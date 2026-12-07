@@ -28,7 +28,7 @@ def test_every_kit_field_reaches_a_cell(kit_name, form, tmp_path):
     kit = KITS / kit_name
     spec = load_kit(kit)["서식"][form]
     holders = slots(kit / spec["파일"])["자리표시"]
-    values = {k: f"값-{k}" for k in [*spec["칸"], *holders]}
+    values = {k: f"값-{k}" for k in [*spec.get("칸", {}), *holders]}  # 일괄 서식(상장)은 자리표시만 있다
     people = {m: [{h: f"{h}1" for h in r["머리"]}] for m, r in spec.get("명단", {}).items()}
     out = fill({"서식": form, "값": values, "명단": people}, kit, tmp_path / "out.hwpx")
     assert out["ok"], out["실패"]

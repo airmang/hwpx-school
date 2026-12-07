@@ -18,9 +18,19 @@ uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standar
 uv run pytest -q
 ```
 
+명단 일괄(상장·임명장) — 명단 한 줄마다 한 장, 모두를 이은 `모아찍기.hwpx`, 수상자 명단 표(`skills/award-batch`):
+
+```bash
+uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 --preview   # 짝짓기·빈 자리만
+uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 \
+    --common '{"수여일": "2026. 12. 7.", "학교장": "○○중학교장"}' --first-numbers '{"상장번호": "2026-15"}'
+```
+
 - 쓰는 공개 API: `hwpx_automation.forms.labels`(`form_slots`·`fill_by_path`), `hwpx_automation.mail_merge`
   (`inspect_mail_merge_placeholders`), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
 - `kits/`(학교폭력·가정통신문·회의록)는 합성 견본이다(`scripts/씨앗_*.py`로 생성, 테스트가 바이트 일치 확인). 교육청 서식 원본은
+  (`inspect_mail_merge_placeholders`·`load_mail_merge_rows`·`merge_template_rows`),
+  python-hwpx `hwpx.tools.document_merge.append_document`·`hwpx.tools.id_integrity`(모아찍기), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
   저장소에 넣지 않는다.
 - `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`). 흐름 착안은 kimjonghyeok62/safety-form(라이선스 없음 — 아이디어만, 코드·서식·글 가져오지 않음).
 - `audit`(`form_kit/audit.py`)는 킷의 `"점검"` 규칙(합계·빈칸없음·묶음합계·성취기준·칸채움·들어있음·남은말·요일)으로

@@ -30,6 +30,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
+상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
@@ -405,6 +406,66 @@ def form_fill(fill_json: str, kit: str, out_file: str | None = None) -> Answer:
         return Answer("확인할 곳 있음", msg + " 서식에서 자리를 찾지 못한 값이 있습니다.", todo,
                       확인할_곳=failed, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
     return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="명단으로 상장·임명장 한꺼번에 만들기")
+@_answer
+def form_merge(names_file: str, kit: str = "상장", form: str | None = None, common: dict[str, str] | None = None,
+               columns: dict[str, str] | None = None, first_numbers: dict[str, str] | None = None,
+               preview: bool = False, out_dir: str | None = None) -> Answer:
+    """명단(엑셀 .xlsx·.csv·.json) 한 줄마다 서식 한 장(.hwpx)을 만든다 — 상장·임명장·수료증.
+    form은 서식 설정 안의 서식 이름('상장'·'임명장'). common은 모두 같은 값(수여일·학교장·내용 …, 선생님이 말한 것만),
+    columns는 명단 열 이름이 다를 때 {자리 이름: 열 이름}. first_numbers는 선생님이 말한 첫 번호({"상장번호": "2026-15"},
+    명단에 번호가 없는 사람에게 차례로 하나씩 늘려 붙인다 — 선생님이 말하지 않았으면 넘기지 않는다). 먼저 preview=true로 짝짓기·빈 자리를 보고 선생님께 한 번 확인한다.
+    모두를 이은 '모아찍기' 파일(한 번에 인쇄)과, 서식 설정이 정하면 수상자 명단 표도 함께 만든다."""
+    names = _file(names_file, "명단")
+    k = _resolve_form_kit(kit)
+    out = Path(out_dir).expanduser() if out_dir else engines.output_dir() / f"{form or k.name}_{names.stem}"
+    args = ["form_kit", "merge", str(names), "--kit", str(k), "-o", str(out)]
+    args += (["--form", form] if form else []) + (["--preview"] if preview else [])
+    args += ["--common", json.dumps(common, ensure_ascii=False)] if common else []
+    args += ["--columns", json.dumps(columns, ensure_ascii=False)] if columns else []
+    args += ["--first-numbers", json.dumps(first_numbers, ensure_ascii=False)] if first_numbers else []
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "사람수" not in d:
+        why = (d or {}).get("까닭")
+        if why == "서식 이름을 모름":
+            return Answer("선택 필요", "어느 서식으로 만들지 정해 주세요: " + ", ".join(d.get("있는서식", [])) + ".",
+                          기술_기록=r.text[-2000:])
+        if why == "첫 번호에 숫자가 없음":
+            return Answer("멈춤", "첫 번호에 숫자가 없어 차례로 늘릴 수 없습니다.",
+                          ["첫 번호를 '2026-15'처럼 숫자가 들어가게 알려 주세요."], 기술_기록=r.text[-2000:])
+        if why in ("명단이 비어 있음", "명단을 읽지 못함"):
+            return Answer("멈춤", "명단 파일에서 사람을 읽지 못했습니다.",
+                          ["엑셀(.xlsx) 파일로, 첫 줄에 '이름'·'학년'·'반'·'상명' 같은 제목을 적어 다시 주세요."],
+                          기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    who = [f"{p['누구']}: {', '.join(p['빈자리'])}" for p in d["빈자리있는사람"]]
+    blank_all = d["모두빈자리"]
+    if d.get("미리보기"):
+        msg = f"명단에서 {d['사람수']}명을 읽었습니다. {d['서식']} {d['사람수']}장을 만들 수 있습니다."
+        todo = ["이대로 만들까요? 틀린 것만 말씀해 주세요."]
+        if blank_all:
+            todo.insert(0, f"모두 비는 자리가 있습니다: {', '.join(blank_all)}. 알려 주시면 넣고, 아니면 비워 둡니다.")
+        if d["안쓴열"]:
+            msg += f" 쓰지 않는 열: {', '.join(d['안쓴열'])}."
+        return Answer("확인할 곳 있음" if (blank_all or who) else "완성", msg, todo, 확인할_곳=who,
+                      기술_기록=json.dumps(d, ensure_ascii=False)[-3000:])
+    files = {"만든 폴더": str(out)}
+    if (d.get("모아찍기") or {}).get("ok"):
+        files["한 번에 인쇄할 파일"] = d["모아찍기"]["파일"]
+    if (d.get("명단문서") or {}).get("파일"):
+        files["명단"] = d["명단문서"]["파일"]
+    msg = f"{d['서식']} {d['만든수']}장을 만들었습니다(한 사람 한 파일)."
+    if "한 번에 인쇄할 파일" in files:
+        msg += " 모두를 이은 '모아찍기' 파일도 만들었습니다."
+    if blank_all:
+        msg += f" 모두 비워 둔 자리: {', '.join(blank_all)}."
+    todo = ["열어 보시고 이름이 넘치거나 줄이 밀린 곳이 있으면 말씀해 주세요. 인쇄 전에 꼭 직접 확인해 주세요."]
+    if who or blank_all or d["만든수"] != d["사람수"]:
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=who, 파일=files, 기술_기록=r.text[-3000:])
+    return Answer("완성", msg, todo, 파일=files, 기술_기록=r.text[-3000:])
 
 
 @mcp.tool(title="교육청·학교 서식 등록하기")

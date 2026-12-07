@@ -21,12 +21,21 @@ wheels = [
 ]
 
 [[package]]
+name = "et-xmlfile"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/38/af70d7ab1ae9d4da450eeec1fa3918940a5fafb9055e934af8d6eb0c2313/et_xmlfile-2.0.0.tar.gz", hash = "sha256:dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54", size = 17234, upload-time = "2024-10-25T17:25:40.039Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl", hash = "sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa", size = 18059, upload-time = "2024-10-25T17:25:39.051Z" },
+]
+
+[[package]]
 name = "form"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "python-hwpx" },
-    { name = "python-hwpx-automation" },
+    { name = "python-hwpx-automation", extra = ["xlsx"] },
 ]
 
 [package.dev-dependencies]
@@ -37,7 +46,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "python-hwpx", specifier = ">=7.0,<8" },
-    { name = "python-hwpx-automation", specifier = ">=8.0,<9" },
+    { name = "python-hwpx-automation", extras = ["xlsx"], specifier = ">=8.0,<9" },
 ]
 
 [package.metadata.requires-dev]
@@ -94,6 +103,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/22/72/8c25e5ce74dd23ef78950fd9c05a85ce8cc3b953170e38497a7b5fd6ade0/lxml-6.2.1-cp313-cp313-win32.whl", hash = "sha256:d54ba3ba23f35f71d555214dcd1e41efce9ce213dba01140d5b47f76739c0b5e", size = 3666532, upload-time = "2026-11-29T18:07:16.983Z" },
     { url = "https://files.pythonhosted.org/packages/44/6b/c168017b37756c556810023f65fb3cb19ee7ec2fdf06dd40801d1e7c899a/lxml-6.2.1-cp313-cp313-win_amd64.whl", hash = "sha256:312dcab1b25318de631490c7ba849bf4fcaa93715a3f79ac1ef05c4f2835a368", size = 4063214, upload-time = "2026-11-29T18:07:18.678Z" },
     { url = "https://files.pythonhosted.org/packages/6c/bd/8a5f8e01cebcf48c35ffb27149759eb1e5b10b21fdbeca43c9f8dd660d87/lxml-6.2.1-cp313-cp313-win_arm64.whl", hash = "sha256:5b432241fc61f00e72593a8c7395d571d43c5bf10057875925e53086f6e6df14", size = 3808294, upload-time = "2026-11-29T18:07:20.468Z" },
+]
+
+[[package]]
+name = "openpyxl"
+version = "3.1.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "et-xmlfile" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz", hash = "sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050", size = 186464, upload-time = "2024-06-28T14:03:44.161Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", hash = "sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2", size = 250910, upload-time = "2024-06-28T14:03:41.161Z" },
 ]
 
 [[package]]
@@ -225,6 +246,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0c/87/c9d07698feef8932a2318c0f3ba0e857b1fba6379c22fae04a0bb741e039/python_hwpx_automation-8.1.0.tar.gz", hash = "sha256:1a5f4a9238560ebfea277d9daa0f12487d3fd640f43e37b9d5dbc65b1407320b", size = 1036082, upload-time = "2026-12-03T12:53:17.057Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/19/de/3b29a4f14009c2df5d046b0a5412b552fde0c6c2f992c1ae1d526759cdbd/python_hwpx_automation-8.1.0-py3-none-any.whl", hash = "sha256:aec17f0c6ea45ed41e504681d30d2451939961b988ba7a431f02e9ac39eabc8e", size = 1200249, upload-time = "2026-12-03T12:53:15.577Z" },
+]
+
+[package.optional-dependencies]
+xlsx = [
+    { name = "openpyxl" },
 ]
 
 [[package]]
