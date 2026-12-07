@@ -21,7 +21,7 @@ DOTUM = "0"
 
 
 def _new():
-    doc = HwpxDocument.new(seed=0, now=_고정_시각)
+    doc = HwpxDocument.new(seed=0, now=_고정_시각, inherit_style=False)  # 문단마다 바탕글에서 — 앞 문단(가운데 제목)을 물려받지 않는다
     face = doc.styles.fonts("HANGUL")[DOTUM].face
     title = doc.styles.ensure_run(base_char_pr_id_ref="0", size=16, font=face, bold=True)
     bold = doc.styles.ensure_run(base_char_pr_id_ref="0", size=10, font=face, bold=True)
@@ -50,11 +50,11 @@ def _roster(doc, header: list[str], blank_rows: int = 3):
     return t
 
 
-def _box(doc, label: str):
-    """이름표 한 행 + 그 아래 넓은 빈칸 한 행(길: '이름표 > down')."""
+def _box(doc, label: str, height: int = 14000):
+    """이름표 한 행 + 그 아래 넓은 빈칸 한 행(길: '이름표 > down'). 칸은 글이 넘치면 한/글이 늘린다."""
     t = doc.add_table(2, 1)
     t.set_cell_text(0, 0, label)
-    t.set_row_heights([1800, 14000])
+    t.set_row_heights([1800, height])
     return t
 
 
