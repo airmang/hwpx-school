@@ -49,6 +49,7 @@
 | `form/kits/현장체험학습` | 현장체험학습 서류(계획서·통신문+동의서·안전 점검표·결과 보고서·교외체험학습) 합성 견본 — `form/scripts/씨앗_현장체험학습.py` | `skills/field-trip` |
 | `form/kits/교권보호`·`상담기록`·`방과후` | 합성 견본(`form/scripts/씨앗_교권상담방과후.py`로 생성, 바이트 재현 테스트) | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
 | `form/kits/상장` | 명단 일괄 — 명단 한 줄마다 한 장(`form_kit merge`, mail_merge 감쌈)·모아찍기·수상자 명단, 견본 `scripts/씨앗_상장.py` | `skills/award-batch` |
+| `form/kits/명렬표` | 반 명단으로 명렬표(점검 칸)·책상 이름표(`form_kit merge`), 견본 `scripts/씨앗_명렬표.py` — 늘봄은 `방과후`, 연수 결과 보고서는 `출장`, 선택과목 상담은 `상담기록`, 민원 기록은 `교권보호`에 | `skills/class-roster` |
 | `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트 점검(`form_kit neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
