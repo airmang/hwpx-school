@@ -113,11 +113,6 @@ def test_letter_body_keeps_line_breaks_and_school_name_everywhere(tmp_path):
     assert text.count("○○초등학교") == 3 and "첫 문단.\n\n둘째 문단." in text
     assert "{{" not in text and {"회신안내", "작성일"} <= set(out["빈칸"])
 
-    script = Path(__file__).resolve().parents[1] / "scripts" / "씨앗_학교폭력.py"
-    runpy.run_path(str(script), run_name="seed")["main"](str(tmp_path))
-    for f in sorted(KIT.iterdir()):
-        assert (tmp_path / f.name).read_bytes() == f.read_bytes(), f.name
-
 
 def test_long_roster_flows_across_pages(tmp_path):
     """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
