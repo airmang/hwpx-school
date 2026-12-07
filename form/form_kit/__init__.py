@@ -187,15 +187,23 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
         if rspec is None:
             failed.append({"칸": roster, "까닭": "서식에 없는 명단"})
             continue
-        rosters[roster] = _fill_roster(doc, rspec["머리"], list(people))
+        people = list(people)
+        known = {_norm(h) for h in rspec["머리"]}
+        unknown = sorted({k for p in people for k in p if _norm(k) not in known})
+        for key in unknown:  # 열 이름이 틀리면 조용히 버리지 않고 알린다
+            failed.append({"칸": f"{roster}의 '{key}'", "까닭": f"명단에 없는 열(있는 열: {', '.join(rspec['머리'])})"})
+        rosters[roster] = _fill_roster(doc, rspec["머리"], people)
         if not rosters[roster]["ok"]:
             failed.append({"칸": roster, "까닭": rosters[roster]["까닭"]})
     for roster in spec.get("명단", {}):
         if roster not in rosters:
             blank.append(roster)
 
+    # 서식 표는 대개 '글자처럼 취급'이라 한/글이 쪽에서 나누지 않고 아래를 잘라 버린다(명단이 길면 뒷사람이 인쇄되지 않음).
+    # 칸을 다 채운 뒤 쪽보다 길어진 표만 쪽을 넘어 흐르게 고친다(python-hwpx tables.fix_page_overflow).
+    flowed = doc.tables.fix_page_overflow()
     out = Path(output)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(out)
     return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
-            "실패": failed, "명단": rosters, "visualComplete": None}
+            "실패": failed, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}
