@@ -111,4 +111,3 @@ description: 교과 평가 계획서를 쓰고 점검한다 — 다 쓴 계획�
 2. 고쳐 드릴지 하나만 묻는다: "고칠 곳을 바로 고친 파일로 만들어 드릴까요?"
 3. "자동 점검은 숫자와 빠짐만 봅니다. 내기 전에 꼭 직접 확인해 주세요."
 
-점검 항목 아이디어는 [hong-jame/pyeongga-checker](https://github.com/hong-jame/pyeongga-checker)(라이선스 없음 — 아이디어만, 코드·글은 가져오지 않음)에서 얻었다.
