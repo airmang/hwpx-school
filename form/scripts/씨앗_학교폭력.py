@@ -72,7 +72,7 @@ _동의학생 = lambda n: {f"관련학생{i}_{k}": f"{lab}[{i}] > down"  # noqa:
         "담당자성명": "성명[2] > right", "담당자휴대전화": "휴대전화[2] > right",
         "접수일시": "접수일시 > right", "신고자": "신고자\n(성명, 신분) > right", "접수경로": "접수·인지 경로 > right",
         "접수자": "접수자·인지자\n(성명, 신분) > right", "가해학생제2호조치": "가해학생 제2호 조치 시행 > right",
-        "사실확인_관련학생": "관련학생[2] > right", "사실확인_일시": "일시 > right", "사실확인_장소": "장소 > right",
+        "사실확인_관련학생": "관련학생[1] > right", "사실확인_일시": "일시 > right", "사실확인_장소": "장소 > right",
         "사실확인_내용": "내용 > right", "기타사항": "기타 사항 > right",
         "타학교명": "관련학교명 > right", "타학교통보": "통보여부 > right",
         "면담가능시간_피해": "피해 관련 > right", "면담가능시간_가해": "가해 관련 > right",
@@ -113,6 +113,57 @@ def _shrink_row(doc: HwpxDocument, label: str, by: int) -> None:
     sz.set("height", str(int(sz.get("height")) - by))
 
 
+# 사안접수 보고서는 22행 큰 표가 두 쪽에 걸친다. 값을 넣으면 1쪽 끝에 둘째 쪽 '관련학생' 표 머리 윗줄만 걸리고 아랫줄은
+# 2쪽으로 넘어간다(두 줄 병합 머리라 칸 단위 나눔이 행을 가름 — 한/글 2024 렌더 확인). '사실 확인 내용' 블록 뒤에서 표를 둘로
+# 나누고 뒤 표를 새 쪽에서 시작한다. 서식 이름 → 나눌 첫 행의 이름표.
+나눔 = {"사안접수보고서": "관련학생"}
+P = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+
+
+def _split_table(doc: HwpxDocument, label: str) -> None:
+    import copy
+
+    para = next(p for p in doc.sections[0].paragraphs
+                if p.tables and any(pos.is_anchor and pos.cell.text == label and pos.column == 0
+                                    for row in p.tables[0].cell_map for pos in row))
+    table = para.tables[0]
+    cut = next(r for r, row in enumerate(table.cell_map) if row[0].is_anchor and row[0].cell.text == label)
+    tbl = table.element
+    head = copy.deepcopy(para.element)  # 앞 표만 담은 새 문단을 앞에 둔다 — 뒤 문단의 [참고] 상자 등은 그대로
+    for run in head.findall(f"{P}run"):
+        if run.find(f"{P}tbl") is None:
+            head.remove(run)
+        else:
+            for child in list(run):
+                if child.tag != f"{P}tbl":
+                    run.remove(child)
+    for seg in head.findall(f"{P}linesegarray"):
+        head.remove(seg)
+    head_tbl = head.find(f"{P}run/{P}tbl")
+    head_tbl.set("id", str(int(tbl.get("id")) + 1))
+
+    def keep(t, rows):
+        trs = t.findall(f"{P}tr")
+        height = 0
+        for i, tr in enumerate(trs):
+            if i not in rows:
+                t.remove(tr)
+                continue
+            for addr in tr.iter(f"{P}cellAddr"):
+                if addr.getparent().getparent() is tr:
+                    addr.set("rowAddr", str(int(addr.get("rowAddr")) - rows.start))
+            height += min(int(tc.find(f"{P}cellSz").get("height")) for tc in tr.findall(f"{P}tc")
+                          if tc.find(f"{P}cellSpan").get("rowSpan") == "1")
+        t.set("rowCnt", str(len(rows)))
+        t.find(f"{P}sz").set("height", str(height))
+
+    n = int(tbl.get("rowCnt"))
+    keep(head_tbl, range(0, cut))
+    keep(tbl, range(cut, n))
+    para.element.addprevious(head)
+    para.element.set("pageBreak", "1")
+
+
 명단 = {"사안접수보고서": {"관련학생": {"머리": ["학교명", "학번", "성명", "성별", "보호자 통보여부", "비고"]}}}
 
 
@@ -130,6 +181,8 @@ def make(src_dir: Path, out_dir: Path) -> dict:
                 raise SystemExit(f"{name}: '{find}'를 찾지 못함")
             if default is not None:
                 defaults[re.search(r"\{\{(.+?)\}\}", put).group(1)] = default
+        if name in 나눔:
+            _split_table(doc, 나눔[name])
         if name in 줄임:
             _shrink_row(doc, *줄임[name])
         doc.save(out_dir / f"{name}.hwpx")

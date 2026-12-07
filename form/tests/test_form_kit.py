@@ -214,7 +214,8 @@ def test_real_violence_forms_fill_checks_and_roster(tmp_path):
     text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
     assert "○○중-2026-3호" in text and "■언어폭력" in text and "□폭행" in text and "OO고등학교" in text
     assert "{{" not in text and text.index("학생5") < text.index("기타 사항")
-    roster = HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested[1]
+    roster = next(t for t in HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested if t.cell_map[0][0].cell.text == "관련학생"
+                  and t.column_count > 2)  # 1쪽 표와 나눈 둘째 쪽 표
     label = next(roster.cell_map[r][0] for r in range(roster.row_count) if roster.cell_map[r][0].cell.text == "관련학생")
     assert label.row_span == 6  # 세로 병합 이름칸도 같이 는다
 
