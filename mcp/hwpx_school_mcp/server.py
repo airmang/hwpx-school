@@ -30,6 +30,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
+회의록 조치대장(무엇을·누가·언제까지)은 kit '회의록'의 '조치대장', 다음 회의 때 form_read_rows로 지난 조치대장을 읽어 회의록 '지난조치' 명단에 잇는다.
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
@@ -639,6 +640,31 @@ def form_check(document: str, kit: str, name: str | None = None, standards_file:
                       기술_기록=r.text[-3000:])
     return Answer("확인할 곳 있음", msg, todo, 고칠_곳=bad, 확인할_곳=look, 파일={"문서": str(doc)},
                   기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="다 쓴 서식의 명단 표 읽기")
+@_answer
+def form_read_rows(document: str, kit: str, name: str | None = None) -> Answer:
+    """다 쓴 서식 문서(.hwpx/.hwp)에서 명단 표를 읽어 값으로 돌려준다 — 읽기만 한다.
+    예: 지난 회의의 조치대장(kit '회의록', name '조치대장')을 읽어 다음 회의록의 '지난조치' 명단으로 넘긴다.
+    선생님이 한/글에서 손으로 적은 '조치 결과'도 읽힌다. 읽은 행은 기술_기록의 JSON("명단")에 있다."""
+    doc = _file(document, "읽을 문서")
+    k = _resolve_form_kit(kit)
+    r = engines.run("form", ["form_kit", "rows", str(doc), "--kit", str(k)] + (["--name", name] if name else []))
+    d = _json(r.stdout)
+    if d is None or ("명단" not in d and d.get("까닭") != "서식 이름을 모름"):
+        return stopped(r.text)
+    if "명단" not in d:
+        return Answer("멈춤", "어느 서식의 표를 읽을지 정해지지 않았습니다.",
+                      [f"서식 이름을 다음 중 하나로 정합니다: {', '.join(d.get('있는서식', []))}."], 기술_기록=r.text[-2000:])
+    counts = ", ".join(f"{m} {len(v)}줄" for m, v in d["명단"].items())
+    rec = json.dumps({"서식": d["서식"], "명단": d["명단"]}, ensure_ascii=False)
+    if d.get("못찾은명단"):
+        return Answer("확인할 곳 있음", f"{d['서식']}의 표를 다 찾지 못했습니다({counts or '읽은 표 없음'}).",
+                      ["이 문서가 그 서식으로 만든 것이 맞는지 확인해 주세요."],
+                      확인할_곳=[f"{m} 표를 찾지 못함" for m in d["못찾은명단"]], 파일={"문서": str(doc)}, 기술_기록=rec)
+    return Answer("완성", f"{d['서식']}에서 표를 읽었습니다({counts}). 문서는 고치지 않았습니다.", 파일={"문서": str(doc)},
+                  기술_기록=rec)
 
 
 @mcp.tool(title="학생부 문구 글자 수 확인")

@@ -32,6 +32,8 @@
   `skills/hwpx-school/SKILL.md` §1(쉬운 말·명령어와 오류 코드 숨기기·한 번에 하나)을 따른다.
 - 선생님이 쓰는 길은 플러그인(`.claude-plugin/`) + MCP 서버(`mcp/`)다. 엔진 명령의 결과·오류를 선생님 말로
   옮기는 일은 `mcp/hwpx_school_mcp/friendly.py`가 한다 — 엔진에 새 멈춤·검사 코드를 더하면 거기에도 더한다.
+- `README.md`는 선생님용이다(업무별 문서, "이렇게 말씀하세요" 예시, 아직 안 되는 것). 엔진·테스트·출처는 `docs/개발자.md`.
+  장르를 더하면 README의 두 표에 한 줄씩, `docs/개발자.md` 표에 한 줄을 더하고 "아직 안 되는 것"에서 지운다.
 - 설치: 선생님용 `INSTALL.md`, 에이전트가 레포 주소만 받았을 때도 `INSTALL.md`의 "에이전트가 설치할 때".
 
 ## 구조
@@ -42,14 +44,16 @@
 | `worksheet/` | 학습지 조판(hwpx·docx) — 씨앗 킷 `kits/standard` | `skills/worksheet` |
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
-| `form/` | 정해진 서식 채우기와 작년 문서 갱신(바꾸기 + 남은 옛 값·요일 검사) — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/`(학교폭력·가정통신문·회의록) | `skills/form`, `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes`, `skills/renew-document` |
+| `form/` | 정해진 서식 엔진 `form_kit` — 채우기(이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표 행 늘림·쪽 넘김), 서식 등록·짝짓기 점검(`register`·`check`), 작년 문서 갱신(`renew`·`survey`), 결재 전 검토(`review`), 다 쓴 문서 점검(`audit`), 명단 일괄(`merge`), 학생부 글자 수(`neis`) | `skills/form` |
+| `form/kits/학교폭력`·`가정통신문`·`회의록` | 학교폭력 사안 서류, 가정통신문·회신서, 회의록 합성 견본 | `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes` |
+| (작년 문서·결재 전) `form/kits/결재검토` | 작년 문서 갱신은 킷 없이, 결재 전 검토는 규칙 데이터 `검토규칙.json` | `skills/renew-document`, `skills/review-before-approval` |
+| `form/kits/출장`·`안전보건`·`현장체험학습` | 출장 복명서·여비 명세서, 안전·중대재해 서류, 현장체험학습 서류 합성 견본 | `skills/business-trip`, `skills/school-safety`, `skills/field-trip` |
+| `form/kits/교권보호`·`상담기록`·`방과후` | 교권 보호·상담 기록·방과후 서식 합성 견본 | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
+| `form/kits/평가계획` | 교과 평가 계획서 견본과 점검 규칙(`audit`) | `skills/assessment-plan` |
+| `form/kits/상장` | 명단 일괄 — 한 줄마다 한 장(`merge`)·모아찍기·수상자 명단 | `skills/award-batch` |
+| `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트(`neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
+| `form/kits/회의록` 조치대장 | 결정 사항 → 조치대장(무엇을·누가·언제까지), 다음 회의록 '지난 조치 확인'으로 잇기 — 다 쓴 문서의 명단 표 읽기 `form_kit rows`, 견본 `scripts/씨앗_통신문_회의록.py` | `skills/meeting-minutes` |
 | `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·맞춤법과 공문 표기(`표기규칙.json`)·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
-| `form/` | 정해진 서식 채우기 — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/학교폭력` | `skills/form`, `skills/school-violence` |
-| `form/` 안전보건 | 합성 견본 `kits/안전보건`(`scripts/씨앗_안전보건.py`) — 안전 점검표·위험성평가표·협의체 회의록·사고 보고서·이행 서약서 | `skills/school-safety` |
-| `form/kits/현장체험학습` | 현장체험학습 서류(계획서·통신문+동의서·안전 점검표·결과 보고서·교외체험학습) 합성 견본 — `form/scripts/씨앗_현장체험학습.py` | `skills/field-trip` |
-| `form/kits/교권보호`·`상담기록`·`방과후` | 합성 견본(`form/scripts/씨앗_교권상담방과후.py`로 생성, 바이트 재현 테스트) | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
-| `form/kits/상장` | 명단 일괄 — 명단 한 줄마다 한 장(`form_kit merge`, mail_merge 감쌈)·모아찍기·수상자 명단, 견본 `scripts/씨앗_상장.py` | `skills/award-batch` |
-| `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트 점검(`form_kit neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
