@@ -31,14 +31,8 @@
   ],
   "mcpServers": {
     "hwpx-school": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--quiet",
-        "--project",
-        "${CLAUDE_PLUGIN_ROOT}/mcp",
-        "hwpx-school-mcp"
-      ],
+      "command": "${CLAUDE_PLUGIN_ROOT}/mcp/launch",
+      "args": [],
       "env": {
         "HWPX_SCHOOL_ROOT": "${CLAUDE_PLUGIN_ROOT}"
       }
