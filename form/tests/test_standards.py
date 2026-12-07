@@ -108,7 +108,7 @@ def _plan_with(codes: list[str]) -> dict:
 
 
 def test_audit_flags_codes_not_in_2022_curriculum_and_scope_missing(tmp_path):
-    kit = FORM / "kits" / "평가계획"
+    kit = FORM / "tests" / "fixtures" / "kits" / "평가계획"
     from form_kit import load_kit
 
     rules = load_kit(kit)["서식"]["평가계획서"]["점검"]

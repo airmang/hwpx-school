@@ -12,8 +12,12 @@ from form_kit import fill, load_kit, register, slots
 from form_kit.__main__ import main
 
 KITS = Path(__file__).resolve().parents[1] / "kits"
-KIT = KITS / "학교폭력"
-ALL_FORMS = [(k.name, f) for k in sorted(KITS.iterdir()) for f in load_kit(k)["서식"]]
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "kits"  # 엔진 시험용 합성 서식(선생님께 내놓지 않음)
+KIT = FIXTURES / "학교폭력합성"  # 엔진 시험용 합성(실제 견본은 kits/학교폭력)
+REAL = KITS / "학교폭력"
+KIT_DIRS = {k.name: k for root in (KITS, FIXTURES) for k in sorted(root.iterdir()) if k.is_dir()}
+ALL_FORMS = [(n, f) for n, k in KIT_DIRS.items() for f, s in load_kit(k)["서식"].items() if s.get("파일")]
+NO_SAMPLE = [k.name for k in sorted(KITS.iterdir()) if load_kit(k).get("견본없음")]
 
 
 def _tables(path: Path) -> list[list[list[str]]]:
@@ -25,7 +29,7 @@ def _tables(path: Path) -> list[list[list[str]]]:
 @pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
 def test_every_kit_field_reaches_a_cell(kit_name, form, tmp_path):
     """킷의 칸 이름마다 길이 서식의 칸에 닿는다 — 모든 칸에 값을 넣으면 실패도 빈칸도 없다."""
-    kit = KITS / kit_name
+    kit = KIT_DIRS[kit_name]
     spec = load_kit(kit)["서식"][form]
     holders = slots(kit / spec["파일"])["자리표시"]
     values = {k: f"값-{k}" for k in [*spec.get("칸", {}), *holders]}  # 일괄 서식(상장)은 자리표시만 있다
@@ -86,7 +90,7 @@ def test_cli_json_and_exit_codes(tmp_path, capsys):
     assert main(["kit", "--kit", str(KIT)]) == 0
 
 
-@pytest.mark.parametrize(("script", "kits"), [("씨앗_학교폭력.py", None), ("씨앗_통신문_회의록.py", ["가정통신문", "회의록"])])
+@pytest.mark.parametrize(("script", "kits"), [("씨앗_시험용_학교폭력.py", None), ("씨앗_시험용_회의록.py", ["회의록합성"])])
 def test_seed_kit_is_reproducible(script, kits, tmp_path):
     """씨앗 생성기를 다시 돌리면 저장소의 킷과 같은 바이트가 나온다."""
     import runpy
@@ -94,24 +98,42 @@ def test_seed_kit_is_reproducible(script, kits, tmp_path):
     path = Path(__file__).resolve().parents[1] / "scripts" / script
     main = runpy.run_path(str(path), run_name="seed")["main"]
     if kits is None:
-        main(str(tmp_path / "학교폭력"))
-        kits = ["학교폭력"]
+        main(str(tmp_path / "학교폭력합성"))
+        kits, root = ["학교폭력합성"], FIXTURES
     else:
         main(str(tmp_path))
+        root = FIXTURES
     for name in kits:
-        for f in sorted((KITS / name).iterdir()):
+        for f in sorted((root / name).iterdir()):
             assert (tmp_path / name / f.name).read_bytes() == f.read_bytes(), f"{name}/{f.name}"
 
 
 def test_letter_body_keeps_line_breaks_and_school_name_everywhere(tmp_path):
+    """실제 학교 가정통신문 서식 — 학교명은 머리와 회신란 '귀하'에, 본문은 줄을 바꿔 넣고, 쓰는 법 안내 글은 남지 않는다."""
     kit = KITS / "가정통신문"
     out = fill({"서식": "가정통신문_회신서", "값": {"학교명": "○○초등학교", "제목": "현장체험학습 안내",
                                               "본문": "첫 문단.\n\n둘째 문단.", "회신제목": "참가 동의서"}},
                kit, tmp_path / "o.hwpx")
     assert out["ok"]
     text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
-    assert text.count("○○초등학교") == 3 and "첫 문단.\n\n둘째 문단." in text
-    assert "{{" not in text and {"회신안내", "작성일"} <= set(out["빈칸"])
+    assert text.count("○○초등학교") == 2 and "첫 문단.\n\n둘째 문단." in text and "자 르 는 선" in text
+    assert "{{" not in text and "씁니다" not in text and "Middle School" not in text and "example.kr" not in text
+    assert {"회신안내", "작성일", "인사말"} <= set(out["빈칸"])
+    # 안내만 하는 통신문에는 회신란이 없다. 원본의 설문 문항도 지웠다.
+    plain = HwpxDocument.open(str(kit / "가정통신문.hwpx")).text.plain()
+    assert "자 르 는 선" not in plain and "문항" not in plain
+
+
+def test_real_minutes_fills_item_table_and_asks_for_ledger_form(tmp_path):
+    """실제 학교 회의록 서식 — 항목 표 오른쪽 칸을 채우고, 조치대장은 견본이 없어 학교 양식을 달라고 한다."""
+    kit = KITS / "회의록"
+    out = fill({"서식": "회의록", "값": {"제목": "2027학년도 제1차 정보과 교과협의회 회의록", "회의명": "정보과 교과협의회",
+                                     "안건": "1. 평가 계획\n2. 기자재", "후속조치": "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)",
+                                     "작성자": "김○○"}}, kit, tmp_path / "m.hwpx")
+    assert out["ok"] and set(out["채움"]) == {"제목", "회의명", "안건", "후속조치", "작성자"}
+    text = HwpxDocument.open(str(tmp_path / "m.hwpx")).text.plain()
+    assert "회 의 명\t정보과 교과협의회" in text and "작 성 자:  김○○  (서명)" in text and "○○○○" not in text
+    assert fill({"서식": "조치대장", "값": {}}, kit, tmp_path / "l.hwpx")["까닭"] == "학교 양식 필요"
 
 
 def test_long_roster_flows_across_pages(tmp_path):
@@ -127,13 +149,39 @@ def test_long_roster_flows_across_pages(tmp_path):
     assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
 
 
-@pytest.mark.parametrize(("kit_name", "form"), ALL_FORMS)
+@pytest.mark.parametrize(("kit_name", "form"), [(k, f) for k, f in ALL_FORMS if "출처" not in load_kit(KIT_DIRS[k])])
 def test_empty_seed_form_fits_one_page(kit_name, form):
     """빈 견본 서식은 한 쪽이다(python-hwpx 쪽 수 추정 — 최종은 한/글 렌더)."""
     from hwpx.layout.pages import estimate_pages
 
-    spec = load_kit(KITS / kit_name)["서식"][form]
-    assert estimate_pages(str(KITS / kit_name / spec["파일"])).pages == 1
+    spec = load_kit(KIT_DIRS[kit_name])["서식"][form]
+    assert estimate_pages(str(KIT_DIRS[kit_name] / spec["파일"])).pages == 1
+
+
+@pytest.mark.parametrize("kit_name", NO_SAMPLE)
+def test_kit_without_sample_asks_for_school_form(kit_name, tmp_path):
+    """학교마다 양식이 다른 장르는 견본 서식이 없다 — 채우기·일괄은 지어 낸 모양 대신 '학교 양식 필요'로 멈춘다."""
+    from form_kit import merge
+
+    kit = KITS / kit_name
+    assert [f.name for f in kit.iterdir()] == ["kit.json"]
+    for form, spec in load_kit(kit)["서식"].items():
+        assert "파일" not in spec
+        out = fill({"서식": form, "값": {}}, kit, tmp_path / "o.hwpx")
+        assert out == {"ok": False, "까닭": "학교 양식 필요", "서식": form, "킷": kit_name}
+        if "일괄" in spec:
+            assert merge([{"성명": "가"}], kit, tmp_path / "m", form=form)["까닭"] == "학교 양식 필요"
+
+
+def test_mark_turns_sample_text_into_placeholders(tmp_path):
+    """등록한 학교 서식의 보기 글(상장 '홍길동')을 자리표시로 바꾼다 — 못 찾은 글은 알린다."""
+    from form_kit import mark
+
+    kit = tmp_path / "우리학교-상장"
+    register(FIXTURES / "상장" / "상장.hwpx", kit, "상장")
+    out = mark(kit, "상장", {"{{수상자}}": "성명", "없는 글": "학년반"})
+    assert out["바꿈"] == {"{{성명}}": 1} and out["못찾음"] == ["없는 글"] and not out["ok"]
+    assert "성명" in out["자리표시"] and "수상자" not in out["자리표시"]
 
 def test_table_captions_keep_with_table():
     """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""
@@ -155,3 +203,31 @@ def test_roster_header_repeats_and_unknown_column_is_reported(tmp_path):
     doc = HwpxDocument.open(str(tmp_path / "o.hwpx"))
     roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
     assert roster.repeat_header
+
+
+def test_real_violence_forms_fill_checks_and_roster(tmp_path):
+    """실제 교육청 서식 견본 — □ 자리는 값을 주면 ■, 안 주면 □가 남고, 관련학생이 4명을 넘으면 명단 칸 안에서 행이 는다."""
+    people = [{"학교명": "○○중", "학번": f"2030{i}", "성명": f"학생{i}"} for i in range(1, 6)]
+    out = fill({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-3호", "유형_언어폭력": "■"},
+                "명단": {"관련학생": people}}, REAL, tmp_path / "o.hwpx")
+    assert out["ok"] and out["명단"]["관련학생"]["늘린행"] == 1
+    text = HwpxDocument.open(str(tmp_path / "o.hwpx")).text.plain()
+    assert "○○중-2026-3호" in text and "■언어폭력" in text and "□폭행" in text and "OO고등학교" in text
+    assert "{{" not in text and text.index("학생5") < text.index("기타 사항")
+    roster = next(t for t in HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested if t.cell_map[0][0].cell.text == "관련학생"
+                  and t.column_count > 2)  # 1쪽 표와 나눈 둘째 쪽 표
+    label = next(roster.cell_map[r][0] for r in range(roster.row_count) if roster.cell_map[r][0].cell.text == "관련학생")
+    assert label.row_span == 6  # 세로 병합 이름칸도 같이 는다
+
+
+def test_rows_reads_follow_up_cell_of_last_minutes(tmp_path):
+    """지난 회의록의 '후속 조치' 칸을 읽어 다음 회의록의 '지난 조치 확인'으로 잇는다 — 조치대장 서식이 없어도 된다."""
+    from form_kit import rows
+
+    kit = KITS / "회의록"
+    todo = "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)\n- 노트북 점검 요청(담당: 정보부장, 기한: 3. 15.)"
+    fill({"서식": "회의록", "값": {"회의명": "3월 정보과 교과협의회", "후속조치": todo}}, kit, tmp_path / "m.hwpx")
+    got = rows(tmp_path / "m.hwpx", kit, "회의록")
+    assert got["ok"] and got["칸"]["후속조치"] == todo and got["칸"]["회의명"] == "3월 정보과 교과협의회"
+    assert got["칸"]["장소"] == "" and got["명단"] == {}
+    assert rows(tmp_path / "m.hwpx", kit)["까닭"] == "서식 이름을 모름"  # 회의록·조치대장 둘 중 하나를 고른다

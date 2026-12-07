@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import fill, load_kit, register, rows, slots
+from . import fill, load_kit, mark, register, rows, slots
 from .renew import renew, survey
 from .review import load_notation, load_rules, review
 from .check import check
@@ -21,6 +21,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("form")
     r.add_argument("--kit", required=True)
     r.add_argument("--name")
+    mk = sub.add_parser("mark", help="등록한 서식의 보기 글을 {{자리표시}}로 바꾼다(상장 '제   호' 등)")
+    mk.add_argument("--kit", required=True)
+    mk.add_argument("--name", required=True)
+    mk.add_argument("pairs", help='JSON: {"서식에 적힌 글": "자리 이름"}')
     s = sub.add_parser("slots", help="서식의 빈칸·자리표시를 읽는다")
     s.add_argument("form")
     k = sub.add_parser("kit", help="킷의 서식과 칸 이름을 보인다")
@@ -111,13 +115,17 @@ def main(argv: list[str] | None = None) -> int:
 def _run(a: argparse.Namespace) -> dict:
     if a.cmd == "register":
         out = register(a.form, a.kit, a.name)
+    elif a.cmd == "mark":
+        out = mark(a.kit, a.name, json.loads(a.pairs))
     elif a.cmd == "slots":
         out = {"ok": True, **slots(a.form)}
     elif a.cmd == "kit":
         kit = load_kit(a.kit)
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()},
-                **({"일괄": True, "자리표시": slots(Path(a.kit) / v["파일"])["자리표시"]} if "일괄" in v else {})}
+                **({"양식필요": True, "자리표시": v.get("자리표시", [])} if not v.get("파일") else {}),
+                **({"일괄": True, "자리표시": slots(Path(a.kit) / v["파일"])["자리표시"]}
+                   if "일괄" in v and v.get("파일") else {})}
             for n, v in kit.get("서식", {}).items()}}
     elif a.cmd == "rows":
         out = rows(a.document, a.kit, a.name)

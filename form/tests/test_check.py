@@ -15,7 +15,7 @@ from form_kit import register
 from form_kit.__main__ import main
 from form_kit.check import check
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "학교폭력"
+KIT = Path(__file__).resolve().parent / "fixtures" / "kits" / "학교폭력합성"  # 엔진 시험용 합성
 
 
 def _다른교육청_접수보고서(path: Path) -> Path:

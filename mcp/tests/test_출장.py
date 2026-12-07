@@ -1,4 +1,4 @@
-"""출장 서류 견본이 도구로 이름만으로 찾아지고 채워진다."""
+"""출장 서류는 학교마다 양식이 달라 견본이 없다 — 이름으로 찾으면 학교 양식을 달라고 하고, 등록한 양식은 채운다."""
 
 import asyncio
 import json
@@ -31,6 +31,15 @@ def test_trip_report_fill(tmp_path):
                                 "명단": {"출장자": [{"소속": "○○중학교", "직위": "교사", "성명": "김○○"}]}},
                                ensure_ascii=False), encoding="utf-8")
     d = _call("form_fill", {"fill_json": str(data), "kit": "출장", "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "멈춤" and "끌어다 놓아" in d["다음_할_일"][0], d
+    assert not (tmp_path / "o.hwpx").exists()
+    fixture = server.engines.repo_root() / "form" / "tests" / "fixtures" / "kits" / "출장"
+    d = _call("form_fill", {"fill_json": str(data), "kit": str(fixture), "out_file": str(tmp_path / "o.hwpx")})
     assert d["상태"] == "완성", d
     assert "복명내용" in d["안내"]
     assert (tmp_path / "o.hwpx").exists()
+
+
+def test_kit_info_says_which_forms_need_school_form():
+    d = _call("form_kit_info", {"kit": "출장"})
+    assert "기본 양식이 없습니다" in d["안내"] and "끌어다 놓아" in d["다음_할_일"][0]

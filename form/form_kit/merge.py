@@ -156,6 +156,10 @@ def merge(data: str | Path | list[dict[str, Any]], kit_dir: str | Path, output_d
     if name not in forms:
         return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": batchable or list(forms)}
     spec = forms[name]
+    if not spec.get("파일"):
+        from . import need_form
+
+        return need_form(kit_dir, name)
     batch = spec.get("일괄") or {}
     template = kit_dir / spec["파일"]
     keys = sorted(inspect_mail_merge_placeholders(template)["keys"])

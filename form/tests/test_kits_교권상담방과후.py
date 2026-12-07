@@ -10,7 +10,7 @@ from hwpx.document import HwpxDocument
 
 from form_kit import fill, load_kit, slots
 
-KITS = Path(__file__).resolve().parents[1] / "kits"
+KITS = Path(__file__).resolve().parent / "fixtures" / "kits"
 NAMES = ["교권보호", "상담기록", "방과후"]
 CASES = [(k, f) for k in NAMES for f in load_kit(KITS / k)["서식"]]
 

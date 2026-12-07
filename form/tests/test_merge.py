@@ -1,4 +1,4 @@
-"""명단 일괄(상장·임명장) — 합성 씨앗 킷(kits/상장)과 합성 명단으로 한컴 없이 검사한다."""
+"""명단 일괄(상장·임명장) — 합성 씨앗 킷(tests/fixtures/kits/상장)과 합성 명단으로 한컴 없이 검사한다."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 from form_kit import merge
 from form_kit.__main__ import main
 
-KIT = Path(__file__).resolve().parents[1] / "kits" / "상장"
+KIT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "kits" / "상장"
 COMMON = {"수여일": "2026. 12. 7.", "학교장": "○○중학교장", "대회명": "독서 골든벨",
           "내용": "위 학생은 독서 골든벨에서 우수한 성적을 거두었기에 이 상장을 수여함."}
 ROWS = [{"학년": "2", "반": "3", "이름": "김가나", "상명": "최우수상", "상장번호": "2026-11"},

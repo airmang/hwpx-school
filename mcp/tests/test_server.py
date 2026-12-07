@@ -8,6 +8,8 @@ import pytest
 
 from hwpx_school_mcp import server
 
+FIX = server.engines.repo_root() / "form" / "tests" / "fixtures" / "kits"  # 견본 없는 장르의 시험용 합성 서식
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):
@@ -73,7 +75,7 @@ def test_form_kit_found_by_name_and_listed(tmp_path):
 def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     data = tmp_path / "접수.json"
     data.write_text(json.dumps({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-1호"},
-                                "명단": {"관련학생": [{"구분": "피해", "성명": "김○○"}]}}, ensure_ascii=False),
+                                "명단": {"관련학생": [{"학번": "20301", "성명": "김○○"}]}}, ensure_ascii=False),
                     encoding="utf-8")
     d = _call("form_fill", {"fill_json": str(data), "kit": "학교폭력", "out_file": str(tmp_path / "o.hwpx")})
     assert d["상태"] == "완성", d
@@ -87,14 +89,15 @@ def test_form_check_mapping_reads_sample_kit_and_flags_unmapped(tmp_path):
     assert d["상태"] == "완성", d
     assert "칸마다 이름" in d["다음_할_일"][0]
     mine = tmp_path / "home" / "학교양식" / "가상교육청-학교폭력"
-    sample = server.engines.repo_root() / "form" / "kits" / "학교폭력"
+    sample = FIX / "학교폭력합성"  # 자리표시 없는 남의 서식처럼 — 등록만 하고 아직 짝짓지 않음
     d = _call("form_register", {"form_file": str(sample / "결과보고서.hwpx"), "kit": "가상교육청-학교폭력",
-                                "name": "결과보고서"})
+                                "name": "자체해결결과보고서"})
     assert d["상태"] == "완성", d
     d = _call("form_check_mapping", {"kit": "가상교육청-학교폭력"})
-    assert d["상태"] == "확인할 곳 있음" and "결과보고서" in d["안내"]
+    assert d["상태"] == "확인할 곳 있음" and "자체해결결과보고서" in d["안내"]
     rec = json.loads(d["기술_기록"])
-    assert rec["서식"][0]["제안"]["사안번호"] == "사안번호 > right"  # 장르 이름으로 표준 견본을 찾았다
+    assert "사안접수보고서" in rec["표준에만있는서식"]  # 장르 이름으로 표준 견본을 찾았다
+    assert "사안조사내용" in rec["서식"][0]["표준에서빠짐"]
     assert (mine / "kit.json").exists()
 
 
@@ -153,8 +156,8 @@ def test_form_check_lists_fixes_in_plain_words(tmp_path):
         {"구분": "수행", "평가 영역": "발표", "반영 비율": "40", "만점": "40", "평가 시기": "5월"}]}},
         ensure_ascii=False), encoding="utf-8")
     plan = tmp_path / "계획.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
-    d = _call("form_check", {"document": str(plan), "kit": "평가계획"})
+    assert _call("form_fill", {"fill_json": str(data), "kit": str(FIX / "평가계획"), "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획")})
     assert d["상태"] == "확인할 곳 있음", d
     assert any("합이 90입니다" in x for x in d["고칠_곳"])
     assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
@@ -166,11 +169,14 @@ def test_form_read_rows_carries_action_ledger(tmp_path):
         {"번호": "1", "조치 사항": "채점 기준표 공유", "담당": "1학년 담당", "기한": "3. 11.", "조치 결과": "완료"}]}},
         ensure_ascii=False), encoding="utf-8")
     ledger = tmp_path / "조치대장.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "완성"
-    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록", "name": "조치대장"})
+    # 기본 회의록 설정에는 조치대장 견본이 없다 — 학교 양식을 달라고 멈춘다.
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "멈춤"
+    kit = str(FIX / "회의록합성")
+    assert _call("form_fill", {"fill_json": str(data), "kit": kit, "out_file": str(ledger)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": kit, "name": "조치대장"})
     assert d["상태"] == "완성" and "조치 1줄" in d["안내"], d
     assert json.loads(d["기술_기록"])["명단"]["조치"][0]["조치 결과"] == "완료"
-    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록"})
+    d = _call("form_read_rows", {"document": str(ledger), "kit": kit})
     assert d["상태"] == "멈춤" and "조치대장" in d["다음_할_일"][0]
 
 
@@ -178,10 +184,11 @@ def test_form_merge_preview_then_make(tmp_path):
     names = tmp_path / "명단.csv"
     names.write_text("학년,반,이름,상명\n2,3,김가나,최우수상\n2,4,이다라,우수상\n", encoding="utf-8-sig")
     common = {"수여일": "2026. 12. 7.", "학교장": "○○중학교장", "대회명": "독서 골든벨", "내용": "위 학생은 …"}
-    pre = _call("form_merge", {"names_file": str(names), "form": "상장", "common": common, "preview": True})
+    pre = _call("form_merge", {"names_file": str(names), "kit": str(FIX / "상장"), "form": "상장", "common": common, "preview": True})
     assert "2명" in pre["안내"] and "상장번호" in " ".join(pre["다음_할_일"])  # 지어 넣지 않고 묻는다
     assert not (tmp_path / "home" / "만든문서").exists() or not any((tmp_path / "home" / "만든문서").rglob("*.hwpx"))
-    d = _call("form_merge", {"names_file": str(names), "form": "상장", "common": {**common, "상장번호": "2026-1"},
+    d = _call("form_merge", {"names_file": str(names), "kit": str(FIX / "상장"), "form": "상장",
+                             "common": {**common, "상장번호": "2026-1"},
                              "out_dir": str(tmp_path / "o")})
     assert d["상태"] == "완성", d
     assert "2장" in d["안내"] and "한 번에 인쇄할 파일" in d["파일"]
@@ -195,7 +202,7 @@ def test_form_merge_asks_which_form_and_bad_names(tmp_path):
     assert _call("form_merge", {"names_file": str(names)})["상태"] == "선택 필요"
     bad = tmp_path / "명단.txt"
     bad.write_text("x", encoding="utf-8")
-    assert _call("form_merge", {"names_file": str(bad), "form": "상장"})["상태"] == "멈춤"
+    assert _call("form_merge", {"names_file": str(bad), "kit": str(FIX / "상장"), "form": "상장"})["상태"] == "멈춤"
 
 
 def test_record_check_reports_over_and_flags(tmp_path, monkeypatch):
@@ -294,8 +301,20 @@ def test_form_check_with_standards_scope(tmp_path):
         "성취기준": [{"성취기준": "[9과01-01] …", "평가 영역": "1회", "평가 방법": "선택형"}]}}, ensure_ascii=False),
         encoding="utf-8")
     plan = tmp_path / "계획.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
-    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9과01"})
+    assert _call("form_fill", {"fill_json": str(data), "kit": str(FIX / "평가계획"), "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획"), "standards_scope": "9과01"})
     assert any("빠진 성취기준" in x and "[9과01-02]" in x for x in d["고칠_곳"]), d
-    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9수99"})
+    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획"), "standards_scope": "9수99"})
     assert d["상태"] == "멈춤" and "9수99" in d["안내"]
+
+
+def test_form_read_rows_reads_follow_up_of_last_minutes(tmp_path):
+    data = tmp_path / "회의.json"
+    data.write_text(json.dumps({"서식": "회의록", "값": {"회의명": "3월 교과협의회",
+                                                   "후속조치": "- 채점 기준표 공유(담당: 1학년 담당, 기한: 3. 11.)"}},
+                               ensure_ascii=False), encoding="utf-8")
+    minutes = tmp_path / "회의록.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(minutes)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(minutes), "kit": "회의록", "name": "회의록"})
+    assert d["상태"] == "완성" and "칸 2개" in d["안내"], d
+    assert json.loads(d["기술_기록"])["칸"]["후속조치"].startswith("- 채점 기준표 공유")

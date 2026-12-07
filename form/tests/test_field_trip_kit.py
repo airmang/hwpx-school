@@ -1,4 +1,4 @@
-"""현장체험학습 합성 견본 킷(kits/현장체험학습) — 한컴 없이 검사한다."""
+"""현장체험학습 합성 견본 킷(tests/fixtures/kits/현장체험학습) — 한컴 없이 검사한다."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 from form_kit import fill, load_kit, slots
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "kits" / "현장체험학습"
+KIT = ROOT / "tests" / "fixtures" / "kits" / "현장체험학습"
 
 
 def _tables(path: Path) -> list[list[list[str]]]:

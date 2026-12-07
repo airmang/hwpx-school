@@ -93,4 +93,4 @@ def main(kit_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "kits/명렬표")
+    main(sys.argv[1] if len(sys.argv) > 1 else "tests/fixtures/kits/명렬표")
