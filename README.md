@@ -50,6 +50,8 @@ claude plugin marketplace add airmang/hwpx-school && claude plugin install hwpx-
 | 학습지 | `worksheet/` | hwpx와 docx. 머리띠, 확인 도장, 블록 10종 |
 | 수행평가 문제지 | `assessment/` | 학생용과 정답용(정답은 메모) 두 파일 |
 | 학교폭력 사안 서류 | `form/` | 사안 접수 보고서·전담기구 심의 결과 보고서·처리 결과 보고서·자체해결 동의서를 서식 그대로 채우고, 에듀파인에 붙여 넣을 기안 본문을 씁니다. 관련학생 수만큼 표 행이 늘고, 모르는 칸은 비워 두고 알려 줍니다. 우리 교육청 서식(.hwp)을 한 번 등록하면 그 서식으로 나옵니다 |
+| 가정통신문 | `form/` | 안내만 하는 통신문과 자르는 선 아래 회신서(참가 동의서·신청서)가 붙은 통신문. 쉬운 존댓말, 첫 문단에 핵심, 보호자가 할 일과 기한을 따로 적습니다 |
+| 회의록 | `form/` | 교과협의회·학년협의회·위원회 회의록을 메모나 녹음 받아쓰기에서 정리해 서식 칸과 참석자 명단에 채웁니다 |
 | 작년 문서를 올해로 | `form/` | 작년 계획서·안내문의 학년도·날짜·담당자를 본문·표·머리말까지 바꾸고, 바꾸지 못한 작년 값과 해가 바뀌어 틀린 요일을 찾아 알려 줍니다. 작년 파일은 그대로 둡니다 |
 | 보고서·계획서 | `report/` | 장 제목 띠(색 칠한 번호 칸), 제목표, □ㅇ-※ 위계를 견본 서식 그대로. 자기 학교·교육청 문서로 견본을 만들면 그 서식으로 나옵니다 |
 
@@ -90,7 +92,7 @@ uv run python -W ignore -m exam_kit.build tests/fixtures/합성서식_6문항.md
 
 ## AI 에이전트와 쓰기
 
-Claude Code나 Codex에서 이 저장소를 열고 `skills/`의 `SKILL.md`(exam·worksheet·assessment·report·form·school-violence·renew-document)를 읽게 하면, 에이전트가
+Claude Code나 Codex에서 이 저장소를 열고 `skills/`의 `SKILL.md`(exam·worksheet·assessment·report·form·school-violence·home-letter·meeting-minutes·renew-document)를 읽게 하면, 에이전트가
 원고를 쓰고 조판과 검사를 돌립니다. 원고 문법은 [문법](skills/exam/references/문법.md)에 있습니다.
 
 한/글 문서를 다루는 일반 도구(읽기, 편집, 양식 채우기)까지 함께 쓰려면 python-hwpx-automation의 플러그인을 설치합니다.

@@ -1,6 +1,6 @@
 ---
 name: hwpx-school
-description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지·수행평가 문제지·보고서·학교폭력 사안 서류 같은 정해진 서식을 만들 때 맨 먼저 쓰는 안내 스킬 — 처음 준비(설치·한/글 연결 확인), 학교 양식 등록 흐름, 만든 파일 건네기, 그리고 컴퓨터에 익숙하지 않은 선생님께 말하는 법을 정한다. '시험지 만들어줘', '원안지', '학습지', '수행평가', '계획서', '학폭 서류', '작년 문서 올해로', '이 서식 채워줘', '우리 학교 양식 등록', 'hwpx-school 준비해줘', '한/글 파일로 만들어줘' 요청이면 이 스킬을 먼저 읽고, 문서 종류별 스킬(exam·worksheet·assessment·report·form·school-violence·renew-document)로 넘어간다.
+description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지·수행평가 문제지·보고서·가정통신문·회의록·학교폭력 사안 서류 같은 학교 문서를 만들 때 맨 먼저 쓰는 안내 스킬 — 처음 준비(설치·한/글 연결 확인), 학교 양식 등록 흐름, 만든 파일 건네기, 그리고 컴퓨터에 익숙하지 않은 선생님께 말하는 법을 정한다. '시험지 만들어줘', '원안지', '학습지', '수행평가', '계획서', '학폭 서류', '가정통신문', '회의록', '작년 문서 올해로', '이 서식 채워줘', '우리 학교 양식 등록', 'hwpx-school 준비해줘', '한/글 파일로 만들어줘' 요청이면 이 스킬을 먼저 읽고, 문서 종류별 스킬(exam·worksheet·assessment·report·form·school-violence·home-letter·meeting-minutes·renew-document)로 넘어간다.
 ---
 
 # hwpx-school — 선생님과 함께 쓰는 법
@@ -50,7 +50,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 한/글에서 손으로 고친 곳 찾기 | `exam_find_hand_edits` |
 | 학교 양식 살펴보기(등록 첫 단계) | `form_scan` |
 | 학습지 / 수행평가 / 보고서 | `worksheet_build` / `assessment_build` / `report_build` |
-| 정해진 서식 채우기(학교폭력 사안 서류 등) | `form_kit_info` → `form_fill` |
+| 정해진 서식 채우기(학교폭력 사안 서류, 가정통신문, 회의록 등) | `form_kit_info` → `form_fill` |
 | 교육청·학교 서식 등록 | `form_register` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
 
