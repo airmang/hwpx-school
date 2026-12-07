@@ -220,3 +220,26 @@ def simple_answer(code: int, text: str, ok_msg: str, files: dict[str, str] | Non
     if code in ok_codes and not _is_traceback(text):
         return Answer("완성", ok_msg, 파일=files or {}, 기술_기록=_tail(text, 15))
     return stopped(text)
+
+
+def report_answer(warnings: list[str], out: Path, text: str) -> Answer:
+    """보고서·계획서 결과 — 빈칸과 합계 어긋남을 선생님 말로 알린다(고치지는 않는다)."""
+    blanks: list[str] = []
+    for w in warnings:
+        m = re.match(r"MARKED_SLOT_EMPTY: no value for \{\{(.+?)\}\}", w)
+        if m:
+            blanks.append(m.group(1).replace(".", " "))
+        m = re.match(r"MARKED_ROW_EMPTY: (\S+) (\d+)행 \[(.*)\]", w)
+        if m:
+            cols = ", ".join(c.strip(" '") for c in m.group(3).split(","))
+            blanks.append(f"{m.group(1)} {m.group(2)}째 줄({cols})")
+    sums = [w.split(": ", 1)[1] for w in warnings if w.startswith("SUM_MISMATCH")]
+    msg = "문서를 만들었습니다."
+    if blanks:
+        msg += f" 비워 둔 칸이 {len(blanks)}곳 있습니다: {'; '.join(blanks)}."
+    todo = ["열어 보시고 고칠 곳을 말씀해 주세요. ○○로 비운 곳은 알려 주시면 채워 드립니다."]
+    files = {"문서": str(out)}
+    if sums:
+        return Answer("확인할 곳 있음", msg + " 표의 합계가 줄마다 더한 값과 다릅니다.", todo,
+                      확인할_곳=sums, 파일=files, 기술_기록=_tail(text, 15))
+    return Answer("완성", msg, todo, 파일=files, 기술_기록=_tail(text, 15))

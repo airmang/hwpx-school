@@ -79,3 +79,17 @@ def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     assert d["상태"] == "완성", d
     assert "비워 둔 칸" in d["안내"] and "접수일시" in d["안내"]
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_report_build_tells_blanks_and_wrong_total(tmp_path):
+    plan = tmp_path / "예산.json"
+    plan.write_text(json.dumps({"blocks": [
+        {"role": "예산표", "rows": [{"항목": "강사비", "금액": "300,000"}, {"항목": "인쇄비", "금액": "100,000"}],
+         "values": {"합계": "500,000"}},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    d = _call("report_build", {"plan_json": str(plan), "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert "합계" in d["안내"] and "400,000" in d["확인할_곳"][0]
+    assert "산출근거" in d["안내"]  # 비운 칸을 알린다
+    assert (tmp_path / "o.hwpx").exists()

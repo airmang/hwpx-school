@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from hwpx import HwpxDocument
@@ -26,7 +27,16 @@ DOTUM, BATANG = "0", "1"  # 기본 템플릿 글꼴 id
 
 # 글자 크기(pt) — 학교 내부 운영·추진 계획서 기준(본문 ㅇ 12pt). 결재용 대외 보고서처럼 더 큰 글씨가
 # 필요하면 이 값을 키우거나 자기 학교 견본을 등록한다. 내어쓰기는 아래 _내어()가 크기에 맞춰 다시 잰다.
-크기 = {"표제": 18, "날짜": 13, "띠": 14, "1단계": 13, "2단계": 12, "3단계": 11, "참고": 10}
+크기 = {"표제": 18, "날짜": 13, "띠": 14, "1단계": 13, "2단계": 12, "3단계": 11, "참고": 10, "표": 10}
+
+# 행이 늘어나는 표 — 머리 행 + 자리표시 행(계획의 rows 하나당 한 줄로 복제된다) [+ 합계 행].
+# 열 이름·폭 비율. 실제 학교 표는 각 견본이 정한다.
+표들 = {
+    "일정표": [("시기", "시기", 3), ("추진 내용", "내용", 10), ("담당", "담당", 3)],
+    "예산표": [("항목", "항목", 4), ("산출 근거", "산출근거", 8), ("금액(원)", "금액", 4), ("비고", "비고", 3)],
+    "실적표": [("구분", "구분", 4), ("계획", "계획", 5), ("실적", "실적", 5), ("비고", "비고", 3)],
+}
+머리색 = "#E7EBF3"  # 합성 씨앗의 옅은 남색 머리 행
 
 # 부호+빈칸 폭(HWPUNIT, 실렌더로 맞춘 값)과 그때의 글자 크기 — 크기를 바꾸면 비례해 줄인다.
 _내어기준 = {"2단계": (2000, 14), "3단계": (1100, 13), "참고": (1600, 12)}
@@ -58,7 +68,8 @@ def _칸(table, 행: int, 열: int, 글: str, 글자: str, 문단: str | None = 
             run.char_pr_id_ref = 글자
 
 
-def main() -> None:
+def main(out_dir: str | Path | None = None) -> None:
+    out = Path(out_dir) if out_dir else 킷
     doc = HwpxDocument.new(seed=0, now=_고정_시각)  # 다시 돌려도 같은 견본(바이트)
     글자 = {
         "표제": doc.styles.ensure_run(bold=True, size=크기["표제"], font="함초롬돋움"),
@@ -71,6 +82,8 @@ def main() -> None:
         "참고": doc.styles.ensure_run(size=크기["참고"], font="함초롬바탕"),
         "간격": doc.styles.ensure_run(size=6),
         "띠간격": doc.styles.ensure_run(size=10),
+        "표머리": doc.styles.ensure_run(bold=True, size=크기["표"], font="함초롬돋움"),
+        "표": doc.styles.ensure_run(size=크기["표"], font="함초롬바탕"),
     }
     문단 = {
         "가운데": _문단모양(doc, 0, 0, 160, 0, "CENTER"),
@@ -85,6 +98,8 @@ def main() -> None:
     띠선 = doc.styles.ensure_border_fill(border_color=선색, active_borders=("top", "bottom"))
     표제선 = doc.styles.ensure_border_fill(border_color=선색, border_width_mm=0.7, active_borders=("top", "bottom"))
     빈칸 = doc.styles.ensure_border_fill(border_color="#FFFFFF", active_borders=())
+    표선 = doc.styles.ensure_border_fill(border_color="#000000")
+    머리칸 = doc.styles.ensure_border_fill(border_color="#000000", fill_color=머리색)
 
     # 제목표 — 위아래 굵은 선 사이에 두 줄 제목
     표제 = doc.add_table(1, 1)
@@ -120,11 +135,32 @@ def main() -> None:
     _문단(doc, "- {{3단계}}", 글자["3단계"], 문단["3단계"])
     _문단(doc, "※ {{참고}}", 글자["참고"], 문단["참고"])
 
-    킷.mkdir(parents=True, exist_ok=True)
-    doc.save(str(킷 / "견본.hwpx"))
+    # 행이 늘어나는 표 셋. 위 빈 줄이 앞 항목과 띄운다.
+    for 이름, 열들 in 표들.items():
+        _문단(doc, "", 글자["간격"])
+        합계 = 이름 == "예산표"
+        표 = doc.add_table(3 if 합계 else 2, len(열들), border_fill_id_ref=표선)
+        표.set_column_widths([폭 for _, _, 폭 in 열들])
+        for 열, (머리, 칸, _) in enumerate(열들):
+            _칸(표, 0, 열, 머리, 글자["표머리"], 문단["가운데"])
+            표.set_cell_border_fill(0, 열, 머리칸)
+            _칸(표, 1, 열, "{{" + f"{이름}.{칸}" + "}}", 글자["표"], 문단["가운데"])
+            if 합계:
+                표.set_cell_border_fill(2, 열, 머리칸)
+        if 합계:
+            금액열 = [칸 for _, 칸, _ in 열들].index("금액")
+            for 열 in range(len(열들)):
+                _칸(표, 2, 열, "", 글자["표머리"], 문단["가운데"])
+            _칸(표, 2, 금액열, "{{예산표.합계}}", 글자["표머리"], 문단["가운데"])
+            _칸(표, 2, 0, "합계", 글자["표머리"], 문단["가운데"])
+            표.merge_cells(2, 0, 2, 금액열 - 1)
+        표.set_header_rows(1)
+
+    out.mkdir(parents=True, exist_ok=True)
+    doc.save(str(out / "견본.hwpx"))
     doc.close()
-    print(킷 / "견본.hwpx")
+    print(out / "견본.hwpx")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

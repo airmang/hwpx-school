@@ -15,7 +15,7 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 from . import engines
-from .friendly import Answer, build_answer, lint_answer, simple_answer, stopped
+from .friendly import Answer, build_answer, lint_answer, report_answer, simple_answer, stopped
 
 INSTRUCTIONS = """\
 hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가 문제지·보고서와 학교폭력 사안 서류 같은 정해진 서식을 학교 한/글 양식 그대로 만들도록 돕는다.
@@ -334,12 +334,16 @@ def assessment_build(manuscript: str, kit: str | None = None, out_file: str | No
 @mcp.tool(title="보고서·계획서 만들기")
 @_answer
 def report_build(plan_json: str, kit: str | None = None, out_file: str | None = None) -> Answer:
-    """보고서·계획서 계획(JSON, skills/report/SKILL.md 형식)으로 견본 서식 그대로의 문서(hwpx)를 만든다."""
+    """보고서·계획서 계획(JSON, skills/report/SKILL.md 형식)으로 견본 서식 그대로의 문서(hwpx)를 만든다.
+    일정표·예산표·실적표는 블록의 rows(줄마다 칸 이름 → 값)로 줄 수만큼 늘린다. 빈칸과 합계 어긋남을 알려 준다."""
     plan = _file(plan_json, "보고서 계획")
     k = _resolve_kit(kit, "보고서")
     out = Path(out_file).expanduser() if out_file else _out(None, plan.stem) / f"{plan.stem}.hwpx"
     r = engines.run("report", ["report_kit", "make", str(plan), "--kit", str(k), "-o", str(out)])
-    return simple_answer(r.code, r.text, "문서를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", {"문서": str(out)})
+    d = _json(r.stdout)
+    if r.code != 0 or d is None or not d.get("ok"):
+        return simple_answer(r.code, r.text, "문서를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", {"문서": str(out)})
+    return report_answer(d.get("warnings") or [], out, r.text)
 
 
 # ── 정해진 서식 채우기(학교폭력 사안 서류·회의록·동의서 …) ─────────────────────
