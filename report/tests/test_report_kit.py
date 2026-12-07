@@ -129,3 +129,19 @@ def test_rows_on_a_paragraph_role_warn_and_leave_no_marks(tmp_path: Path) -> Non
     result = report_kit.make({"blocks": [{"role": "1단계", "rows": [{"": "x"}]}]}, STANDARD, out)
     assert any(w.startswith("ROWS_NOT_A_TABLE_ROW") for w in result["warnings"])
     assert "\ue000" not in _section(out)
+
+
+def test_caption_above_a_table_keeps_with_it(tmp_path: Path) -> None:
+    """표 위 머리 글(□ …)이 쪽 끝에 혼자 남지 않게 '다음 문단과 함께'가 걸린다(실한컴에서 본 문제)."""
+    from hwpx import HwpxDocument
+
+    plan = {"blocks": [{"role": "2단계", "text": "본문"}, {"role": "2단계", "text": "<표 1> 추진 일정"},
+                       {"role": "일정표", "rows": [{"시기": "11월", "내용": "안내", "담당": "교무"}]}]}
+    out = tmp_path / "k.hwpx"
+    report_kit.make(plan, STANDARD, out)
+    with HwpxDocument.open(out) as doc:
+        paras = list(doc.sections[0].paragraphs)
+        at = next(i for i, p in enumerate(paras) if list(p.tables))
+        caption = next(p for p in reversed(paras[:at]) if (p.text or "").strip())
+        assert "추진 일정" in caption.text and caption.keep_with_next
+        assert not next(p for p in paras if p.text and "본문" in p.text).keep_with_next

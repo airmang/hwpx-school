@@ -91,6 +91,7 @@ def _grow_rows(output: Path, grow: dict[int, tuple[str, list[str], list[dict[str
                 warnings.append(f"ROWS_NOT_A_TABLE_ROW: role {role!r} 의 칸 {row_slots} 이 표의 한 행에 없음")
                 continue
             table, r = hit
+            _keep_caption_with(doc, table)
             if not rows:
                 table.delete_rows([r])
                 continue
@@ -116,6 +117,23 @@ def _grow_rows(output: Path, grow: dict[int, tuple[str, list[str], list[dict[str
         doc.text.replace(re.compile(f"{_MARK}[^{_MARK}]*{_MARK}"), "", everywhere=True)
         doc.save(output)
     return warnings
+
+
+def _keep_caption_with(doc: HwpxDocument, table: Any) -> None:
+    """표 바로 위의 빈 줄과 머리 글(□ 계획 대비 실적 같은)에 '다음 문단과 함께'를 건다 —
+    머리 글만 쪽 끝에 남고 표가 다음 쪽으로 넘어가지 않게."""
+
+    host = table.paragraph.element
+    for section in doc.sections:
+        paragraphs = list(section.paragraphs)
+        idx = next((k for k, paragraph in enumerate(paragraphs) if paragraph.element is host), None)
+        if idx is None:
+            continue
+        for paragraph in reversed(paragraphs[:idx]):
+            paragraph.keep_with_next = True
+            if (paragraph.text or "").strip() or list(paragraph.tables):
+                break
+        return
 
 
 def _amount(text: str) -> int | None:

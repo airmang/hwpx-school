@@ -47,11 +47,14 @@ def _내어(역할: str) -> int:
     return round(폭 * 크기[역할] / 기준)
 
 
-def _문단모양(doc: HwpxDocument, 왼쪽: int, 내어: int, 줄: int, 위: int = 0, 정렬: str = "JUSTIFY") -> str:
-    """기본 문단 모양(0번)에서 정렬·왼쪽 여백·내어쓰기·줄간격·문단 위 간격을 바꾼 모양 (HWPUNIT)."""
+def _문단모양(doc: HwpxDocument, 왼쪽: int, 내어: int, 줄: int, 위: int = 0, 정렬: str = "JUSTIFY",
+            다음과함께: bool = False) -> str:
+    """기본 문단 모양(0번)에서 정렬·왼쪽 여백·내어쓰기·줄간격·문단 위 간격을 바꾼 모양 (HWPUNIT).
+    다음과함께 = 한/글 '다음 문단과 함께'(제목이 쪽 끝에 혼자 남지 않게)."""
 
     return doc.styles.ensure_paragraph_format(
         base_para_pr_id_ref=0, alignment=정렬, margins={"left": 왼쪽, "intent": 내어, "prev": 위}, line_spacing=줄,
+        break_setting={"keep_with_next": True} if 다음과함께 else None,
     )
 
 
@@ -87,7 +90,8 @@ def main(out_dir: str | Path | None = None) -> None:
     }
     문단 = {
         "가운데": _문단모양(doc, 0, 0, 160, 0, "CENTER"),
-        "1단계": _문단모양(doc, 0, 0, 160, 400),
+        "1단계": _문단모양(doc, 0, 0, 160, 400, 다음과함께=True),
+        "붙임": _문단모양(doc, 0, 0, 160, 0, 다음과함께=True),  # 띠·□ 위 빈 줄, 띠 문단
         # 한/글은 첫 줄을 left에서, 둘째 줄부터 left+|내어쓰기|에서 시작한다(실렌더 확인).
         # 내어쓰기 = 부호와 뒤 빈칸 폭 → 둘째 줄이 내용 첫 글자에 맞는다. -·※ 는 ㅇ 내용 아래에서 시작.
         "2단계": _문단모양(doc, 700, -_내어("2단계"), 160, 200),
@@ -120,8 +124,8 @@ def main(out_dir: str | Path | None = None) -> None:
     나눔.page_break = True
 
     # 장 제목 띠 — 색 채운 번호 칸 | 좁은 틈 | 아래위 선만 있는 제목 칸. 위 빈 줄이 앞 장과 띄운다.
-    _문단(doc, "", 글자["띠간격"])
-    띠 = doc.add_table(1, 3)
+    _문단(doc, "", 글자["띠간격"], 문단["붙임"])
+    띠 = doc.add_table(1, 3, para_pr_id_ref=문단["붙임"])
     띠.set_column_widths([2, 0.3, 17])
     _칸(띠, 0, 0, "{{띠.번호}}", 글자["띠번호"], 문단["가운데"])
     _칸(띠, 0, 2, " {{띠.제목}}", 글자["띠제목"])
@@ -129,7 +133,7 @@ def main(out_dir: str | Path | None = None) -> None:
     띠.set_cell_border_fill(0, 1, 빈칸)
     띠.set_cell_border_fill(0, 2, 띠선)
 
-    _문단(doc, "", 글자["간격"])
+    _문단(doc, "", 글자["간격"], 문단["붙임"])
     _문단(doc, "□ {{1단계}}", 글자["1단계"], 문단["1단계"])
     _문단(doc, "ㅇ {{2단계}}", 글자["2단계"], 문단["2단계"])
     _문단(doc, "- {{3단계}}", 글자["3단계"], 문단["3단계"])
