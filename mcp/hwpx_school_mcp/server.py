@@ -39,6 +39,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
 학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
+학생 정보가 든 문서를 맡으면 내용을 읽기 전에 pseudonymize_document로 가명 파일을 만들어 그것으로 일하고, 끝에 restore_real_names로 실명을 되돌린다(대응표는 열지 않는다).
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
 
@@ -578,6 +579,97 @@ def renew_document(source_file: str, rules_json: str, out_file: str | None = Non
                       ["'요일 고쳐줘'처럼 말씀하시면 바꿀 목록에 더해 다시 만듭니다.", *todo],
                       확인할_곳=checks, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
     return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+
+
+# ── 학생 개인정보 가명화 ───────────────────────────────────────────────────
+
+def _pseudonym_dir() -> Path:
+    p = engines.output_dir() / "가명문서"
+    p.mkdir(parents=True, exist_ok=True)
+    return p.resolve()
+
+
+@mcp.tool(title="학생 개인정보 가명으로 바꾸기")
+@_answer
+def pseudonymize_document(source_file: str, names_file: str | None = None, style: str = "학생A",
+                          keep: list[str] | None = None) -> Answer:
+    """학생 정보가 든 한/글 문서(.hwp/.hwpx)의 이름·주민등록번호·전화·전자우편·주소를 가명(학생A·교사A·보호자A,
+    전화1·주소1)으로 바꾼 **새 파일**과 대응표를 만든다. 원본은 그대로 둔다. 문서 내용을 읽기 **전에** 먼저 부른다 —
+    결과에는 원래 값이 없고(홍○○처럼 가린 값만), 원래 값은 선생님 컴퓨터의 대응표 파일에만 있다. 대응표는 열지 않는다.
+    names_file은 더 찾을 이름 명단(.txt·.csv·.xlsx, 선생님 컴퓨터의 파일). style '성○○'이면 김○○ 꼴.
+    keep은 짐작이 틀려 바꾸지 않을 가명(예: ["학생C"]) — 같은 원본으로 다시 부를 때만 쓴다."""
+    f = _file(source_file, "가명으로 바꿀 문서")
+    args = ["form_kit", "pseudonymize", str(f), "-o", str(_pseudonym_dir()), "--style", style]
+    if names_file:
+        args += ["--names-file", str(_file(names_file, "이름 명단"))]
+    for k in keep or []:
+        args += ["--keep", k]
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "바꿈" not in d:
+        if d and d.get("까닭") == "명단을 읽지 못함":
+            return Answer("멈춤", "이름 명단 파일을 읽지 못했습니다.",
+                          ["엑셀(.xlsx) 파일로, 첫 줄에 '이름'이라고 적어 다시 주세요."], 기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    names = [f"{x['가명']}({x['가린값']})" for x in d["바꿈"] if x["종류"] == "이름"]
+    others = {k: v for k, v in d["센것"].items() if k != "이름"}
+    msg = f"가명으로 바꾼 새 파일을 만들었습니다. 이름 {len(names)}명"
+    msg += "".join(f", {k} {v}개" for k, v in others.items()) + "를 바꿨습니다. 원본은 그대로 두었습니다."
+    if names:
+        msg += " " + ", ".join(names) + "."
+    checks = [f"[짐작] {x['가명']}({x['가린값']})은 본문에서 짐작한 이름입니다 — 이름이 아니면 '{x['가명']}은 그대로 둬'라고 말씀해 주세요."
+              for x in d["짐작"]]
+    checks += [f"[남음] {x['가명'] + ': ' if x['가명'] else ''}{x['까닭']} {x['곳']}곳"
+               + (f"({x['가린값']})" if x.get("가린값") else "") for x in d["남은것"]]
+    todo = ["가명 파일을 열어 실명이 남은 곳이 없는지 한 번 봐 주세요.",
+            "대응표 파일에는 실명이 있습니다. 선생님 컴퓨터에만 두시고, 다른 분이나 AI에게 보내지 마세요.",
+            "다 쓴 뒤 '실명으로 되돌려줘'라고 하시면 원래 이름으로 바꿔 드립니다."]
+    files = {"가명 문서": d["output"], "대응표(보내지 마세요)": d["대응표"]}
+    rec = json.dumps({k: d[k] for k in ("센것", "바꿈", "남은것")}, ensure_ascii=False)[-4000:]
+    if checks:
+        return Answer("확인할 곳 있음", msg + f" 살펴볼 곳이 {len(checks)}군데 있습니다.", todo,
+                      확인할_곳=checks, 파일=files, 기술_기록=rec)
+    return Answer("완성", msg, todo, 파일=files, 기술_기록=rec)
+
+
+@mcp.tool(title="가명을 실명으로 되돌리기")
+@_answer
+def restore_real_names(source_file: str, map_file: str | None = None, out_file: str | None = None) -> Answer:
+    """가명(학생A·전화1)으로 쓴 한/글 문서나 글 파일(.txt·.md)을 대응표로 실명으로 되돌린 새 파일을 만든다.
+    map_file을 주지 않으면 만든문서/가명문서 폴더의 대응표가 하나일 때 그것을 쓴다. 결과에는 원래 값이 없다."""
+    f = _file(source_file, "되돌릴 문서")
+    if map_file:
+        m = _file(map_file, "대응표")
+    else:
+        maps = sorted(_pseudonym_dir().glob("*_대응표.json"))
+        near = f.with_name(f.stem + "_대응표.json")
+        if near.exists():
+            maps = [near]
+        if len(maps) != 1:
+            if not maps:
+                return Answer("멈춤", "대응표 파일을 찾지 못했습니다.",
+                              ["가명으로 바꿀 때 함께 만든 '…_대응표.json' 파일을 대화창에 끌어다 놓아 주세요."])
+            return Answer("선택 필요", "대응표가 여러 개입니다. 어느 문서의 대응표인가요? "
+                          + ", ".join(p.name for p in maps[:10]) + ".")
+        m = maps[0]
+    args = ["form_kit", "restore", str(f), "--map", str(m)]
+    if out_file:
+        args += ["-o", str(Path(out_file).expanduser())]
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "되돌림" not in d:
+        return stopped(r.text)
+    total = sum(x["개수"] for x in d["되돌림"])
+    msg = f"실명으로 되돌린 새 파일을 만들었습니다({total}곳). 가명 파일은 그대로 두었습니다."
+    checks = [f"'{x}'이(가) 아직 남아 있습니다." for x in d["남은가명"]]
+    todo = ["열어 보시고 이름·연락처가 맞게 들어갔는지 확인해 주세요."]
+    if not d["되돌림"]:
+        return Answer("확인할 곳 있음", "이 파일에서 가명(학생A 같은 말)을 찾지 못했습니다. 다른 대응표일 수 있습니다.",
+                      ["가명으로 바꿀 때 만든 대응표가 맞는지 확인해 주세요."], 파일={"문서": d["output"]},
+                      기술_기록=r.stdout[-2000:])
+    if checks:
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=checks, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
+    return Answer("완성", msg, todo, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
 
 
 # ── 받은 문서 결재 전 검토 ───────────────────────────────────────────────────

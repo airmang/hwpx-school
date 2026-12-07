@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,compare,gist,check,audit,merge,neis} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit,merge,neis,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -75,6 +75,18 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("data")
     n.add_argument("--kit", required=True)
     n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
+    g = sub.add_parser("pseudonymize", help="이름·주민번호·전화·주소를 가명(학생A)으로 바꾼 새 파일과 대응표를 만든다(원본 그대로)")
+    g.add_argument("source")
+    g.add_argument("-o", "--output", help="가명 파일(기본: <원본>_가명.hwpx)")
+    g.add_argument("--map", help="대응표 파일(기본: <가명 파일>_대응표.json) — 선생님 컴퓨터에만 둔다")
+    g.add_argument("--names-file", help="더 찾을 이름 명단(.txt·.csv·.xlsx)")
+    g.add_argument("--style", default="학생A", choices=["학생A", "성○○"], help="이름 가명 꼴")
+    g.add_argument("--keep", action="append", default=[], help="바꾸지 않을 가명(짐작이 틀렸을 때, 예: 학생C)")
+    g.add_argument("--rules", help="가명 규칙 JSON(기본: kits/가명화/가명규칙.json)")
+    b = sub.add_parser("restore", help="가명 문서·글을 대응표로 실명으로 되돌린 새 파일을 만든다")
+    b.add_argument("source")
+    b.add_argument("--map", required=True)
+    b.add_argument("-o", "--output")
     t = sub.add_parser("standards", help="2022 개정 교육과정 성취기준 원문 찾기 — 코드·앞머리(9과01)·낱말·문서 파일")
     t.add_argument("query", nargs="*", help="[9과01-01] · 9과01 · 광합성 · 시험지.hwpx")
     t.add_argument("--subject", help="과목 또는 교과군(예: 국어·공통수학1)")
@@ -144,6 +156,15 @@ def _run(a: argparse.Namespace) -> dict:
         from .neis import run
 
         out = run(a.data, a.kit, a.out)
+    elif a.cmd == "pseudonymize":
+        from .pseudonym import load_rules as pseudonym_rules, pseudonymize
+
+        out = pseudonymize(a.source, a.output, names_file=a.names_file, style=a.style, keep=a.keep,
+                           rules=pseudonym_rules(a.rules), map_file=a.map)
+    elif a.cmd == "restore":
+        from .pseudonym import restore
+
+        out = restore(a.source, a.map, a.output)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
