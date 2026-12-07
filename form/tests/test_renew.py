@@ -59,3 +59,14 @@ def test_cli(tmp_path, capsys):
     assert main(["renew", str(src), str(rules), "-o", str(tmp_path / "o.hwpx")]) == 0
     assert json.loads(capsys.readouterr().out)["바꿈"][0]["개수"] == 4
     assert main(["survey", str(src)]) == 0
+
+
+def test_weekday_check_dates_without_year():
+    """일정표처럼 해 없이 적은 날짜도 앞 날짜의 해로 요일을 본다."""
+    text = "기간: 2027. 3. 22.(월)\n- 3. 25.(목) 상담\n- 3. 26.(목) 마감\n- 12. 31.(금)\n- 1. 3.(월) 개학"
+    bad = weekday_mismatches(text)
+    assert [b["글"] for b in bad] == ["3. 26.(목)"]  # 2027. 3. 26.은 금요일, 2028. 1. 3.은 월요일
+    assert bad[0]["맞는요일"] == "금" and "짐작" in bad[0]["해"]
+    assert weekday_mismatches("3월 25일(수)", year=2027)[0]["맞는요일"] == "목"
+    assert weekday_mismatches("2027년 3월 25일(목요일)") == []
+    assert weekday_mismatches("3. 25.(목)") == []  # 해를 알 수 없으면 판단하지 않는다
