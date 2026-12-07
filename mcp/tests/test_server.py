@@ -119,6 +119,8 @@ def test_review_document_reports_without_changing(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
     assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert any("'일일히' → '일일이'" in c for c in d["확인할_곳"])
+    assert any(c.startswith("[이중피동·고쳐야 함]") for c in d["확인할_곳"])
     assert sample.read_bytes() == before
 
 

@@ -43,7 +43,7 @@
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
 | `form/` | 정해진 서식 채우기와 작년 문서 갱신(바꾸기 + 남은 옛 값·요일 검사) — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/`(학교폭력·가정통신문·회의록) | `skills/form`, `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes`, `skills/renew-document` |
-| `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
+| `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·맞춤법과 공문 표기(`표기규칙.json`)·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
 | `form/` | 정해진 서식 채우기 — 이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표(행 늘림), 합성 견본 `kits/학교폭력` | `skills/form`, `skills/school-violence` |
 | `form/` 안전보건 | 합성 견본 `kits/안전보건`(`scripts/씨앗_안전보건.py`) — 안전 점검표·위험성평가표·협의체 회의록·사고 보고서·이행 서약서 | `skills/school-safety` |
 | `form/kits/현장체험학습` | 현장체험학습 서류(계획서·통신문+동의서·안전 점검표·결과 보고서·교외체험학습) 합성 견본 — `form/scripts/씨앗_현장체험학습.py` | `skills/field-trip` |
