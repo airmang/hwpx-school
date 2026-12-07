@@ -114,7 +114,7 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "survey":
         out = survey(a.source)
     elif a.cmd == "review":
-        out = review(a.source, load_rules(a.rules))
+        out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd in ("compare", "gist"):
         import datetime as dt
 
@@ -125,7 +125,6 @@ def _run(a: argparse.Namespace) -> dict:
             out = cmp.compare(a.first, a.second, rules, show_names=a.show_names)
         else:
             out = cmp.gist(a.source, rules, dt.date.fromisoformat(a.today) if a.today else None)
-        out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
     elif a.cmd == "audit":
