@@ -32,15 +32,11 @@ uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o �
   (`inspect_mail_merge_placeholders`·`load_mail_merge_rows`·`merge_template_rows`),
   python-hwpx `hwpx.tools.document_merge.append_document`·`hwpx.tools.id_integrity`(모아찍기), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
   저장소에 넣지 않는다.
-- `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`). 흐름 착안은 kimjonghyeok62/safety-form(라이선스 없음 — 아이디어만, 코드·서식·글 가져오지 않음).
+- `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`).
 - `audit`(`form_kit/audit.py`)는 킷의 `"점검"` 규칙(합계·빈칸없음·묶음합계·성취기준·칸채움·들어있음·남은말·요일)으로
   다 쓴 문서를 읽기만 한다. 판정은 오류·경고·판정 불가(표를 못 찾음 — 통과 아님)·통과. `kits/평가계획`은 합성 견본이다
-  (`scripts/씨앗_평가계획.py`). 점검 항목 아이디어는 [hong-jame/pyeongga-checker](https://github.com/hong-jame/pyeongga-checker)
-  (라이선스 없음)에서 얻었고 코드·글은 가져오지 않았다.
-- 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
-  [Nampard/school-violence-docs](https://github.com/Nampard/school-violence-docs)(MIT)의 작업 원칙을 참고했다. 코드와 서식은 가져오지 않았다.
-- `kits/현장체험학습`도 합성 견본이다(`scripts/씨앗_현장체험학습.py`, 스킬 `skills/field-trip`). 서류를 한 번에 엮는 흐름은
-  [WBmaker2/school-trip-builder](https://github.com/WBmaker2/school-trip-builder)에서 착안했다(라이선스 없음 — 생각만, 코드·글은 가져오지 않음).
+  (`scripts/씨앗_평가계획.py`).
+- `kits/현장체험학습`도 합성 견본이다(`scripts/씨앗_현장체험학습.py`, 스킬 `skills/field-trip`).
 
 ## 학생부 문구 — 나이스 붙여넣기 글
 ```bash
@@ -50,7 +46,4 @@ uv run python scripts/씨앗_학생부.py kits/학생부                    # �
 - 학생부는 나이스에 붙여 넣는 글이라 한/글 파일이 아니다. `form_kit neis`는 세고 짚기만 하고 고치지 않는다.
   한도·바이트 규칙·확인 낱말은 `kits/학생부/나이스규칙.json`(2026학년도 기재요령 기준, 근거 적힘) — 해마다 이 파일만 고친다.
 - `kits/학생부/검토표.hwpx`는 협의회용 합성 검토표(학생 한 명 한 행, 사람 수만큼 행이 는다).
-- 작성 원칙(관찰 근거만, 초안으로 건넴, 글자 수와 NEIS Byte를 따로 셈)은
-  [blueshadow62/korean-school-records-toolkit](https://github.com/blueshadow62/korean-school-records-toolkit)의
-  생각을 참고했다. 그 저장소의 글·자료·코드는 가져오지 않았다(학생부 스킬은 비영리 조건 라이선스라 섞지 않는다).
-  기재요령 원문은 저장소에 넣지 않고 링크한다.
+- 기재요령 원문은 저장소에 넣지 않고 링크한다.

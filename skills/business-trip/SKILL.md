@@ -105,6 +105,3 @@ description: 출장·연수를 다녀온 선생님의 출장 복명서(혼자 �
 2. 비워 둔 칸 — "한/글에서 채워 주세요".
 3. "내기 전에 꼭 직접 확인해 주세요."
 
-출처: 출장자 여러 명·가는 길과 오는 길 운임 나누기·제공 식사 표시·공동 복명서 흐름은
-[kkhinlove-design/travel-expense-automation-kr](https://github.com/kkhinlove-design/travel-expense-automation-kr)(MIT)의
-작업 흐름을 참고했다. 코드와 양식은 가져오지 않았다.
