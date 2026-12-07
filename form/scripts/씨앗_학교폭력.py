@@ -97,6 +97,22 @@ _동의학생 = lambda n: {f"관련학생{i}_{k}": f"{lab}[{i}] > down"  # noqa:
     "종결동의서": {**_동의학생(3), "사안조사내용": "사안 조사 내용 > right"},
 }
 
+# 원본 빈 양식이 쪽보다 조금 길어 끝의 날짜·학교장 상자만 2쪽으로 넘어가는 서식(한/글 2024 렌더 확인) — 빈 글 칸 높이를 줄인다.
+# 서식 이름 → (이름표, 줄일 높이 HWPUNIT). 칸은 글이 차면 한/글이 다시 늘린다.
+줄임 = {"자체해결결과보고서": ("사안 조사 내용", 6400)}
+
+
+def _shrink_row(doc: HwpxDocument, label: str, by: int) -> None:
+    table = next(t for t in doc.tables.with_nested
+                 if any(p.is_anchor and p.cell.text == label for row in t.cell_map for p in row))
+    row = next(r for r, cells in enumerate(table.cell_map) if any(p.is_anchor and p.cell.text == label for p in cells))
+    for pos in table.cell_map[row]:
+        if pos.is_anchor and pos.row == row:
+            pos.cell.set_size(height=pos.cell.height - by)
+    sz = table.element.find("{http://www.hancom.co.kr/hwpml/2011/paragraph}sz")
+    sz.set("height", str(int(sz.get("height")) - by))
+
+
 명단 = {"사안접수보고서": {"관련학생": {"머리": ["학교명", "학번", "성명", "성별", "보호자 통보여부", "비고"]}}}
 
 
@@ -114,6 +130,8 @@ def make(src_dir: Path, out_dir: Path) -> dict:
                 raise SystemExit(f"{name}: '{find}'를 찾지 못함")
             if default is not None:
                 defaults[re.search(r"\{\{(.+?)\}\}", put).group(1)] = default
+        if name in 줄임:
+            _shrink_row(doc, *줄임[name])
         doc.save(out_dir / f"{name}.hwpx")
         spec = {"파일": f"{name}.hwpx", "칸": 칸[name]}
         if name in 명단:

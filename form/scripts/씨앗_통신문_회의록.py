@@ -40,7 +40,6 @@ def _unlink(paragraph) -> None:
 
 CUT = "- - - - - - - - - - - - - - - - ✂ 자 르 는 선 - - - - - - - - - - - - - - - -"
 REPLY = [  # (글, 가운데?)
-    ("", False),
     (CUT, True),
     ("", False),
     ("{{회신제목}}", True),
@@ -53,6 +52,22 @@ REPLY = [  # (글, 가운데?)
     ("{{회신안내}}", False),
     ("{{학교명}}장 귀하", True),
 ]
+
+
+FIT = 72000  # 바깥 표 전체 높이(HWPUNIT) — 쪽 본문 높이(84188 - 위·아래·머리말 여백 9069 = 75119)보다 낮게
+FIT_REPLY = 52000  # 회신서: 아래 회신란 12줄(약 20000) 자리를 남긴다
+
+
+def _fit_page(table, total: int) -> None:
+    """원본은 본문 칸이 높이 고정(59222)이라 바깥 표가 쪽보다 길어 날짜·학교장 줄이 2쪽으로 밀린다(한/글 2024 렌더 확인).
+    본문 상자 아래 빈 줄을 덜어 내고 본문 칸 높이를 표 전체가 total(회신서는 회신란 자리를 남김)이 되게 줄인다."""
+    body = table.cell(3, 0)
+    for p in body.paragraphs[9:]:
+        if not p.text.strip():
+            p.remove()
+    others = sum(table.cell(r, 0).height for r in range(table.row_count) if r != 3)
+    body.set_size(height=total - others)
+    table.element.find(f"{HP}sz").set("height", str(total))
 
 
 def _letter(src: Path, out: Path, reply: bool) -> dict:
@@ -83,16 +98,12 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
     _replace(doc, "안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
              "본문", defaults, keep=False)
 
-    if reply:  # 본문 상자 아래 빈 줄을 회신란으로 쓴다 — 칸 높이가 그대로라 쪽 수가 늘지 않는다.
-        empties = table.cell(3, 0).paragraphs[9:]
-        assert len(empties) >= len(REPLY) and not any(p.text.strip() for p in empties)
-        center = table.cell(4, 0).paragraphs[0].para_pr_id_ref  # 끝 날짜 줄의 가운데 정렬을 빌린다
-        for p, (text, mid) in zip(empties, REPLY):
-            p.text = text
-            if mid:
-                p.para_pr_id_ref = center
-        for p in empties[len(REPLY):len(REPLY) + 4]:  # 회신란 글이 빈 줄보다 높아 그만큼 빈 줄을 덜어 낸다
-            p.remove()
+    _fit_page(table, FIT_REPLY if reply else FIT)
+    if reply:  # 회신란은 통신문(날짜·학교장까지) 아래, 바깥 테두리 밖에 — 자르는 선 아래만 떼어 낸다.
+        greet = body[3]  # ' 학부모님 안녕하십니까?' — 본문 글꼴·왼쪽 정렬을 빌린다
+        center = table.cell(4, 0).paragraphs[0].para_pr_id_ref  # 끝 날짜 줄의 가운데 정렬
+        for text, mid in REPLY:
+            doc.add_paragraph(text, para_pr_id_ref=center if mid else greet.para_pr_id_ref, char_pr_id_ref=38)
         defaults.update({"회신제목": "회 신 서", "회신내용": "", "회신안내": ""})
 
     # 끝 — 날짜·학교장
