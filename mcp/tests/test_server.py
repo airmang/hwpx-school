@@ -124,6 +124,28 @@ def test_review_document_reports_without_changing(tmp_path):
     assert sample.read_bytes() == before
 
 
+def test_compare_documents_lists_mismatches_in_plain_words():
+    kit = server.engines.repo_root() / "form" / "kits" / "문서대조"
+    plan, result = kit / "견본_계획서.hwpx", kit / "견본_결과보고서.hwpx"
+    before = plan.read_bytes(), result.read_bytes()
+    d = _call("compare_documents", {"first_file": str(plan), "second_file": str(result)})
+    assert d["상태"] == "확인할 곳 있음", d
+    fixes = " ".join(d["고칠_곳"])
+    assert "30명" in fixes and "28명" in fixes and "1,450,000원" in fixes and "3번째 글자만 다름" in fixes
+    assert "박마버" not in fixes and "2027. 7. 30." in " ".join(d["확인할_곳"])
+    assert (plan.read_bytes(), result.read_bytes()) == before
+    same = _call("compare_documents", {"first_file": str(plan), "second_file": str(plan)})
+    assert same["상태"] == "완성"
+
+
+def test_read_official_letter_gives_deadlines():
+    letter = server.engines.repo_root() / "form" / "kits" / "문서대조" / "견본_공문.hwpx"
+    d = _call("read_official_letter", {"source_file": str(letter)})
+    assert d["상태"] == "완성", d
+    assert "독서 동아리" in d["안내"] and any("2027. 3. 19.(금)" in x for x in d["확인할_곳"])
+    assert json.loads(d["기술_기록"])["수신"] == "관내 중학교장"
+
+
 def test_form_check_lists_fixes_in_plain_words(tmp_path):
     data = tmp_path / "계획.json"
     data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {"평가영역": [
