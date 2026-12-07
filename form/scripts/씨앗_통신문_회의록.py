@@ -55,7 +55,7 @@ REPLY = [  # (글, 가운데?)
 
 
 FIT = 72000  # 바깥 표 전체 높이(HWPUNIT) — 쪽 본문 높이(84188 - 위·아래·머리말 여백 9069 = 75119)보다 낮게
-FIT_REPLY = 52000  # 회신서: 아래 회신란 12줄(약 20000) 자리를 남긴다
+REPLY_H = 20000  # 회신서: 마지막 칸에 더하는 회신란 12줄 높이(그만큼 본문 칸이 줄어 표 전체는 FIT)
 
 
 def _fit_page(table, total: int) -> None:
@@ -98,13 +98,15 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
     _replace(doc, "안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
              "본문", defaults, keep=False)
 
-    _fit_page(table, FIT_REPLY if reply else FIT)
-    if reply:  # 회신란은 통신문(날짜·학교장까지) 아래, 바깥 테두리 밖에 — 자르는 선 아래만 떼어 낸다.
-        greet = body[3]  # ' 학부모님 안녕하십니까?' — 본문 글꼴·왼쪽 정렬을 빌린다
-        center = table.cell(4, 0).paragraphs[0].para_pr_id_ref  # 끝 날짜 줄의 가운데 정렬
-        for text, mid in REPLY:
-            doc.add_paragraph(text, para_pr_id_ref=center if mid else greet.para_pr_id_ref, char_pr_id_ref=38)
+    if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 틀 표가 글 뒤에 떠 있어(원본 그대로) 표 밖 문단은 위에 겹친다.
+        last = table.cell(4, 0)
+        center = last.paragraphs[1].para_pr_id_ref  # 학교장 줄의 가운데 정렬
+        left = body[3].para_pr_id_ref  # ' 학부모님 안녕하십니까?'의 왼쪽 정렬
+        for text, mid in [("", False), *REPLY]:
+            last.add_paragraph(text, para_pr_id_ref=center if mid else left, char_pr_id_ref=38)
+        last.set_size(height=last.height + REPLY_H)
         defaults.update({"회신제목": "회 신 서", "회신내용": "", "회신안내": ""})
+    _fit_page(table, FIT)
 
     # 끝 — 날짜·학교장
     _replace(doc, "20○○. ○. ○.", "작성일", defaults)
