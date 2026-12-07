@@ -147,3 +147,11 @@ def test_table_captions_keep_with_table():
         ref = re.search(r'<hp:p [^>]*paraPrIDRef="(\d+)"[^>]*>(?:(?!</hp:p>).)*?<hp:t>관련학생</hp:t>', section, re.S).group(1)
         pr = re.search(rf'<hh:paraPr id="{ref}".*?</hh:paraPr>', header, re.S).group(0)
         assert 'keepWithNext="1"' in pr, form
+
+
+def test_roster_header_repeats_and_unknown_column_is_reported(tmp_path):
+    out = fill({"서식": "사안접수보고서", "명단": {"관련학생": [{"성명": "김○○", "학번": "20301"}]}}, KIT, tmp_path / "o.hwpx")
+    assert out["실패"] and "학번" in out["실패"][0]["칸"]
+    doc = HwpxDocument.open(str(tmp_path / "o.hwpx"))
+    roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
+    assert roster.repeat_header
