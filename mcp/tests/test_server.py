@@ -194,3 +194,20 @@ def test_report_build_tells_blanks_and_wrong_total(tmp_path):
     assert "합계" in d["안내"] and "400,000" in d["확인할_곳"][0]
     assert "산출근거" in d["안내"]  # 비운 칸을 알린다
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_pseudonymize_and_restore_never_return_real_names(tmp_path):
+    sample = server.engines.repo_root() / "form" / "kits" / "가명화" / "견본_가명화할문서.hwpx"
+    src = tmp_path / "홍길동_사안기록.hwpx"
+    src.write_bytes(sample.read_bytes())
+    d = _call("pseudonymize_document", {"source_file": str(src)})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert "홍길동" not in json.dumps(d, ensure_ascii=False) and "010-0000-0001" not in json.dumps(d, ensure_ascii=False)
+    assert "학생A(홍○○)" in d["안내"] and any("[짐작] 학생C" in c for c in d["확인할_곳"])
+    made = d["파일"]["가명 문서"]
+    assert made.endswith("학생A_사안기록_가명.hwpx")
+    b = _call("restore_real_names", {"source_file": made})  # 대응표 하나 — 저절로 찾는다
+    assert b["상태"] == "완성", b
+    assert "홍길동" not in json.dumps(b, ensure_ascii=False)
+    assert b["파일"]["문서"].endswith("학생A_사안기록_실명.hwpx")
