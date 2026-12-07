@@ -1,0 +1,26 @@
+{
+  "원천": "https://github.com/greatsong/k-curriculum-2022",
+  "태그": "v3.0.0",
+  "원본_sha256": "f1c997a04f2ef7a06bf0c5e4168af6d3442187d6c6ac68e275d0dd1285325090",
+  "건수": 6444,
+  "과목수": 292,
+  "스키마": 3,
+  "뺀_필드": [
+    "keywords",
+    "application_notes"
+  ],
+  "남긴_필드": [
+    "key",
+    "code",
+    "subject_group",
+    "subject",
+    "school_level",
+    "grade_group",
+    "curriculum_category",
+    "area",
+    "content",
+    "explanation",
+    "source_book",
+    "source_doc"
+  ]
+}

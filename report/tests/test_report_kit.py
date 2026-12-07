@@ -26,7 +26,7 @@ def test_standard_kit_matches_its_template(tmp_path: Path) -> None:
     assert fresh["skeletonOpenSafe"] is True
     assert fresh["roles"] == report_kit.roles(STANDARD)
     assert set(fresh["roles"]) == {"표제", "날짜", "쪽나눔", "띠", "1단계", "2단계", "3단계", "참고",
-                                   "일정표", "예산표", "실적표"}
+                                   "일정표", "예산표", "실적표", "사진", "로고", "조직도"}
 
 
 def test_seed_template_is_byte_reproducible(tmp_path: Path) -> None:
@@ -36,6 +36,8 @@ def test_seed_template_is_byte_reproducible(tmp_path: Path) -> None:
     script = ROOT / "scripts" / "씨앗_견본.py"
     runpy.run_path(str(script), run_name="seed")["main"](tmp_path)
     assert (tmp_path / "견본.hwpx").read_bytes() == (STANDARD / "견본.hwpx").read_bytes()
+    for png in (STANDARD / "예시그림").iterdir():
+        assert (tmp_path / "예시그림" / png.name).read_bytes() == png.read_bytes()
 
 
 def _tables(path: Path) -> list[list[list[str]]]:
@@ -86,8 +88,9 @@ def test_empty_rows_drop_the_marked_row(tmp_path: Path) -> None:
 def test_result_report_sample_builds(tmp_path: Path) -> None:
     plan = json.loads((STANDARD / "예시_결과보고.json").read_text(encoding="utf-8"))
     out = tmp_path / "r.hwpx"
-    result = report_kit.make(plan, STANDARD, out)
+    result = report_kit.make(plan, STANDARD, out, base_dir=STANDARD)
     assert result["ok"], result["errors"]
+    assert not [w for w in result["warnings"] if w.startswith("PICTURE")]
     실적 = next(t for t in _tables(out) if t[0][0] == "구분")
     assert len(실적) == 4 and 실적[3][0] == "사례 공유회"
 
@@ -96,9 +99,10 @@ def test_sample_plan_builds_without_leftover_placeholders(tmp_path: Path) -> Non
     plan = json.loads(SAMPLE.read_text(encoding="utf-8"))
     out = tmp_path / "out.hwpx"
 
-    result = report_kit.make(plan, STANDARD, out)
+    result = report_kit.make(plan, STANDARD, out, base_dir=STANDARD)
 
     assert result["ok"], result["errors"]
+    assert not [w for w in result["warnings"] if w.startswith("PICTURE")]
     assert result["styleCoverage"]["missing"] == []
     section = _section(out)
     assert "{{" not in section
@@ -169,3 +173,118 @@ def test_long_table_flows_over_the_page(tmp_path: Path) -> None:
     with HwpxDocument.open(out) as doc:
         table = next(iter(doc.tables.with_nested))
         assert table.row_count == 81 and not table.treat_as_char and table.page_split == "CELL"
+
+
+# ── 사진·로고·조직도 ─────────────────────────────────────────────
+
+PICS = STANDARD / "예시그림"
+
+
+def _pictures(path: Path) -> list[tuple[int, int]]:
+    from hwpx import HwpxDocument
+
+    with HwpxDocument.open(path) as doc:
+        return [(p.width, p.height) for p in doc.media.pictures]
+
+
+def test_photos_go_two_per_row_and_keep_their_shape(tmp_path: Path) -> None:
+    """사진 셋 → 두 장 표 + 한 장 표(남는 열은 지워 넓게). 사진은 칸 안에 비율을 지켜 들어간다."""
+    from hwpx import HwpxDocument
+
+    plan = {"blocks": [{"role": "사진", "pictures": [
+        {"file": "활동1.png", "caption": "공개 수업"}, {"file": "활동2.png", "caption": "협의회"}, "활동3.png"]}]}
+    out = tmp_path / "p.hwpx"
+    result = report_kit.make(plan, STANDARD, out, base_dir=PICS)
+    assert result["ok"], result["errors"]
+    assert not [w for w in result["warnings"] if w.startswith("PICTURE")]
+    tables = _tables(out)
+    assert [t[1] for t in tables] == [["공개 수업", "협의회"], [""]]
+    sizes = _pictures(out)
+    assert len(sizes) == 3
+    assert abs(sizes[0][0] / sizes[0][1] - 4 / 3) < 0.01 and abs(sizes[1][0] / sizes[1][1] - 3 / 4) < 0.01
+    with HwpxDocument.open(out) as doc:
+        for table, (w, h) in zip(list(doc.tables.with_nested), [sizes[0], sizes[2]]):
+            cell = table.cell_map[0][0].cell
+            assert w <= cell.width and h <= cell.height  # 칸을 넘지 않는다 → 한/글이 칸을 키우지 않는다
+        assert list(doc.tables.with_nested)[1].column_count == 1
+    section = _section(out)
+    assert "{{" not in section and "\ue000" not in section
+
+
+def test_missing_photo_keeps_the_frame_and_says_so(tmp_path: Path) -> None:
+    plan = {"blocks": [{"role": "사진", "pictures": [{"caption": "나중에 넣을 사진"}, "없는사진.jpg"]}]}
+    out = tmp_path / "m.hwpx"
+    result = report_kit.make(plan, STANDARD, out, base_dir=PICS)
+    assert result["ok"]
+    assert any(w.startswith("PICTURE_MISSING") for w in result["warnings"])
+    assert any(w.startswith("PICTURE_NOT_FOUND") and "없는사진.jpg" in w for w in result["warnings"])
+    assert _pictures(out) == [] and _tables(out)[0][1] == ["나중에 넣을 사진", ""]
+
+
+def test_not_a_picture_is_reported(tmp_path: Path) -> None:
+    (tmp_path / "사진.heic").write_bytes(b"\0\0\0\x18ftypheic")
+    result = report_kit.make({"blocks": [{"role": "로고", "picture": "사진.heic"}]}, STANDARD, tmp_path / "x.hwpx",
+                             base_dir=tmp_path)
+    assert any(w.startswith("PICTURE_FORMAT") for w in result["warnings"])
+
+
+def test_logo_fits_its_box(tmp_path: Path) -> None:
+    out = tmp_path / "l.hwpx"
+    result = report_kit.make({"blocks": [{"role": "로고", "picture": "로고.png"}]}, STANDARD, out, base_dir=PICS)
+    assert result["ok"] and not result["warnings"]
+    (w, h), = _pictures(out)
+    assert w == h and h <= round(20 * 7200 / 25.4)
+
+
+def test_picture_on_a_role_without_a_frame_warns(tmp_path: Path) -> None:
+    result = report_kit.make({"blocks": [{"role": "1단계", "text": "x", "picture": "로고.png"}]}, STANDARD,
+                             tmp_path / "n.hwpx", base_dir=PICS)
+    assert result["ok"] and any(w.startswith("PICTURE_NO_FRAME") for w in result["warnings"])
+
+
+def test_org_chart_spreads_departments_under_merged_top(tmp_path: Path) -> None:
+    from hwpx import HwpxDocument
+
+    plan = {"blocks": [{"role": "조직도", "values": {"위": "위원장 교장 ○○○"}, "columns": [
+        {"부서": "교무기획부", "사람": "부장 ○○○\n담당 ○○○"}, {"부서": "교육연구부", "사람": "부장 ○○○"},
+        {"부서": "학년부", "사람": "1~3학년 부장"}, {"부서": "행정실", "사람": ""}]}]}
+    out = tmp_path / "o.hwpx"
+    result = report_kit.make(plan, STANDARD, out)
+    assert result["ok"]
+    assert [w for w in result["warnings"] if "MARKED" in w] == ["MARKED_ROW_EMPTY: 조직도 4열 ['사람'] 빈칸"]
+    table = _tables(out)[0]
+    # 가운데를 주지 않았으니 그 행은 지워지고, 위 칸은 네 열에 걸친 한 칸이다.
+    assert table == [["위원장 교장 ○○○", "", "", ""], ["교무기획부", "교육연구부", "학년부", "행정실"],
+                     ["부장 ○○○\n담당 ○○○", "부장 ○○○", "1~3학년 부장", ""]]
+    with HwpxDocument.open(out) as doc:
+        t = next(iter(doc.tables.with_nested))
+        assert t.width == round(150 * 7200 / 25.4) and t.cell_map[0][0].cell.span[1] == 4
+        assert len(set(t.column_widths)) <= 2  # 고르게(나머지 1 차이)
+        assert len(t.cell_map[2][0].cell.paragraphs) == 2  # 줄바꿈 = 문단
+
+
+def test_org_chart_with_middle_tier(tmp_path: Path) -> None:
+    plan = {"blocks": [{"role": "조직도", "values": {"위": "교장", "가운데": "교감"},
+                        "columns": [{"부서": "교무", "사람": "○○○"}]}]}
+    out = tmp_path / "o.hwpx"
+    assert report_kit.make(plan, STANDARD, out)["ok"]
+    assert _tables(out)[0] == [["교장"], ["교감"], ["교무"], ["○○○"]]
+
+
+def test_jpeg_size_follows_exif_orientation() -> None:
+    import struct
+
+    from report_kit._pictures import _sniff
+
+    def jpeg(orientation: int | None) -> bytes:
+        app1 = b""
+        if orientation is not None:
+            tiff = b"II*\0" + struct.pack("<I", 8) + struct.pack("<H", 1) + struct.pack("<HHIHH", 0x0112, 3, 1, orientation, 0)
+            body = b"Exif\0\0" + tiff + struct.pack("<I", 0)
+            app1 = b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, 300, 400, 1) + b"\x01\x11\x00"
+        return b"\xff\xd8" + app1 + sof + b"\xff\xd9"
+
+    assert _sniff(jpeg(None)) == ("jpg", (400, 300))
+    assert _sniff(jpeg(1)) == ("jpg", (400, 300))
+    assert _sniff(jpeg(6)) == ("jpg", (300, 400))  # 휴대전화로 세워 찍은 사진

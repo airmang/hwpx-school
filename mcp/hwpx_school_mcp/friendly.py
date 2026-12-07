@@ -60,6 +60,8 @@ class Answer:
     확인할_곳: list[str] = field(default_factory=list)
     파일: dict[str, str] = field(default_factory=dict)
     쪽_그림: list[str] = field(default_factory=list)
+    자료: list[dict] = field(default_factory=list)  # 찾은 원문(예: 성취기준) — 그대로 옮겨 쓰라고 준다
+    출처: str = ""  # 자료의 출처 표기(라이선스) — 문서에 옮길 때 함께 적는다
     기술_기록: str = ""
 
     def as_dict(self) -> dict:
@@ -223,6 +225,26 @@ def simple_answer(code: int, text: str, ok_msg: str, files: dict[str, str] | Non
     return stopped(text)
 
 
+_PICTURE_SAYS = {
+    "PICTURE_MISSING": "사진을 받지 않아 사진 칸을 비워 두었습니다",
+    "PICTURE_NOT_FOUND": "사진 파일을 찾지 못했습니다",
+    "PICTURE_FORMAT": "그림 파일이 아니거나 한/글이 못 여는 형식입니다(JPG·PNG로 바꿔 주세요. 아이폰 HEIC 사진은 JPG로 저장하거나 보내기 해 주세요)",
+    "PICTURE_BROKEN": "사진 파일이 깨져 있어 읽지 못했습니다",
+    "PICTURE_NO_FRAME": "그 자리에는 사진 칸이 없어 사진을 넣지 못했습니다",
+}
+
+
+def _picture_notes(warnings: list[str]) -> list[str]:
+    """사진·로고 경고 → 선생님 말(파일 이름만 남긴다)."""
+    notes: list[str] = []
+    for w in warnings:
+        code, _, rest = w.partition(": ")
+        if code in _PICTURE_SAYS:
+            name = rest.split()[-1] if code in ("PICTURE_NOT_FOUND", "PICTURE_FORMAT", "PICTURE_BROKEN") else ""
+            notes.append(_PICTURE_SAYS[code] + (f": {name}" if name else ""))
+    return notes
+
+
 def report_answer(warnings: list[str], out: Path, text: str) -> Answer:
     """보고서·계획서 결과 — 빈칸과 합계 어긋남을 선생님 말로 알린다(고치지는 않는다)."""
     blanks: list[str] = []
@@ -230,17 +252,22 @@ def report_answer(warnings: list[str], out: Path, text: str) -> Answer:
         m = re.match(r"MARKED_SLOT_EMPTY: no value for \{\{(.+?)\}\}", w)
         if m:
             blanks.append(m.group(1).replace(".", " "))
-        m = re.match(r"MARKED_ROW_EMPTY: (\S+) (\d+)행 \[(.*)\]", w)
+        m = re.match(r"MARKED_ROW_EMPTY: (\S+) (\d+)(행|열) \[(.*)\]", w)
         if m:
-            cols = ", ".join(c.strip(" '") for c in m.group(3).split(","))
-            blanks.append(f"{m.group(1)} {m.group(2)}째 줄({cols})")
+            cols = ", ".join(c.strip(" '") for c in m.group(4).split(","))
+            blanks.append(f"{m.group(1)} {m.group(2)}째 {'줄' if m.group(3) == '행' else '칸'}({cols})")
     sums = [w.split(": ", 1)[1] for w in warnings if w.startswith("SUM_MISMATCH")]
+    pictures = _picture_notes(warnings)
     msg = "문서를 만들었습니다."
     if blanks:
         msg += f" 비워 둔 칸이 {len(blanks)}곳 있습니다: {'; '.join(blanks)}."
     todo = ["열어 보시고 고칠 곳을 말씀해 주세요. ○○로 비운 곳은 알려 주시면 채워 드립니다."]
+    if pictures:
+        todo.append("사진은 대화창에 올려 주시거나 사진이 든 폴더를 알려 주시면 넣어 드립니다. "
+                    "한/글에서 회색 사진 칸을 누르고 [입력]-[그림]으로 직접 넣으셔도 됩니다.")
     files = {"문서": str(out)}
-    if sums:
-        return Answer("확인할 곳 있음", msg + " 표의 합계가 줄마다 더한 값과 다릅니다.", todo,
-                      확인할_곳=sums, 파일=files, 기술_기록=_tail(text, 15))
+    if sums or pictures:
+        notes = pictures + sums
+        msg += " 표의 합계가 줄마다 더한 값과 다릅니다." if sums else ""
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=notes, 파일=files, 기술_기록=_tail(text, 15))
     return Answer("완성", msg, todo, 파일=files, 기술_기록=_tail(text, 15))

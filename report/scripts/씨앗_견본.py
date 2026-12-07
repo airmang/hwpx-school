@@ -37,6 +37,33 @@ DOTUM, BATANG = "0", "1"  # 기본 템플릿 글꼴 id
     "실적표": [("구분", "구분", 4), ("계획", "계획", 5), ("실적", "실적", 5), ("비고", "비고", 3)],
 }
 머리색 = "#E7EBF3"  # 합성 씨앗의 옅은 남색 머리 행
+사진틀색 = "#F2F2F2"  # 사진을 받지 않은 자리는 옅은 회색 틀로 남는다(한/글에서 넣으시게)
+
+
+def _mm(값: float) -> int:
+    return round(값 * 7200 / 25.4)
+
+
+def _png(가로: int, 세로: int, 색: tuple[int, int, int]) -> bytes:
+    """한 색 PNG(합성 예시 사진) — 외부 라이브러리 없이, 다시 만들어도 같은 바이트."""
+    import struct
+    import zlib
+
+    def 조각(종류: bytes, 내용: bytes) -> bytes:
+        return struct.pack(">I", len(내용)) + 종류 + 내용 + struct.pack(">I", zlib.crc32(종류 + 내용) & 0xFFFFFFFF)
+
+    줄 = b"\0" + bytes(색) * 가로
+    return (b"\x89PNG\r\n\x1a\n" + 조각(b"IHDR", struct.pack(">IIBBBBB", 가로, 세로, 8, 2, 0, 0, 0))
+            + 조각(b"IDAT", zlib.compress(줄 * 세로, 9)) + 조각(b"IEND", b""))
+
+
+def _예시그림(폴더: Path) -> None:
+    """예시 계획이 쓰는 합성 그림 — 가로 사진·세로 사진·로고. 실제 사진은 저장소에 넣지 않는다."""
+    폴더.mkdir(parents=True, exist_ok=True)
+    (폴더 / "활동1.png").write_bytes(_png(400, 300, (0x9F, 0xB8, 0xD9)))
+    (폴더 / "활동2.png").write_bytes(_png(300, 400, (0xB9, 0xD9, 0xA8)))
+    (폴더 / "활동3.png").write_bytes(_png(400, 300, (0xE8, 0xC8, 0x9C)))
+    (폴더 / "로고.png").write_bytes(_png(200, 200, (0x2E, 0x4A, 0x7D)))
 
 # 부호+빈칸 폭(HWPUNIT, 실렌더로 맞춘 값)과 그때의 글자 크기 — 크기를 바꾸면 비례해 줄인다.
 _내어기준 = {"2단계": (2000, 14), "3단계": (1100, 13), "참고": (1600, 12)}
@@ -87,6 +114,7 @@ def main(out_dir: str | Path | None = None) -> None:
         "띠간격": doc.styles.ensure_run(size=10),
         "표머리": doc.styles.ensure_run(bold=True, size=크기["표"], font="함초롬돋움"),
         "표": doc.styles.ensure_run(size=크기["표"], font="함초롬바탕"),
+        "조직위": doc.styles.ensure_run(bold=True, size=크기["표"], color="#FFFFFF", font="함초롬돋움"),
     }
     문단 = {
         "가운데": _문단모양(doc, 0, 0, 160, 0, "CENTER"),
@@ -104,6 +132,7 @@ def main(out_dir: str | Path | None = None) -> None:
     빈칸 = doc.styles.ensure_border_fill(border_color="#FFFFFF", active_borders=())
     표선 = doc.styles.ensure_border_fill(border_color="#000000")
     머리칸 = doc.styles.ensure_border_fill(border_color="#000000", fill_color=머리색)
+    사진틀 = doc.styles.ensure_border_fill(border_color="#000000", fill_color=사진틀색)
 
     # 제목표 — 위아래 굵은 선 사이에 두 줄 제목
     표제 = doc.add_table(1, 1)
@@ -160,8 +189,44 @@ def main(out_dir: str | Path | None = None) -> None:
             표.merge_cells(2, 0, 2, 금액열 - 1)
         표.set_header_rows(1)
 
+    # 사진 틀 — 사진 두 장 나란히(칸 높이 60mm) + 아래 설명 줄. 사진은 만들 때 칸 안에 비율을 지켜 들어간다.
+    # 사진이 셋 이상이면 이 표가 두 장씩 이어지고, 홀수 마지막 한 장은 오른쪽 열을 지워 가운데 크게 놓인다.
+    _문단(doc, "", 글자["간격"])
+    사진 = doc.add_table(2, 2, border_fill_id_ref=표선)
+    for 열 in range(2):
+        _칸(사진, 0, 열, "{{" + f"사진.그림{열 + 1}" + "}}", 글자["표"], 문단["가운데"])
+        사진.set_cell_border_fill(0, 열, 사진틀)
+        사진.cell(0, 열).vertical_alignment = "CENTER"
+        _칸(사진, 1, 열, "{{" + f"사진.설명{열 + 1}" + "}}", 글자["표"], 문단["가운데"])
+    사진.set_row_height(0, _mm(60))
+    사진.set_row_height(1, _mm(7))
+
+    # 로고 — 테두리 없는 한 칸 틀(가로 40mm·세로 20mm, 가운데). 로고 그림이 이 안에 비율을 지켜 들어간다.
+    _문단(doc, "", 글자["간격"])
+    로고 = doc.add_table(1, 1, border_fill_id_ref=빈칸, para_pr_id_ref=문단["가운데"])
+    로고.set_width(_mm(40))
+    로고.set_row_height(0, _mm(20))
+    _칸(로고, 0, 0, "{{로고.그림}}", 글자["표"], 문단["가운데"])
+
+    # 조직도 — 맨 위(위원장)·가운데(부위원장) 칸은 아래 부서 열 전체에 걸치고, 부서 열은 계획의 columns 수만큼
+    # 늘어난다. 가운데를 주지 않으면 그 행이 지워진다. 사람은 줄바꿈마다 한 줄.
+    _문단(doc, "", 글자["간격"])
+    조직 = doc.add_table(4, 1, border_fill_id_ref=표선)
+    _칸(조직, 0, 0, "{{조직도.위}}", 글자["조직위"], 문단["가운데"])
+    조직.set_cell_border_fill(0, 0, 띠채움)
+    _칸(조직, 1, 0, "{{조직도.가운데}}", 글자["표머리"], 문단["가운데"])
+    조직.set_cell_border_fill(1, 0, 머리칸)
+    _칸(조직, 2, 0, "{{조직도.부서}}", 글자["표머리"], 문단["가운데"])
+    조직.set_cell_border_fill(2, 0, 머리칸)
+    _칸(조직, 3, 0, "{{조직도.사람}}", 글자["표"], 문단["가운데"])
+    for 행, 높이 in enumerate((9, 8, 8, 12)):
+        조직.set_row_height(행, _mm(높이))
+    for 행 in range(4):
+        조직.cell(행, 0).vertical_alignment = "CENTER"
+
     out.mkdir(parents=True, exist_ok=True)
     doc.save(str(out / "견본.hwpx"))
+    _예시그림(out / "예시그림")
     doc.close()
     print(out / "견본.hwpx")
 

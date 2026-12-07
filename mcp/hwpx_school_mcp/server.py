@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
 import typing
 from pathlib import Path
 
@@ -26,13 +27,20 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 만든 파일은 경로를 읽어 주지 말고 '만든문서 폴더의 ○○ 파일'처럼 말하고, 가능하면 폴더를 직접 열어 드린다.
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
+보고서의 활동 사진·로고·조직도도 report_build로 넣는다(사진은 선생님 컴퓨터의 파일 경로, 학생 얼굴이 나온 사진은 공개 동의를 먼저 여쭌다).
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
+계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents, 공문 요약(무엇을·언제까지·누가)은 read_official_letter(둘 다 읽기만).
+받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
+성취기준 코드의 원문(2022 개정 교육과정)은 find_standards로 찾는다 — 성취기준 문장을 기억으로 쓰지 않는다.
+회의록 조치대장(무엇을·누가·언제까지)은 kit '회의록'의 '조치대장', 다음 회의 때 form_read_rows로 지난 조치대장을 읽어 회의록 '지난조치' 명단에 잇는다.
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
+반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
 학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
+학생 정보가 든 문서를 맡으면 내용을 읽기 전에 pseudonymize_document로 가명 파일을 만들어 그것으로 일하고, 끝에 restore_real_names로 실명을 되돌린다(대응표는 열지 않는다).
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
 
@@ -340,7 +348,8 @@ def assessment_build(manuscript: str, kit: str | None = None, out_file: str | No
 @_answer
 def report_build(plan_json: str, kit: str | None = None, out_file: str | None = None) -> Answer:
     """보고서·계획서 계획(JSON, skills/report/SKILL.md 형식)으로 견본 서식 그대로의 문서(hwpx)를 만든다.
-    일정표·예산표·실적표는 블록의 rows(줄마다 칸 이름 → 값)로 줄 수만큼 늘린다. 빈칸과 합계 어긋남을 알려 준다."""
+    일정표·예산표·실적표는 블록의 rows(줄마다 칸 이름 → 값)로 줄 수만큼 늘린다. 빈칸과 합계 어긋남을 알려 준다.
+    사진·로고는 블록의 pictures/picture(사진 파일 경로, 계획 파일 옆 기준), 조직도 부서는 columns로 넣는다."""
     plan = _file(plan_json, "보고서 계획")
     k = _resolve_kit(kit, "보고서")
     out = Path(out_file).expanduser() if out_file else _out(None, plan.stem) / f"{plan.stem}.hwpx"
@@ -574,15 +583,108 @@ def renew_document(source_file: str, rules_json: str, out_file: str | None = Non
     return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
 
 
+# ── 학생 개인정보 가명화 ───────────────────────────────────────────────────
+
+def _pseudonym_dir() -> Path:
+    p = engines.output_dir() / "가명문서"
+    p.mkdir(parents=True, exist_ok=True)
+    return p.resolve()
+
+
+@mcp.tool(title="학생 개인정보 가명으로 바꾸기")
+@_answer
+def pseudonymize_document(source_file: str, names_file: str | None = None, style: str = "학생A",
+                          keep: list[str] | None = None) -> Answer:
+    """학생 정보가 든 한/글 문서(.hwp/.hwpx)의 이름·주민등록번호·전화·전자우편·주소를 가명(학생A·교사A·보호자A,
+    전화1·주소1)으로 바꾼 **새 파일**과 대응표를 만든다. 원본은 그대로 둔다. 문서 내용을 읽기 **전에** 먼저 부른다 —
+    결과에는 원래 값이 없고(홍○○처럼 가린 값만), 원래 값은 선생님 컴퓨터의 대응표 파일에만 있다. 대응표는 열지 않는다.
+    names_file은 더 찾을 이름 명단(.txt·.csv·.xlsx, 선생님 컴퓨터의 파일). style '성○○'이면 김○○ 꼴.
+    keep은 짐작이 틀려 바꾸지 않을 가명(예: ["학생C"]) — 같은 원본으로 다시 부를 때만 쓴다."""
+    f = _file(source_file, "가명으로 바꿀 문서")
+    args = ["form_kit", "pseudonymize", str(f), "-o", str(_pseudonym_dir()), "--style", style]
+    if names_file:
+        args += ["--names-file", str(_file(names_file, "이름 명단"))]
+    for k in keep or []:
+        args += ["--keep", k]
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "바꿈" not in d:
+        if d and d.get("까닭") == "명단을 읽지 못함":
+            return Answer("멈춤", "이름 명단 파일을 읽지 못했습니다.",
+                          ["엑셀(.xlsx) 파일로, 첫 줄에 '이름'이라고 적어 다시 주세요."], 기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    names = [f"{x['가명']}({x['가린값']})" for x in d["바꿈"] if x["종류"] == "이름"]
+    others = {k: v for k, v in d["센것"].items() if k != "이름"}
+    msg = f"가명으로 바꾼 새 파일을 만들었습니다. 이름 {len(names)}명"
+    msg += "".join(f", {k} {v}개" for k, v in others.items()) + "를 바꿨습니다. 원본은 그대로 두었습니다."
+    if names:
+        msg += " " + ", ".join(names) + "."
+    checks = [f"[짐작] {x['가명']}({x['가린값']})은 본문에서 짐작한 이름입니다 — 이름이 아니면 '{x['가명']}은 그대로 둬'라고 말씀해 주세요."
+              for x in d["짐작"]]
+    checks += [f"[남음] {x['가명'] + ': ' if x['가명'] else ''}{x['까닭']} {x['곳']}곳"
+               + (f"({x['가린값']})" if x.get("가린값") else "") for x in d["남은것"]]
+    todo = ["가명 파일을 열어 실명이 남은 곳이 없는지 한 번 봐 주세요.",
+            "대응표 파일에는 실명이 있습니다. 선생님 컴퓨터에만 두시고, 다른 분이나 AI에게 보내지 마세요.",
+            "다 쓴 뒤 '실명으로 되돌려줘'라고 하시면 원래 이름으로 바꿔 드립니다."]
+    files = {"가명 문서": d["output"], "대응표(보내지 마세요)": d["대응표"]}
+    rec = json.dumps({k: d[k] for k in ("센것", "바꿈", "남은것")}, ensure_ascii=False)[-4000:]
+    if checks:
+        return Answer("확인할 곳 있음", msg + f" 살펴볼 곳이 {len(checks)}군데 있습니다.", todo,
+                      확인할_곳=checks, 파일=files, 기술_기록=rec)
+    return Answer("완성", msg, todo, 파일=files, 기술_기록=rec)
+
+
+@mcp.tool(title="가명을 실명으로 되돌리기")
+@_answer
+def restore_real_names(source_file: str, map_file: str | None = None, out_file: str | None = None) -> Answer:
+    """가명(학생A·전화1)으로 쓴 한/글 문서나 글 파일(.txt·.md)을 대응표로 실명으로 되돌린 새 파일을 만든다.
+    map_file을 주지 않으면 만든문서/가명문서 폴더의 대응표가 하나일 때 그것을 쓴다. 결과에는 원래 값이 없다."""
+    f = _file(source_file, "되돌릴 문서")
+    if map_file:
+        m = _file(map_file, "대응표")
+    else:
+        maps = sorted(_pseudonym_dir().glob("*_대응표.json"))
+        near = f.with_name(f.stem + "_대응표.json")
+        if near.exists():
+            maps = [near]
+        if len(maps) != 1:
+            if not maps:
+                return Answer("멈춤", "대응표 파일을 찾지 못했습니다.",
+                              ["가명으로 바꿀 때 함께 만든 '…_대응표.json' 파일을 대화창에 끌어다 놓아 주세요."])
+            return Answer("선택 필요", "대응표가 여러 개입니다. 어느 문서의 대응표인가요? "
+                          + ", ".join(p.name for p in maps[:10]) + ".")
+        m = maps[0]
+    args = ["form_kit", "restore", str(f), "--map", str(m)]
+    if out_file:
+        args += ["-o", str(Path(out_file).expanduser())]
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "되돌림" not in d:
+        return stopped(r.text)
+    total = sum(x["개수"] for x in d["되돌림"])
+    msg = f"실명으로 되돌린 새 파일을 만들었습니다({total}곳). 가명 파일은 그대로 두었습니다."
+    checks = [f"'{x}'이(가) 아직 남아 있습니다." for x in d["남은가명"]]
+    todo = ["열어 보시고 이름·연락처가 맞게 들어갔는지 확인해 주세요."]
+    if not d["되돌림"]:
+        return Answer("확인할 곳 있음", "이 파일에서 가명(학생A 같은 말)을 찾지 못했습니다. 다른 대응표일 수 있습니다.",
+                      ["가명으로 바꿀 때 만든 대응표가 맞는지 확인해 주세요."], 파일={"문서": d["output"]},
+                      기술_기록=r.stdout[-2000:])
+    if checks:
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=checks, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
+    return Answer("완성", msg, todo, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
+
+
 # ── 받은 문서 결재 전 검토 ───────────────────────────────────────────────────
 
-_REVIEW_KINDS = (("요일", "날짜와 요일"), ("공문꼴", "공문 쓰는 법"), ("숫자합", "표의 합계"), ("개인정보", "개인정보"))
+_REVIEW_KINDS = (("요일", "날짜와 요일"), ("공문꼴", "공문 쓰는 법"), ("표기", "맞춤법·표기"), ("숫자합", "표의 합계"),
+                 ("개인정보", "개인정보"))
 
 
 @mcp.tool(title="결재 전에 문서 살펴보기")
 @_answer
 def review_document(source_file: str) -> Answer:
     """받은 한/글 문서(.hwp/.hwpx)를 읽기만 하고 날짜·요일, 공문 쓰는 법(항목 기호 차례·끝 표시·붙임·날짜·금액),
+    맞춤법·띄어쓰기·이중피동(되어지다)·공문 시각 표기·어려운 공문 말,
     표의 계·합계·소계, 개인정보(주민등록번호·전화·실명 칸)를 확인해 알려 준다. 파일은 고치지 않는다.
     개인정보 값은 가려서만 돌려준다. 자세한 결과는 기술_기록(JSON)에 있다."""
     f = _file(source_file, "살펴볼 문서")
@@ -595,6 +697,9 @@ def review_document(source_file: str) -> Answer:
         checks.append(f"[날짜와 요일] {x['글']} — {x['까닭']}")
     for x in d["공문꼴"]:
         checks.append(f"[공문 쓰는 법] {x['까닭']}" + (f": {x['글']}" if x["글"] else ""))
+    for x in d.get("표기", []):
+        more = f" ({x['곳']}곳)" if x["곳"] > 1 else ""
+        checks.append(f"[{x['묶음']}·{x['정도']}] '{x['글']}' → '{x['바르게']}': {x['까닭']}{more}")
     for x in d["숫자합"]:
         checks.append(f"[표의 합계] {x['표']}번째 표 {x['칸']}: 적힌 값 {x['적힌값']}, 더하면 {x['더한값']}")
     for x in d["개인정보"]:
@@ -602,26 +707,94 @@ def review_document(source_file: str) -> Answer:
     summary = ", ".join(f"{name} {d['센것'][k]}곳" for k, name in _REVIEW_KINDS if d["센것"][k])
     tail = "파일은 고치지 않았습니다."
     if not checks:
-        return Answer("완성", f"날짜와 요일, 공문 쓰는 법, 표의 합계, 개인정보를 살펴봤는데 눈에 띄는 곳이 없습니다. {tail}",
+        return Answer("완성", f"날짜와 요일, 공문 쓰는 법, 맞춤법·표기, 표의 합계, 개인정보를 살펴봤는데 눈에 띄는 곳이 없습니다. {tail}",
                       ["내용이 맞는지는 선생님이 한 번 더 읽어 봐 주세요."], 기술_기록=r.stdout[-6000:])
     return Answer("확인할 곳 있음", f"살펴볼 곳이 {len(checks)}군데 있습니다({summary}). {tail}",
                   ["보내신 분께 고쳐 달라고 할 내용을 정리해 드릴까요?", "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
                   확인할_곳=checks, 기술_기록=r.stdout[-6000:])
 
 
+# ── 두 문서 맞춰 보기 · 공문 읽기 ──────────────────────────────────────────
+
+@mcp.tool(title="두 문서 맞춰 보기")
+@_answer
+def compare_documents(first_file: str, second_file: str) -> Answer:
+    """같은 일을 적은 한/글 문서 두 개(계획서↔결과보고서, 공문↔붙임, 신청서↔명단)를 읽기만 하고
+    날짜·인원·금액·이름이 서로 어긋난 곳을 찾는다. 같은 이름표(기간=일시=일정, 금액=예산=집행액, 표의 '강사료 · 금액')
+    아래 값이 다르면 '어긋남', 한쪽에만 나오는 값은 '한쪽에만'. 이름은 가려서(김○○)만 돌려주고 한 글자만 다르면
+    오타일 수 있다고 알린다. 파일은 고치지 않는다. 자세한 결과는 기술_기록(JSON)에 있다."""
+    a = _file(first_file, "첫째 문서")
+    b = _file(second_file, "둘째 문서")
+    r = engines.run("form", ["form_kit", "compare", str(a), str(b)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None or "센것" not in d:
+        return stopped(r.text)
+    na, nb = a.stem, b.stem
+    fix: list[str] = []
+    look: list[str] = []
+    for x in d["어긋남"]:
+        fix.append(f"[{x['종류']}] {x['이름표']}: {na}에는 {', '.join(x['가'])}, {nb}에는 {', '.join(x['나'])}")
+    for x in d["이름"]:
+        if "가" in x and "나" in x:
+            fix.append(f"[이름] {na} {x['가자리']}의 '{x['가']}'와 {nb} {x['나자리']}의 '{x['나']}' — {x['까닭']}")
+        else:
+            side = "가" if "가" in x else "나"
+            look.append(f"[이름] '{x[side]}'이(가) {na if side == '가' else nb}에만 있음({x[side + '자리']})")
+    for x in d["한쪽에만"]:
+        where = na if x["있는쪽"] == "가" else nb
+        look.append(f"[{x['종류']}] {x['값']}이(가) {where}에만 있음" + (f" — '{x['이름표']}'" if x["이름표"] else ""))
+    n = d["센것"]
+    tail = "파일은 고치지 않았습니다."
+    if not fix and not look:
+        return Answer("완성", f"두 문서의 날짜·인원·금액·이름을 맞춰 봤는데 어긋난 곳이 없습니다({n['맞음']}가지가 같음). {tail}",
+                      ["기계는 숫자와 이름만 봅니다. 내용은 선생님이 한 번 더 읽어 봐 주세요."], 기술_기록=r.stdout[-6000:])
+    return Answer("확인할 곳 있음",
+                  f"어긋난 곳 {len(fix)}군데, 한쪽에만 있는 것 {len(look)}가지를 찾았습니다({n['맞음']}가지는 같음). {tail}",
+                  ["계획과 결과는 원래 다를 수 있습니다. 어느 쪽이 맞는지 알려 주시면 고칠 문장을 정리해 드릴게요.",
+                   "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
+                  고칠_곳=fix, 확인할_곳=look[:15], 기술_기록=r.stdout[-6000:])
+
+
+@mcp.tool(title="공문 읽고 요약 재료 찾기")
+@_answer
+def read_official_letter(source_file: str) -> Answer:
+    """받은 공문(.hwp/.hwpx)을 읽기만 하고 제목·수신·발신·시행, 기계가 찾은 기한(날짜 + '까지'·'제출', 오늘부터 남은 날),
+    붙임, 본문 문단을 돌려준다 — 에이전트는 기술_기록의 JSON으로 '무엇을·언제까지·누가' 요약을 쓴다(skills/letter-summary).
+    날짜는 기한 목록에 있는 것만 쓰고 지어내지 않는다. 개인정보는 가려서 돌려준다."""
+    f = _file(source_file, "공문")
+    r = engines.run("form", ["form_kit", "gist", str(f)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None or "기한" not in d:
+        return stopped(r.text)
+    dues = [f"{x['날짜']}" + (f"({x['말']})" if x.get("말") else "") + f" — {x['글']}" for x in d["기한"]]
+    title = f"'{d['제목']}' 공문을 읽었습니다." if d["제목"] else "공문을 읽었습니다."
+    msg = title + (f" 기한이 {len(dues)}개 있습니다." if dues else " 기한('까지'·'제출')이 적힌 날짜는 찾지 못했습니다.")
+    return Answer("완성", msg, ["요약(무엇을·언제까지·누가)을 정리해 드릴게요. 날짜는 공문 원문과 한 번 더 맞춰 봐 주세요."],
+                  확인할_곳=dues, 기술_기록=r.stdout)  # 요약 재료 — 자르면 JSON이 깨진다(엔진이 본문 길이를 이미 줄인다)
+
+
 @mcp.tool(title="다 쓴 문서 점검하기")
 @_answer
-def form_check(document: str, kit: str, name: str | None = None, standards_file: str | None = None) -> Answer:
+def form_check(document: str, kit: str, name: str | None = None, standards_file: str | None = None,
+               standards_scope: str | None = None) -> Answer:
     """다 쓴 문서(.hwpx/.hwp)를 읽기만 하고 서식 설정의 점검 규칙으로 본다 — 예: kit '평가계획'이면
-    반영 비율 합 100, 성취기준이 평가에 이어졌는지, 채점 기준 배점 합, 빈칸, 날짜 요일.
-    standards_file(교육과정 성취기준 목록을 옮긴 글 파일)을 주면 빠진 성취기준도 본다. 문서는 고치지 않는다."""
+    반영 비율 합 100, 성취기준이 평가에 이어졌는지, 2022 개정 교육과정에 있는 코드인지, 채점 기준 배점 합, 빈칸, 날짜 요일.
+    빠진 성취기준까지 보려면 둘 중 하나를 준다: standards_file(성취기준 목록을 옮긴 글·hwpx 파일) 또는
+    standards_scope(이번 학기에 다루는 영역, 예: '9과01, 9과02' — 교육과정 데이터에서 그 영역 성취기준을 모두 꺼낸다).
+    문서는 고치지 않는다."""
     doc = _file(document, "점검할 문서")
     k = _resolve_form_kit(kit)
     args = ["form_kit", "audit", str(doc), "--kit", str(k)] + (["--name", name] if name else [])
     if standards_file:
         args += ["--standards", str(_file(standards_file, "성취기준 목록"))]
+    elif standards_scope:
+        args += ["--standards", standards_scope]
     r = engines.run("form", args)
     d = _json(r.stdout)
+    if d and d.get("까닭") == "성취기준 범위를 모름":
+        return Answer("멈춤", f"교육과정에서 찾지 못한 성취기준 범위가 있습니다({d.get('기술', '').split(': ', 1)[-1]}).",
+                      ["다루시는 단원의 성취기준 코드를 하나만 알려 주시면 범위를 다시 잡겠습니다."],
+                      기술_기록=r.text[-3000:])
     if d is None or "결과" not in d:
         return stopped(r.text)
     bad = [x["내용"] for x in d["결과"] if x["판정"] == "오류"]
@@ -634,6 +807,78 @@ def form_check(document: str, kit: str, name: str | None = None, standards_file:
                       기술_기록=r.text[-3000:])
     return Answer("확인할 곳 있음", msg, todo, 고칠_곳=bad, 확인할_곳=look, 파일={"문서": str(doc)},
                   기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="성취기준 원문 찾기")
+@_answer
+def find_standards(query: str = "", subject: str | None = None, grade: str | None = None,
+                   school_level: str | None = None, with_explanation: bool = False, limit: int = 30) -> Answer:
+    """2022 개정 교육과정 성취기준 6,444건에서 원문을 찾는다(인터넷 없이, 저장소에 담긴 데이터).
+    query: 쉼표나 빈칸으로 여럿 — 코드 '[9과01-01]', 영역 앞머리 '9과01'(그 영역 모두), 낱말 '광합성'(모두 들어 있는 것),
+    또는 문서 파일 경로(.hwpx/.hwp/.txt — 안에 적힌 코드를 모두). subject(과목·교과군), grade(초1-2·초3-4·초5-6·중1-3·고공통·고선택),
+    school_level(초·중·고)로 좁힌다. with_explanation이면 해설도. 결과 `자료`의 성취기준 문장은 고치지 말고 그대로 옮기고,
+    문서에 옮겨 적을 때는 `출처`를 함께 적는다. 평가 계획서·이원목적분류표·학생부 세특을 쓰기 전에 부른다."""
+    parts: list[str] = []
+    for piece in re.split(r"[,\n]+", query or ""):
+        piece = piece.strip()
+        if not piece:
+            continue
+        p = Path(piece).expanduser()
+        if p.suffix.lower() in (".hwpx", ".hwp", ".txt", ".md") and p.exists():
+            parts.append(str(p.resolve()))
+        else:
+            parts += piece.split()
+    if not parts and not (subject or grade or school_level):
+        return Answer("선택 필요", "어떤 성취기준을 찾을지 알려 주세요.",
+                      ["성취기준 코드(예: [9과01-01]), 단원 이름이나 낱말, 또는 과목과 학년을 말씀해 주세요."])
+    args = ["form_kit", "standards", *parts, "--limit", str(max(1, min(limit, 200)))]
+    for flag, v in (("--subject", subject), ("--grade", grade), ("--level", school_level)):
+        if v:
+            args += [flag, v]
+    if with_explanation:
+        args.append("--explain")
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "성취기준" not in d:
+        return stopped(r.text)
+    rows = d["성취기준"]
+    gone = d.get("없는코드", [])
+    look = [f"2022 개정 교육과정에 없는 코드: {c} — 오타이거나 2015 개정 코드일 수 있습니다." for c in gone]
+    if not rows:
+        return Answer("확인할 곳 있음" if gone else "찾지 못함", "교육과정에서 맞는 성취기준을 찾지 못했습니다.",
+                      ["낱말을 줄이거나 과목·학년을 바꿔서 다시 찾아볼까요?"], 확인할_곳=look, 출처=d.get("출처", ""),
+                      기술_기록=r.text[-2000:])
+    msg = f"성취기준 {d['찾은수']}개를 찾았습니다."
+    if d.get("더있음"):
+        msg += f" 앞의 {len(rows)}개만 보여 드립니다."
+    todo = ["성취기준 문장은 교육부 고시 원문 그대로입니다. 의심스러우면 국가교육과정정보센터(ncic.re.kr)에서 대조해 주세요."]
+    return Answer("확인할 곳 있음" if gone else "완성", msg, todo, 확인할_곳=look, 자료=rows, 출처=d.get("출처", ""),
+                  기술_기록=r.text[-2000:] if gone else "")
+
+
+@mcp.tool(title="다 쓴 서식의 명단 표 읽기")
+@_answer
+def form_read_rows(document: str, kit: str, name: str | None = None) -> Answer:
+    """다 쓴 서식 문서(.hwpx/.hwp)에서 명단 표를 읽어 값으로 돌려준다 — 읽기만 한다.
+    예: 지난 회의의 조치대장(kit '회의록', name '조치대장')을 읽어 다음 회의록의 '지난조치' 명단으로 넘긴다.
+    선생님이 한/글에서 손으로 적은 '조치 결과'도 읽힌다. 읽은 행은 기술_기록의 JSON("명단")에 있다."""
+    doc = _file(document, "읽을 문서")
+    k = _resolve_form_kit(kit)
+    r = engines.run("form", ["form_kit", "rows", str(doc), "--kit", str(k)] + (["--name", name] if name else []))
+    d = _json(r.stdout)
+    if d is None or ("명단" not in d and d.get("까닭") != "서식 이름을 모름"):
+        return stopped(r.text)
+    if "명단" not in d:
+        return Answer("멈춤", "어느 서식의 표를 읽을지 정해지지 않았습니다.",
+                      [f"서식 이름을 다음 중 하나로 정합니다: {', '.join(d.get('있는서식', []))}."], 기술_기록=r.text[-2000:])
+    counts = ", ".join(f"{m} {len(v)}줄" for m, v in d["명단"].items())
+    rec = json.dumps({"서식": d["서식"], "명단": d["명단"]}, ensure_ascii=False)
+    if d.get("못찾은명단"):
+        return Answer("확인할 곳 있음", f"{d['서식']}의 표를 다 찾지 못했습니다({counts or '읽은 표 없음'}).",
+                      ["이 문서가 그 서식으로 만든 것이 맞는지 확인해 주세요."],
+                      확인할_곳=[f"{m} 표를 찾지 못함" for m in d["못찾은명단"]], 파일={"문서": str(doc)}, 기술_기록=rec)
+    return Answer("완성", f"{d['서식']}에서 표를 읽었습니다({counts}). 문서는 고치지 않았습니다.", 파일={"문서": str(doc)},
+                  기술_기록=rec)
 
 
 @mcp.tool(title="학생부 문구 글자 수 확인")
