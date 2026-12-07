@@ -16,5 +16,6 @@ uv run pytest -q
   (`inspect_mail_merge_placeholders`), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
 - `kits/학교폭력`은 합성 견본이다(`scripts/씨앗_학교폭력.py`로 생성, 테스트가 바이트 일치 확인). 교육청 서식 원본은
   저장소에 넣지 않는다.
+- `kits/안전보건`도 합성 견본이다(`scripts/씨앗_안전보건.py`, `tests/test_safety_kit.py`). 흐름 착안은 kimjonghyeok62/safety-form(라이선스 없음 — 아이디어만, 코드·서식·글 가져오지 않음).
 - 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
   [Nampard/school-violence-docs](https://github.com/Nampard/school-violence-docs)(MIT)의 작업 원칙을 참고했다. 코드와 서식은 가져오지 않았다.

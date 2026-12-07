@@ -51,6 +51,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 학교 양식 살펴보기(등록 첫 단계) | `form_scan` |
 | 학습지 / 수행평가 / 보고서 | `worksheet_build` / `assessment_build` / `report_build` |
 | 정해진 서식 채우기(학교폭력 사안 서류 등) | `form_kit_info` → `form_fill` |
+| 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → `form_fill` |
 | 교육청·학교 서식 등록 | `form_register` |
 
 - 선생님 자료 자리: 학교 양식은 `~/hwpx-school/학교양식/<이름>/`(폴더 하나 = 양식 하나, 빈 원안지 양식 파일도 그 안에),
