@@ -104,3 +104,17 @@ def test_long_roster_flows_across_pages(tmp_path):
     assert roster.treat_as_char is False and roster.page_split == "CELL"
     short = fill({"서식": "사안접수보고서", "값": {"사안번호": "1호"}}, KIT, tmp_path / "short.hwpx")
     assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
+
+
+def test_table_captions_keep_with_table():
+    """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""
+    import re
+    import zipfile
+
+    for form in ("사안접수보고서", "전담기구심의결과보고서", "결과보고서"):
+        z = zipfile.ZipFile(KIT / f"{form}.hwpx")
+        header = z.read("Contents/header.xml").decode()
+        section = z.read("Contents/section0.xml").decode()
+        ref = re.search(r'<hp:p [^>]*paraPrIDRef="(\d+)"[^>]*>(?:(?!</hp:p>).)*?<hp:t>관련학생</hp:t>', section, re.S).group(1)
+        pr = re.search(rf'<hh:paraPr id="{ref}".*?</hh:paraPr>', header, re.S).group(0)
+        assert 'keepWithNext="1"' in pr, form
