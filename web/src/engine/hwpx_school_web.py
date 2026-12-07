@@ -43,11 +43,13 @@ def _catalog(kits: Path) -> dict[str, dict[str, Any]]:
         for name, spec in kit.get("서식", {}).items():
             if "일괄" in spec:  # 명단 일괄(상장·이름표)은 아직 브라우저에서 하지 않는다
                 continue
-            holders = slots(kit_dir / spec["파일"]).get("자리표시", [])
-            forms[name] = {"칸": list(spec.get("칸", {})), "자리표시": holders,
+            # 견본 없는 킷(학교마다 양식이 다름)은 칸 이름만 알리고, 파일은 학교 양식을 등록해야 만든다
+            holders = slots(kit_dir / spec["파일"]).get("자리표시", []) if spec.get("파일") else []
+            forms[name] = {"칸": list(spec.get("칸", {})), "자리표시": holders, "견본없음": not spec.get("파일"),
                            "명단": {m: r["머리"] for m, r in spec.get("명단", {}).items()}}
         if forms:
-            out[kit_dir.name] = {"이름": kit.get("이름", kit_dir.name), "서식": forms}
+            out[kit_dir.name] = {"이름": kit.get("이름", kit_dir.name), "서식": forms,
+                                 "견본없음": all(f["견본없음"] for f in forms.values())}
     return out
 
 
@@ -104,6 +106,10 @@ def make(text: str, kits: Path = KITS, out: Path = OUT, school: Path = SCHOOL) -
         kit_dir, people, ours = kits / kit, doc.get("명단") or {}, _school_form(school, kit, form)
         if ours:
             kit_dir, people = school / kit, _translate_rosters(people, ours)
+        elif cat[kit]["서식"][form]["견본없음"]:
+            problems.append(f"{form}: 학교마다 양식이 달라 견본이 없습니다. 아래 '우리 학교 양식으로 받기'에서 "
+                            "학교 빈 양식을 한 번 등록하면 그 양식으로 만들어 드립니다.")
+            continue
         res = fill({"서식": form, "값": doc.get("값") or {}, "명단": people}, kit_dir, path)
         if not path.exists():
             problems.append(f"{form}: 만들지 못했습니다({res.get('까닭', '까닭 모름')}).")
@@ -249,7 +255,8 @@ def register_school(src: str, kit: str, form: str, kits: Path = KITS, school: Pa
     fields = []
     taken: set[str] = set()
     std_fields: dict[str, str] = std.get("칸", {})
-    std_holders = [h for h in slots(kits / kit / std["파일"])["자리표시"] if h not in std_fields]
+    std_holders = [h for h in (slots(kits / kit / std["파일"])["자리표시"] if std.get("파일") else [])
+                   if h not in std_fields]
     for name in [*std_fields, *std_holders]:
         if name in holders:
             fields.append({"이름": name, "제안": "{{" + name + "}}", "자리표시": True})
