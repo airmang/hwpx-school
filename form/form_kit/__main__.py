@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,check,audit} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review,check,audit,merge,neis,standards} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("document")
     d.add_argument("--kit", required=True)
     d.add_argument("--name", help="서식 이름(점검 규칙이 있는 서식이 하나면 생략)")
-    d.add_argument("--standards", help="교육과정 성취기준 목록 파일(글 안의 [코드]만 읽는다)")
+    d.add_argument("--standards", help="성취기준 목록 파일(글 안의 [코드]만 읽는다) 또는 범위 글('9과01, 9과02')")
     m = sub.add_parser("merge", help="명단(.xlsx·.csv·.json) 한 줄마다 서식 한 장 — 상장·임명장")
     m.add_argument("names")
     m.add_argument("--kit", required=True)
@@ -66,6 +66,13 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("data")
     n.add_argument("--kit", required=True)
     n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
+    t = sub.add_parser("standards", help="2022 개정 교육과정 성취기준 원문 찾기 — 코드·앞머리(9과01)·낱말·문서 파일")
+    t.add_argument("query", nargs="*", help="[9과01-01] · 9과01 · 광합성 · 시험지.hwpx")
+    t.add_argument("--subject", help="과목 또는 교과군(예: 국어·공통수학1)")
+    t.add_argument("--grade", help="학년군(초1-2·초3-4·초5-6·중1-3·고공통·고선택)")
+    t.add_argument("--level", help="학교급(초·중·고)")
+    t.add_argument("--explain", action="store_true", help="성취기준 해설도 붙인다")
+    t.add_argument("--limit", type=int, default=30)
     a = ap.parse_args(argv)
 
     try:
@@ -108,6 +115,12 @@ def _run(a: argparse.Namespace) -> dict:
                     common=json.loads(a.common) if a.common else None,
                     columns=json.loads(a.columns) if a.columns else None,
                     first_numbers=json.loads(a.first_numbers) if a.first_numbers else None)
+    elif a.cmd == "standards":
+        from .standards import find
+
+        if not (a.query or a.subject or a.grade or a.level):
+            return {"ok": False, "까닭": "찾을 것이 없음"}
+        out = find(a.query, subject=a.subject, grade=a.grade, level=a.level, explain=a.explain, limit=a.limit)
     elif a.cmd == "neis":
         from .neis import run
 
@@ -124,7 +137,10 @@ def _audit(a: argparse.Namespace) -> dict:
     name = a.name or (next(iter(forms)) if len(forms) == 1 else None)
     if name not in forms:
         return {"ok": False, "까닭": "점검 규칙이 있는 서식을 모름", "서식": name, "있는서식": list(forms)}
-    standards = read_standards(a.standards) if a.standards else None
+    try:
+        standards = read_standards(a.standards) if a.standards else None
+    except ValueError as e:
+        return {"ok": False, "까닭": "성취기준 범위를 모름", "기술": str(e)}
     return {"서식": name, **check(a.document, forms[name]["점검"], standards)}
 
 

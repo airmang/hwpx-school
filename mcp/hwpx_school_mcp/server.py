@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
 import typing
 from pathlib import Path
 
@@ -30,6 +31,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
+성취기준 코드의 원문(2022 개정 교육과정)은 find_standards로 찾는다 — 성취기준 문장을 기억으로 쓰지 않는다.
 회의록 조치대장(무엇을·누가·언제까지)은 kit '회의록'의 '조치대장', 다음 회의 때 form_read_rows로 지난 조치대장을 읽어 회의록 '지난조치' 명단에 잇는다.
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
@@ -618,17 +620,26 @@ def review_document(source_file: str) -> Answer:
 
 @mcp.tool(title="다 쓴 문서 점검하기")
 @_answer
-def form_check(document: str, kit: str, name: str | None = None, standards_file: str | None = None) -> Answer:
+def form_check(document: str, kit: str, name: str | None = None, standards_file: str | None = None,
+               standards_scope: str | None = None) -> Answer:
     """다 쓴 문서(.hwpx/.hwp)를 읽기만 하고 서식 설정의 점검 규칙으로 본다 — 예: kit '평가계획'이면
-    반영 비율 합 100, 성취기준이 평가에 이어졌는지, 채점 기준 배점 합, 빈칸, 날짜 요일.
-    standards_file(교육과정 성취기준 목록을 옮긴 글 파일)을 주면 빠진 성취기준도 본다. 문서는 고치지 않는다."""
+    반영 비율 합 100, 성취기준이 평가에 이어졌는지, 2022 개정 교육과정에 있는 코드인지, 채점 기준 배점 합, 빈칸, 날짜 요일.
+    빠진 성취기준까지 보려면 둘 중 하나를 준다: standards_file(성취기준 목록을 옮긴 글·hwpx 파일) 또는
+    standards_scope(이번 학기에 다루는 영역, 예: '9과01, 9과02' — 교육과정 데이터에서 그 영역 성취기준을 모두 꺼낸다).
+    문서는 고치지 않는다."""
     doc = _file(document, "점검할 문서")
     k = _resolve_form_kit(kit)
     args = ["form_kit", "audit", str(doc), "--kit", str(k)] + (["--name", name] if name else [])
     if standards_file:
         args += ["--standards", str(_file(standards_file, "성취기준 목록"))]
+    elif standards_scope:
+        args += ["--standards", standards_scope]
     r = engines.run("form", args)
     d = _json(r.stdout)
+    if d and d.get("까닭") == "성취기준 범위를 모름":
+        return Answer("멈춤", f"교육과정에서 찾지 못한 성취기준 범위가 있습니다({d.get('기술', '').split(': ', 1)[-1]}).",
+                      ["다루시는 단원의 성취기준 코드를 하나만 알려 주시면 범위를 다시 잡겠습니다."],
+                      기술_기록=r.text[-3000:])
     if d is None or "결과" not in d:
         return stopped(r.text)
     bad = [x["내용"] for x in d["결과"] if x["판정"] == "오류"]
@@ -641,6 +652,53 @@ def form_check(document: str, kit: str, name: str | None = None, standards_file:
                       기술_기록=r.text[-3000:])
     return Answer("확인할 곳 있음", msg, todo, 고칠_곳=bad, 확인할_곳=look, 파일={"문서": str(doc)},
                   기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="성취기준 원문 찾기")
+@_answer
+def find_standards(query: str = "", subject: str | None = None, grade: str | None = None,
+                   school_level: str | None = None, with_explanation: bool = False, limit: int = 30) -> Answer:
+    """2022 개정 교육과정 성취기준 6,444건에서 원문을 찾는다(인터넷 없이, 저장소에 담긴 데이터).
+    query: 쉼표나 빈칸으로 여럿 — 코드 '[9과01-01]', 영역 앞머리 '9과01'(그 영역 모두), 낱말 '광합성'(모두 들어 있는 것),
+    또는 문서 파일 경로(.hwpx/.hwp/.txt — 안에 적힌 코드를 모두). subject(과목·교과군), grade(초1-2·초3-4·초5-6·중1-3·고공통·고선택),
+    school_level(초·중·고)로 좁힌다. with_explanation이면 해설도. 결과 `자료`의 성취기준 문장은 고치지 말고 그대로 옮기고,
+    문서에 옮겨 적을 때는 `출처`를 함께 적는다. 평가 계획서·이원목적분류표·학생부 세특을 쓰기 전에 부른다."""
+    parts: list[str] = []
+    for piece in re.split(r"[,\n]+", query or ""):
+        piece = piece.strip()
+        if not piece:
+            continue
+        p = Path(piece).expanduser()
+        if p.suffix.lower() in (".hwpx", ".hwp", ".txt", ".md") and p.exists():
+            parts.append(str(p.resolve()))
+        else:
+            parts += piece.split()
+    if not parts and not (subject or grade or school_level):
+        return Answer("선택 필요", "어떤 성취기준을 찾을지 알려 주세요.",
+                      ["성취기준 코드(예: [9과01-01]), 단원 이름이나 낱말, 또는 과목과 학년을 말씀해 주세요."])
+    args = ["form_kit", "standards", *parts, "--limit", str(max(1, min(limit, 200)))]
+    for flag, v in (("--subject", subject), ("--grade", grade), ("--level", school_level)):
+        if v:
+            args += [flag, v]
+    if with_explanation:
+        args.append("--explain")
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "성취기준" not in d:
+        return stopped(r.text)
+    rows = d["성취기준"]
+    gone = d.get("없는코드", [])
+    look = [f"2022 개정 교육과정에 없는 코드: {c} — 오타이거나 2015 개정 코드일 수 있습니다." for c in gone]
+    if not rows:
+        return Answer("확인할 곳 있음" if gone else "찾지 못함", "교육과정에서 맞는 성취기준을 찾지 못했습니다.",
+                      ["낱말을 줄이거나 과목·학년을 바꿔서 다시 찾아볼까요?"], 확인할_곳=look, 출처=d.get("출처", ""),
+                      기술_기록=r.text[-2000:])
+    msg = f"성취기준 {d['찾은수']}개를 찾았습니다."
+    if d.get("더있음"):
+        msg += f" 앞의 {len(rows)}개만 보여 드립니다."
+    todo = ["성취기준 문장은 교육부 고시 원문 그대로입니다. 의심스러우면 국가교육과정정보센터(ncic.re.kr)에서 대조해 주세요."]
+    return Answer("확인할 곳 있음" if gone else "완성", msg, todo, 확인할_곳=look, 자료=rows, 출처=d.get("출처", ""),
+                  기술_기록=r.text[-2000:] if gone else "")
 
 
 @mcp.tool(title="다 쓴 서식의 명단 표 읽기")
