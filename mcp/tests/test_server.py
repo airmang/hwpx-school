@@ -79,3 +79,28 @@ def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     assert d["상태"] == "완성", d
     assert "비워 둔 칸" in d["안내"] and "접수일시" in d["안내"]
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_renew_document_flags_weekdays_and_leftovers(tmp_path):
+    src = tmp_path / "작년.hwpx"
+    make = ("from hwpx.document import HwpxDocument; d = HwpxDocument.new(seed=0); "
+            "d.add_paragraph('2026학년도 상담 주간: 2026. 3. 23.(월), 담당 김○○'); d.save(r'%s')" % src)
+    assert server.engines.run("form", ["python", "-c", make], module=False).code == 0  # 엔진 쪽 python-hwpx로 만든다
+    rules = tmp_path / "r.json"
+    rules.write_text(json.dumps({"바꾸기": [{"찾기": "2026", "바꿀글": "2027"}], "옛값": ["김○○"]}), encoding="utf-8")
+    d = _call("renew_document", {"source_file": str(src), "rules_json": str(rules), "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("화요일" in c for c in d["확인할_곳"]) and any("김○○" in c for c in d["확인할_곳"])
+    assert src.exists() and (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_review_document_reports_without_changing(tmp_path):
+    sample = server.engines.repo_root() / "form" / "kits" / "결재검토" / "견본_검토할공문.hwpx"
+    before = sample.read_bytes()
+    d = _call("review_document", {"source_file": str(sample)})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
+    assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert sample.read_bytes() == before
