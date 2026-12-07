@@ -26,6 +26,22 @@
 </p>
 <p align="center"><sub>같은 6문항 원고를 저장소의 합성 서식(왼쪽)과 실제 한 학교의 원안지 양식(오른쪽, 학교 이름은 가림)에 조판하고 한컴오피스 12.30.0으로 렌더한 문항지.</sub></p>
 
+## 선생님이라면 여기부터
+
+명령어를 몰라도 됩니다. **Claude 앱에 플러그인 파일 하나를 올리면** 평소 말로 "시험지 만들어줘"라고 요청할 수 있습니다.
+
+1. [Releases](https://github.com/airmang/hwpx-school/releases)에서 `hwpx-school-plugin.zip`과 준비 파일(`hwpx-school-준비-Windows.cmd`)을 받습니다.
+2. 준비 파일을 더블클릭하고, Claude 앱을 껐다 켭니다.
+3. Claude 앱 **Customize → Plugins → 업로드**로 `hwpx-school-plugin.zip`을 올립니다.
+4. 새 대화에서 "hwpx-school 준비 확인해줘"라고 적습니다.
+
+자세한 순서는 [설치 안내](INSTALL.md)에 있습니다. AI 에이전트에게 이 저장소 주소를 주고 "설치해줘"라고 해도 됩니다 —
+에이전트는 [설치 안내](INSTALL.md)의 "에이전트가 설치할 때"를 따릅니다. Claude Code라면:
+
+```bash
+claude plugin marketplace add airmang/hwpx-school && claude plugin install hwpx-school@hwpx-school
+```
+
 ## 만드는 문서
 
 | 문서 | 폴더 | 할 수 있는 것 |
@@ -35,7 +51,7 @@
 | 수행평가 문제지 | `assessment/` | 학생용과 정답용(정답은 메모) 두 파일 |
 | 보고서·계획서 | `report/` | 장 제목 띠(색 칠한 번호 칸), 제목표, □ㅇ-※ 위계를 견본 서식 그대로. 자기 학교·교육청 문서로 견본을 만들면 그 서식으로 나옵니다 |
 
-## 시작하기
+## 시작하기 (개발자)
 
 Python 3.13과 [uv](https://docs.astral.sh/uv/)가 필요합니다. 배치 확인(렌더)에는 한컴오피스 한글(Windows 또는 macOS)이 필요합니다.
 

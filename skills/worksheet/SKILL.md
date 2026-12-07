@@ -5,6 +5,10 @@ description: 학교 양식 그대로의 학습지(hwpx·docx)를 마크다운 �
 
 # worksheet — 학습지 hwpx·docx 조판 (학교 무관)
 
+> **선생님께 말할 때는 `skills/hwpx-school/SKILL.md` §1을 따른다** — 명령어·경로·오류 코드·"기계 잔존"을 선생님께 그대로 말하지 않는다.
+> hwpx-school MCP 도구(`check_setup`·`exam_build` 등)가 보이면 아래 `uv run` 명령 대신 도구를 쓴다(§2 표). 명령은 도구가 없는 개발 환경용이다.
+
+
 엔진과 문법의 정본은 hwpx-school `worksheet/`다. **작업 전에 그 안의 `SKILL.md`와 `references/블록-문법.md`를 읽는다.**
 
 ## 킷 — 학교 킷은 저장소 밖

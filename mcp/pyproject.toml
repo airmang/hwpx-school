@@ -1,0 +1,19 @@
+[project]
+name = "hwpx-school-mcp"
+version = "0.1.0"
+description = "hwpx-school 엔진(시험지·학습지·수행평가·보고서)을 AI 대화창에 붙이는 MCP 서버 — 결과와 오류를 선생님 말로 돌려준다"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.20,<2"]
+
+[project.scripts]
+hwpx-school-mcp = "hwpx_school_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

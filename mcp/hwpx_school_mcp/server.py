@@ -1,0 +1,346 @@
+"""hwpx-school MCP 서버.
+
+선생님이 쓰는 AI 대화창(Claude 앱·Claude Code·Codex·Antigravity)에 붙어, 엔진 명령을 쉬운 이름의 도구로 내놓는다.
+도구는 모두 `상태`·`안내`·`다음_할_일`을 선생님 말로 돌려준다. 판단(문항 내용·양식 등록 결정)은 스킬이 하고,
+이 서버는 손(명령 실행·결과 옮기기)만 한다 — AGENTS.md 헌법 2.
+"""
+
+from __future__ import annotations
+
+import inspect
+import json
+import typing
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP
+
+from . import engines
+from .friendly import Answer, build_answer, lint_answer, simple_answer, stopped
+
+INSTRUCTIONS = """\
+hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가 문제지·보고서를 학교 한/글 양식 그대로 만들도록 돕는다.
+사용자는 대부분 컴퓨터에 익숙하지 않은 선생님이다. 선생님께 말할 때:
+- 도구 결과의 `안내`와 `다음_할_일`을 그대로, 또는 더 쉽게 전한다. `기술_기록`·명령어·파일 경로 문자열·오류 코드(E005, M8)·영어 낱말은 선생님께 보이지 않는다.
+- 쓰지 않는 말 → 쓰는 말: 킷 → 학교 양식 설정 · 원고/md → 문제 원고 · 조판 → 시험지 짜기 · 렌더 → 한/글로 쪽 모양 확인 · 기계 잔존 0 → 자동 점검에서 걸린 곳 없음(최종 확인은 선생님이 직접) · 답표시본 → 정답 표시본.
+- 한 번에 묻는 것은 세 가지 이하, '예/아니오'로 답할 수 있게. 쪽 그림(`쪽_그림`)이 있으면 글보다 그림을 먼저 보여 준다.
+- 만든 파일은 경로를 읽어 주지 말고 '만든문서 폴더의 ○○ 파일'처럼 말하고, 가능하면 폴더를 직접 열어 드린다.
+- 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
+처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
+문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
+"""
+
+mcp = FastMCP("hwpx-school", instructions=INSTRUCTIONS)
+
+
+# ── 자리 찾기 ────────────────────────────────────────────────────────────────
+
+def _kit_kind(folder: Path) -> str | None:
+    if (folder / "profile.json").exists():
+        return "보고서"
+    kj = folder / "kit.json"
+    if not kj.exists():
+        return None
+    try:
+        d = json.loads(kj.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if "boxes" in d and "form" in d:
+        return "시험지"
+    if "blocks" in d:
+        return "학습지"
+    if "skeleton" in d:
+        return "수행평가"
+    return None
+
+
+def _my_kits() -> list[tuple[str, str, Path]]:
+    root = engines.forms_dir()
+    if not root.is_dir():
+        return []
+    out = []
+    for f in sorted(p for p in root.iterdir() if p.is_dir()):
+        kind = _kit_kind(f)
+        if kind:
+            out.append((f.name, kind, f))
+    return out
+
+
+SAMPLE_KITS = {
+    "시험지": ("exam", "kits/synthetic"),
+    "학습지": ("worksheet", "kits/standard"),
+    "수행평가": ("assessment", "kits/standard"),
+    "보고서": ("report", "kits/standard"),
+}
+
+
+class Need(Exception):
+    """선생님께 물어야 해서 멈춘다 — Answer를 싣는다."""
+
+    def __init__(self, answer: Answer):
+        self.answer = answer
+
+
+def _resolve_kit(kit: str | None, kind: str) -> Path:
+    if kit:
+        p = Path(kit).expanduser()
+        if p.is_dir():
+            return p.resolve()
+        for cand in (engines.forms_dir() / kit, engines.repo_root() / SAMPLE_KITS[kind][0] / "kits" / kit):
+            if cand.is_dir():
+                return cand.resolve()
+        raise Need(Answer("멈춤", f"'{kit}' 학교 양식 설정을 찾지 못했습니다.",
+                          ["list_school_forms로 등록된 양식을 확인하거나, 양식 등록부터 합니다."]))
+    mine = [p for _, k, p in _my_kits() if k == kind]
+    if len(mine) == 1:
+        return mine[0]
+    if not mine:
+        engine, rel = SAMPLE_KITS[kind]
+        if kind == "시험지":
+            raise Need(Answer("양식 등록 필요", "아직 우리 학교 시험지 양식이 등록되지 않았습니다.",
+                              ["학교의 빈 원안지 양식 파일(.hwp 또는 .hwpx)을 대화창에 끌어다 놓고 '우리 학교 양식 등록해줘'라고 말씀해 주세요.",
+                               "먼저 연습용 견본 양식으로 해 보시려면 '연습용으로 해줘'라고 말씀해 주세요."]))
+        return (engines.repo_root() / engine / rel).resolve()
+    names = ", ".join(p.name for p in mine)
+    raise Need(Answer("선택 필요", f"등록된 {kind} 양식이 여러 개입니다: {names}. 어느 양식으로 할까요?"))
+
+
+def _resolve_form(kit_dir: Path, form: str | None) -> Path:
+    if form:
+        p = Path(form).expanduser()
+        if p.exists():
+            return p.resolve()
+        raise Need(Answer("멈춤", "학교 원안지 양식 파일을 찾지 못했습니다.", ["양식 파일을 대화창에 다시 끌어다 놓아 주세요."]))
+    try:
+        base = json.loads((kit_dir / "kit.json").read_text(encoding="utf-8"))["form"]["basename"]
+    except (OSError, ValueError, KeyError):
+        base = None
+    cands = ([kit_dir / base, kit_dir.parent / base] if base else []) + sorted(kit_dir.glob("*.hwpx"))
+    for c in cands:
+        if c.exists():
+            return c.resolve()
+    raise Need(Answer("멈춤", "이 학교 양식 설정에 짝이 되는 원안지 양식 파일이 없습니다.",
+                      [f"빈 원안지 양식 파일을 '{kit_dir.name}' 폴더에 넣어 두거나 대화창에 끌어다 놓아 주세요."]))
+
+
+def _file(path: str, what: str) -> Path:
+    p = Path(path).expanduser()
+    if not p.exists():
+        raise Need(Answer("멈춤", f"{what} 파일을 찾지 못했습니다.", ["파일을 대화창에 다시 끌어다 놓아 주세요."]))
+    return p.resolve()
+
+
+def _out(out_dir: str | None, stem: str) -> Path:
+    p = Path(out_dir).expanduser() if out_dir else engines.output_dir() / stem
+    p.mkdir(parents=True, exist_ok=True)
+    return p.resolve()
+
+
+def _answer(fn):
+    """도구 몸통의 Need·예외를 선생님 말로 — 도구는 늘 dict를 돌려준다."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapped(*a, **kw):
+        try:
+            return fn(*a, **kw).as_dict()
+        except Need as n:
+            return n.answer.as_dict()
+        except Exception as e:  # noqa: BLE001 — 선생님께 Traceback을 보이지 않는다
+            return stopped(f"{type(e).__name__}: {e}").as_dict()
+
+    # 도구 몸통은 Answer를 돌려주지만 밖으로는 dict다 — FastMCP가 반환 꼴을 dict로 보게 한다.
+    del wrapped.__wrapped__
+    wrapped.__signature__ = inspect.signature(fn, eval_str=True).replace(return_annotation=dict)
+    wrapped.__annotations__ = {**typing.get_type_hints(fn), "return": dict}
+    return wrapped
+
+
+# ── 도구 ─────────────────────────────────────────────────────────────────────
+
+@mcp.tool(title="준비 확인")
+@_answer
+def check_setup() -> Answer:
+    """처음 쓰는 선생님이면 맨 먼저 부른다. 준비 프로그램·엔진·한/글 연결·등록된 학교 양식을 확인하고,
+    엔진을 미리 받아 둔다(처음 한 번은 몇 분 걸린다)."""
+    if engines.uv_path() is None:
+        return stopped("UV_MISSING")
+    failed = [e for e in engines.ENGINES if engines.sync(e).code != 0]
+    if failed:
+        return Answer("멈춤", "프로그램 일부를 받지 못했습니다. 인터넷 연결을 확인해 주세요.",
+                      ["인터넷이 되는지 확인하신 뒤 '다시 준비해줘'라고 말씀해 주세요."], 기술_기록=", ".join(failed))
+    ok, log = engines.hancom_available()
+    forms = _my_kits()
+    engines.output_dir().mkdir(parents=True, exist_ok=True)
+    engines.forms_dir().mkdir(parents=True, exist_ok=True)
+    lines = ["준비가 끝났습니다."]
+    lines.append("한/글 연결도 확인했습니다." if ok else "다만 한/글을 찾지 못해, 쪽 모양 확인이 필요한 시험지 만들기는 아직 할 수 없습니다.")
+    lines.append(f"등록된 학교 양식: {', '.join(f'{n}({k})' for n, k, _ in forms)}." if forms
+                 else "아직 등록된 학교 양식은 없습니다.")
+    todo = [] if ok else ["한/글이 설치되어 있다면 한 번 켰다가 끈 뒤 '다시 확인해줘'라고 말씀해 주세요."]
+    if not forms:
+        todo.append("학교의 빈 원안지 양식 파일을 끌어다 놓고 '우리 학교 양식 등록해줘'라고 하시면 등록해 드립니다.")
+    return Answer("완성" if ok else "확인할 곳 있음", " ".join(lines), todo,
+                  파일={"학교 양식 폴더": str(engines.forms_dir()), "만든 문서 폴더": str(engines.output_dir())},
+                  기술_기록=f"{engines.platform_name()} · root={engines.repo_root()}\n{log[-800:]}")
+
+
+@mcp.tool(title="등록된 학교 양식 보기")
+@_answer
+def list_school_forms() -> Answer:
+    """이 컴퓨터에 등록된 학교 양식 설정(시험지·학습지·수행평가·보고서)을 보여 준다."""
+    forms = _my_kits()
+    if not forms:
+        return Answer("완성", "아직 등록된 학교 양식이 없습니다. 연습용 견본 양식은 언제든 쓸 수 있습니다.",
+                      ["학교 양식 파일을 끌어다 놓고 '우리 학교 양식 등록해줘'라고 말씀해 주세요."],
+                      파일={"학교 양식 폴더": str(engines.forms_dir())})
+    return Answer("완성", "등록된 학교 양식: " + ", ".join(f"{n}({k})" for n, k, _ in forms) + ".",
+                  파일={n: str(p) for n, _, p in forms})
+
+
+@mcp.tool(title="시험지 원고 점검")
+@_answer
+def exam_check(manuscript: str, kit: str | None = None) -> Answer:
+    """시험지 문제 원고(md)의 표기를 점검한다(시험지를 만들지는 않는다). manuscript = 원고 파일 경로,
+    kit = 학교 양식 설정 이름이나 폴더(없으면 등록된 하나를 쓴다)."""
+    md = _file(manuscript, "문제 원고")
+    k = _resolve_kit(kit, "시험지")
+    r = engines.run("exam", ["exam_kit.lint", str(md), "--kit", str(k)])
+    return lint_answer(r.code, r.text)
+
+
+@mcp.tool(title="시험지 만들기")
+@_answer
+def exam_build(manuscript: str, kit: str | None = None, form: str | None = None, out_dir: str | None = None,
+               draft: bool = False) -> Answer:
+    """문제 원고(md)로 학교 양식 그대로의 문항지·정답 표시본 hwpx를 만들고 한/글로 쪽 모양을 확인한다(몇 분 걸린다).
+    시행일·인쇄 매수 같은 값이 아직 안 정해졌으면 draft=True. 결과의 `쪽_그림`을 선생님께 먼저 보여 준다.
+    out_dir가 없으면 '만든문서/<원고 이름>/'에 둔다."""
+    md = _file(manuscript, "문제 원고")
+    k = _resolve_kit(kit, "시험지")
+    f = _resolve_form(k, form)
+    out = _out(out_dir, md.stem)
+    args = ["exam_kit.build", str(md), "--kit", str(k), "--form", str(f), "--out", str(out)]
+    if draft:
+        args.append("--draft")
+    r = engines.run("exam", args, timeout=engines.LONG)
+    return build_answer(r.code, r.text, out, md.stem)
+
+
+@mcp.tool(title="한/글 원안지를 원고로 바꾸기")
+@_answer
+def exam_from_hwp(hwp_file: str, kit: str | None = None, out_dir: str | None = None,
+                  front: list[str] | None = None) -> Answer:
+    """선생님이 한/글로 이미 만든 원안지(.hwp·.hwpx)를 문제 원고(md)로 바꾼다. 학교 양식이 없으면 일반 규칙으로 읽는다.
+    문서에서 못 읽은 시험 정보는 front=["학년=2", "과목=정보"]처럼 준다."""
+    src = _file(hwp_file, "원안지")
+    out = _out(out_dir, src.stem)
+    args = ["exam_kit.reverse", str(src), "--out", str(out / "원고.md")]
+    try:
+        args += ["--kit", str(_resolve_kit(kit, "시험지"))]
+    except Need:
+        if kit:
+            raise
+    if front:
+        args += ["--front", *front]
+    r = engines.run("exam", args, timeout=engines.SHORT)
+    a = simple_answer(r.code, r.text, "원안지를 문제 원고로 바꿨습니다. 한 번 훑어보시고 다르게 읽힌 곳이 있으면 말씀해 주세요.",
+                      {"문제 원고": str(out / "원고.md")})
+    if a.상태 != "완성" and "--front" in r.text:
+        a = Answer("원고 고칠 곳 있음", "원안지에서 시험 정보(학년·과목 등) 일부를 읽지 못했습니다.",
+                   ["빠진 정보를 알려 주시면 넣어서 다시 바꾸겠습니다."], 기술_기록=a.기술_기록)
+    return a
+
+
+@mcp.tool(title="고친 글만 바꿔 끼우기")
+@_answer
+def exam_patch(manuscript: str, previous_dir: str, kit: str | None = None, form: str | None = None,
+               out_dir: str | None = None) -> Answer:
+    """막바지 오탈자·숫자·정답만 고쳤을 때, 앞서 만든 시험지의 쪽 배치는 그대로 두고 고친 글만 바꿔 끼운다.
+    배치가 바뀌어야 하면 '다시 만들어야 함'을 돌려준다 — 그때는 exam_build."""
+    md = _file(manuscript, "고친 문제 원고")
+    prev = _file(previous_dir, "앞서 만든 시험지 폴더")
+    k = _resolve_kit(kit, "시험지")
+    f = _resolve_form(k, form)
+    out = _out(out_dir, md.stem + "_고침")
+    r = engines.run("exam", ["exam_kit.patch", str(md), "--prev", str(prev), "--kit", str(k), "--form", str(f),
+                             "--out", str(out)], timeout=engines.LONG)
+    return build_answer(r.code, r.text, out, md.stem, patch=True)
+
+
+@mcp.tool(title="한/글에서 손으로 고친 곳 찾기")
+@_answer
+def exam_find_hand_edits(edited_hwpx: str, manuscript: str, kit: str | None = None, form: str | None = None) -> Answer:
+    """선생님이 한/글에서 직접 고친 시험지 파일과 원래 원고를 견줘, 고친 곳을 원고 자리로 알려 준다.
+    결과를 원고에 옮긴 뒤 exam_build로 다시 만든다(손으로 고친 것은 다시 만들면 사라지므로)."""
+    hw = _file(edited_hwpx, "고친 시험지")
+    md = _file(manuscript, "문제 원고")
+    k = _resolve_kit(kit, "시험지")
+    f = _resolve_form(k, form)
+    work = _out(None, md.stem + "_손편집")
+    r = engines.run("exam", ["exam_kit.handdiff", str(hw), "--md", str(md), "--kit", str(k), "--form", str(f),
+                             "--work", str(work)], timeout=engines.LONG)
+    if r.code == 0:
+        return Answer("완성", "한/글에서 고친 곳이 없습니다. 원고와 같습니다.", 기술_기록=r.text[-1500:])
+    if r.code == 1:
+        return Answer("확인할 곳 있음", "한/글에서 고치신 곳을 찾았습니다. 원고에 옮겨 적고 다시 만들겠습니다.",
+                      ["'반영해줘'라고 하시면 원고를 고치고 시험지를 다시 만듭니다."], 기술_기록=r.text[-4000:])
+    return stopped(r.text)
+
+
+@mcp.tool(title="학교 양식 살펴보기")
+@_answer
+def form_scan(form_file: str) -> Answer:
+    """학교 빈 원안지 양식(.hwpx)을 해부해 보고서를 만든다 — 양식 등록의 첫 단계. 보고서는 에이전트가 읽고,
+    선생님께는 판단이 필요한 몇 가지만 그림과 함께 묻는다(skills/exam/references/학교-등록.md)."""
+    f = _file(form_file, "학교 양식")
+    out = _out(None, "양식살펴보기") / f"{f.stem}_해부.md"
+    r = engines.run("exam", ["exam_kit.onboard", "scan", str(f), "--out", str(out)])
+    return simple_answer(r.code, r.text, "양식을 살펴봤습니다. 몇 가지만 여쭤보고 등록을 마치겠습니다.", {"해부 보고": str(out)})
+
+
+@mcp.tool(title="학습지 만들기")
+@_answer
+def worksheet_build(manuscript: str, kit: str | None = None, out_file: str | None = None) -> Answer:
+    """학습지 원고(md)로 학습지를 만든다. out_file 확장자가 .docx면 워드, 없으면 한/글(.hwpx)."""
+    md = _file(manuscript, "학습지 원고")
+    k = _resolve_kit(kit, "학습지")
+    out = Path(out_file).expanduser() if out_file else _out(None, md.stem) / f"{md.stem}.hwpx"
+    r = engines.run("worksheet", ["worksheet.cli", "compose", str(md), "--kit", str(k), "-o", str(out)])
+    if r.code != 0:
+        return stopped(r.text)
+    c = engines.run("worksheet", ["worksheet.cli", "check", str(md), "--kit", str(k), "--out", str(out)])
+    if c.code == 1:
+        return Answer("확인할 곳 있음", "학습지를 만들었습니다. 자동 점검에서 살펴볼 곳이 나왔습니다.",
+                      ["살펴볼 곳을 쉬운 말로 정리해 드릴게요."], 파일={"학습지": str(out)}, 기술_기록=c.text[-3000:])
+    return simple_answer(c.code, c.text, "학습지를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", {"학습지": str(out)})
+
+
+@mcp.tool(title="수행평가 문제지 만들기")
+@_answer
+def assessment_build(manuscript: str, kit: str | None = None, out_file: str | None = None) -> Answer:
+    """수행평가 원고(md)로 학생용·정답용 문제지(hwpx)를 만든다."""
+    md = _file(manuscript, "수행평가 원고")
+    k = _resolve_kit(kit, "수행평가")
+    out = Path(out_file).expanduser() if out_file else _out(None, md.stem) / f"{md.stem}.hwpx"
+    r = engines.run("assessment", ["assessment.cli", "compose", str(md), "--kit", str(k), "-o", str(out)])
+    files = {"문제지": str(out)} | {p.stem: str(p) for p in out.parent.glob(f"{out.stem}*.hwpx")}
+    return simple_answer(r.code, r.text, "수행평가 문제지를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", files)
+
+
+@mcp.tool(title="보고서·계획서 만들기")
+@_answer
+def report_build(plan_json: str, kit: str | None = None, out_file: str | None = None) -> Answer:
+    """보고서·계획서 계획(JSON, skills/report/SKILL.md 형식)으로 견본 서식 그대로의 문서(hwpx)를 만든다."""
+    plan = _file(plan_json, "보고서 계획")
+    k = _resolve_kit(kit, "보고서")
+    out = Path(out_file).expanduser() if out_file else _out(None, plan.stem) / f"{plan.stem}.hwpx"
+    r = engines.run("report", ["report_kit", "make", str(plan), "--kit", str(k), "-o", str(out)])
+    return simple_answer(r.code, r.text, "문서를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", {"문서": str(out)})
+
+
+def main() -> None:
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()
