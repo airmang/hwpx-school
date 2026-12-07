@@ -1,4 +1,4 @@
-"""평가 계획서 — 합성 견본(kits/평가계획) 채우기와 점검(form_kit check)을 한컴 없이 검사한다."""
+"""평가 계획서 — 합성 견본(kits/평가계획) 채우기와 점검(form_kit audit)을 한컴 없이 검사한다."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from hwpx.document import HwpxDocument
 
 from form_kit import fill, load_kit
 from form_kit.__main__ import main
-from form_kit.check import ERROR, PASS, UNKNOWN, WARN, check, read_standards
+from form_kit.audit import ERROR, PASS, UNKNOWN, WARN, check, read_standards
 
 KIT = Path(__file__).resolve().parents[1] / "kits" / "평가계획"
 RULES = load_kit(KIT)["서식"]["평가계획서"]["점검"]
@@ -146,10 +146,10 @@ def test_cli_check(tmp_path, capsys):
     fill(_plan(), KIT, tmp_path / "p.hwpx")
     std = tmp_path / "목록.txt"
     std.write_text("[9과01-01]\n[9과01-02]\n[9과02-01]\n", encoding="utf-8")
-    assert main(["check", str(tmp_path / "p.hwpx"), "--kit", str(KIT), "--standards", str(std)]) == 0
+    assert main(["audit", str(tmp_path / "p.hwpx"), "--kit", str(KIT), "--standards", str(std)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["서식"] == "평가계획서" and out["통과"]
-    assert main(["check", str(tmp_path / "p.hwpx"), "--kit", str(KIT.parent / "학교폭력")]) == 1
+    assert main(["audit", str(tmp_path / "p.hwpx"), "--kit", str(KIT.parent / "학교폭력")]) == 1
     assert json.loads(capsys.readouterr().out)["까닭"] == "점검 규칙이 있는 서식을 모름"
 
 
