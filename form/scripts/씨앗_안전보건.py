@@ -22,12 +22,20 @@ _고정_시각 = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
 DOTUM = "0"
 
 
-def _new():
+def _new(landscape: bool = False):
     doc = HwpxDocument.new(seed=0, now=_고정_시각)
+    if landscape:  # 열이 많은 표(위험성평가표)는 가로 쪽 — 세로 A4에선 칸이 좁아 글이 한 글자씩 꺾인다
+        doc.page.set_size(orientation="LANDSCAPE")
     face = doc.styles.fonts("HANGUL")[DOTUM].face
     title = doc.styles.ensure_run(base_char_pr_id_ref="0", size=16, font=face, bold=True)
     center = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", alignment="CENTER"))
     return doc, title, center
+
+
+def _caption(doc, text: str):
+    """표 제목 문단 — '다음 문단과 함께'를 걸어 제목만 앞쪽에 남지 않게 한다."""
+    keep = str(doc.styles.ensure_paragraph_format(base_para_pr_id_ref="0", break_setting={"keep_with_next": True}))
+    doc.add_paragraph(text, para_pr_id_ref=keep)
 
 
 def _title(doc, title, center, text):
@@ -67,6 +75,8 @@ def _right(labels: dict[str, str]) -> dict[str, str]:
 
 CHECK = ["번호", "점검 항목", "점검 결과", "조치 사항"]
 RISK = ["작업 내용", "유해·위험 요인", "현재 안전조치", "가능성", "중대성", "위험성", "감소 대책", "개선 예정일", "조치 담당"]
+# 가로 A4 본문 폭(67178)에 맞춘 열 너비 — 점수 칸은 '가능성'·'6(보통)'이 한 줄에 들도록, 글 칸은 넉넉히.
+RISK_WIDTHS = [9000, 11000, 10000, 4300, 4300, 6200, 11000, 6200, 5178]
 SIGN = ["소속", "직위", "성명", "서명"]
 VICTIM = ["소속(업체)", "성명", "직종", "다친 정도"]
 
@@ -78,7 +88,7 @@ def 안전점검표(out: Path) -> dict:
             "계약명": "계약명(작업명)", "업체명": "수급업체", "점검자": "점검자"}
     _pairs(doc, list(head.values()))
     doc.add_paragraph("")
-    doc.add_paragraph("점검 내용 (점검 결과: 양호 / 불량 / 해당 없음)")
+    _caption(doc, "점검 내용 (점검 결과: 양호 / 불량 / 해당 없음)")
     _roster(doc, CHECK, blank_rows=10, weights=[1, 6, 2, 4])
     doc.add_paragraph("")
     _box(doc, "종합 의견 및 후속 조치")
@@ -91,14 +101,14 @@ def 안전점검표(out: Path) -> dict:
 
 
 def 위험성평가표(out: Path) -> dict:
-    doc, title, center = _new()
+    doc, title, center = _new(landscape=True)
     _title(doc, title, center, "위험성평가표")
     head = {"평가대상": "평가 대상(작업·장소)", "평가일자": "평가 일자", "평가구분": "평가 구분",
             "평가방법": "평가 방법(척도)", "평가자": "평가자", "참여자": "참여 근로자"}
     _pairs(doc, list(head.values()))
     doc.add_paragraph("")
-    doc.add_paragraph("유해·위험 요인별 평가")
-    _roster(doc, RISK, blank_rows=6, weights=[3, 4, 4, 1, 1, 1, 4, 2, 2])
+    _caption(doc, "유해·위험 요인별 평가")
+    _roster(doc, RISK, blank_rows=6, weights=RISK_WIDTHS)
     doc.add_paragraph("")
     _box(doc, "종합 의견", height=5000)
     doc.add_paragraph("")
@@ -120,7 +130,7 @@ def 협의체회의록(out: Path) -> dict:
     doc.add_paragraph("")
     _box(doc, "협의 결과 및 조치 사항", height=7000)
     doc.add_paragraph("")
-    doc.add_paragraph("참석자")
+    _caption(doc, "참석자")
     _roster(doc, SIGN, blank_rows=4, weights=[3, 2, 2, 2])
     doc.add_paragraph("")
     sign = {"작성자": "작성자"}
@@ -138,7 +148,7 @@ def 재해발생보고서(out: Path) -> dict:
             "업체명": "수급업체", "재해유형": "재해 유형"}
     _pairs(doc, list(head.values()))
     doc.add_paragraph("")
-    doc.add_paragraph("재해자")
+    _caption(doc, "재해자")
     _roster(doc, VICTIM, blank_rows=2, weights=[3, 2, 2, 3])
     doc.add_paragraph("")
     _box(doc, "발생 경위", height=6000)
