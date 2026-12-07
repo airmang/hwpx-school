@@ -82,6 +82,60 @@ def test_form_fill_reports_blanks_in_plain_words(tmp_path):
 
 
 @pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_check_mapping_reads_sample_kit_and_flags_unmapped(tmp_path):
+    d = _call("form_check_mapping", {"kit": "학교폭력"})
+    assert d["상태"] == "완성", d
+    assert "칸마다 이름" in d["다음_할_일"][0]
+    mine = tmp_path / "home" / "학교양식" / "가상교육청-학교폭력"
+    sample = server.engines.repo_root() / "form" / "kits" / "학교폭력"
+    d = _call("form_register", {"form_file": str(sample / "결과보고서.hwpx"), "kit": "가상교육청-학교폭력",
+                                "name": "결과보고서"})
+    assert d["상태"] == "완성", d
+    d = _call("form_check_mapping", {"kit": "가상교육청-학교폭력"})
+    assert d["상태"] == "확인할 곳 있음" and "결과보고서" in d["안내"]
+    rec = json.loads(d["기술_기록"])
+    assert rec["서식"][0]["제안"]["사안번호"] == "사안번호 > right"  # 장르 이름으로 표준 견본을 찾았다
+    assert (mine / "kit.json").exists()
+
+
+def test_renew_document_flags_weekdays_and_leftovers(tmp_path):
+    src = tmp_path / "작년.hwpx"
+    make = ("from hwpx.document import HwpxDocument; d = HwpxDocument.new(seed=0); "
+            "d.add_paragraph('2026학년도 상담 주간: 2026. 3. 23.(월), 담당 김○○'); d.save(r'%s')" % src)
+    assert server.engines.run("form", ["python", "-c", make], module=False).code == 0  # 엔진 쪽 python-hwpx로 만든다
+    rules = tmp_path / "r.json"
+    rules.write_text(json.dumps({"바꾸기": [{"찾기": "2026", "바꿀글": "2027"}], "옛값": ["김○○"]}), encoding="utf-8")
+    d = _call("renew_document", {"source_file": str(src), "rules_json": str(rules), "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("화요일" in c for c in d["확인할_곳"]) and any("김○○" in c for c in d["확인할_곳"])
+    assert src.exists() and (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_review_document_reports_without_changing(tmp_path):
+    sample = server.engines.repo_root() / "form" / "kits" / "결재검토" / "견본_검토할공문.hwpx"
+    before = sample.read_bytes()
+    d = _call("review_document", {"source_file": str(sample)})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
+    assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert sample.read_bytes() == before
+
+
+def test_form_check_lists_fixes_in_plain_words(tmp_path):
+    data = tmp_path / "계획.json"
+    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {"평가영역": [
+        {"구분": "지필", "평가 영역": "1회", "반영 비율": "50", "만점": "100", "평가 시기": "4월"},
+        {"구분": "수행", "평가 영역": "발표", "반영 비율": "40", "만점": "40", "평가 시기": "5월"}]}},
+        ensure_ascii=False), encoding="utf-8")
+    plan = tmp_path / "계획.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획"})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("합이 90입니다" in x for x in d["고칠_곳"])
+    assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
+
+
 def test_form_merge_preview_then_make(tmp_path):
     names = tmp_path / "명단.csv"
     names.write_text("학년,반,이름,상명\n2,3,김가나,최우수상\n2,4,이다라,우수상\n", encoding="utf-8-sig")
