@@ -134,3 +134,16 @@ def test_empty_seed_form_fits_one_page(kit_name, form):
 
     spec = load_kit(KITS / kit_name)["서식"][form]
     assert estimate_pages(str(KITS / kit_name / spec["파일"])).pages == 1
+
+def test_table_captions_keep_with_table():
+    """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""
+    import re
+    import zipfile
+
+    for form in ("사안접수보고서", "전담기구심의결과보고서", "결과보고서"):
+        z = zipfile.ZipFile(KIT / f"{form}.hwpx")
+        header = z.read("Contents/header.xml").decode()
+        section = z.read("Contents/section0.xml").decode()
+        ref = re.search(r'<hp:p [^>]*paraPrIDRef="(\d+)"[^>]*>(?:(?!</hp:p>).)*?<hp:t>관련학생</hp:t>', section, re.S).group(1)
+        pr = re.search(rf'<hh:paraPr id="{ref}".*?</hh:paraPr>', header, re.S).group(0)
+        assert 'keepWithNext="1"' in pr, form

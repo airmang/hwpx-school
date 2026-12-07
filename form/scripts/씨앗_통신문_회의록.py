@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from 씨앗_학교폭력 import _box, _new, _pairs, _roster, _title  # noqa: E402
+from 씨앗_학교폭력 import _box, _caption, _new, _pairs, _roster, _title  # noqa: E402
 
 CUT = "- - - - - - - - - - - - - - - - - - 자 르 는 선 - - - - - - - - - - - - - - - - - -"
 
@@ -77,7 +77,7 @@ def 회의록(out: Path) -> dict:
     doc.add_paragraph("")
     _pairs(doc, bold, ["작성자", "확인자"])
     doc.add_paragraph("")
-    doc.add_paragraph("참석자 확인")
+    _caption(doc, "참석자 확인")
     _roster(doc, ATTEND, blank_rows=3)
     doc.save(out)
     return {"파일": out.name,
