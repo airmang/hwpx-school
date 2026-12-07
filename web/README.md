@@ -32,6 +32,7 @@ node web/tests/e2e.cjs                            # Chromium으로 변환 페이
 ```
 
 판 올리기: Pyodide·python-hwpx 판은 `build.py` 맨 위(`PYODIDE`, `PYPI`)에서 `form/uv.lock`과 맞춘다. 확장 판은 `src/extension/manifest.json`.
+지금 선생님께 안내하는 길은 **변환 페이지**다. 크롬 확장은 웹스토어 개발자 등록(1회 등록비)이 필요해 준비만 해 두었다(코드·시험은 유지).
 배포: `.github/workflows/web.yml` — main이면 변환 페이지를 Pages로, `v*` 태그면 확장 zip을 Releases로(크롬 웹스토어에는 손으로 올린다).
 
 아직 브라우저에서 하지 않는 것: 명단 일괄(상장·이름표, `merge`), 학교 양식 등록(`register`), 시험지·학습지·보고서 엔진, 한/글 렌더 확인.
