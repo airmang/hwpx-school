@@ -20,7 +20,10 @@ _고정_시각 = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
 DOTUM = "0"
 
 TRAVELERS = ["소속", "직위", "성명", "비고"]
-EXPENSES = ["일자", "출발지", "도착지", "교통수단", "운임", "일비", "식비", "숙박비", "계"]
+EXPENSES = ["일자", "구간", "교통수단", "운임", "일비", "식비", "숙박비", "계"]
+# 열 너비(비율) — 같은 너비로 두면 좁은 열에서 글자가 한 자씩 줄바꿈된다.
+TRAVELER_WIDTHS = [3, 2, 2, 3]
+EXPENSE_WIDTHS = [15, 26, 21, 17, 15, 15, 17, 18]
 
 
 def _new():
@@ -45,8 +48,9 @@ def _pairs(doc, rows: list[str], weights=(1, 3)):
     return t
 
 
-def _roster(doc, header: list[str], blank_rows: int):
+def _roster(doc, header: list[str], blank_rows: int, widths: list[int]):
     t = doc.add_table(blank_rows + 1, len(header))
+    t.set_column_widths(widths)
     for c, h in enumerate(header):
         t.set_cell_text(0, c, h)
     return t
@@ -64,7 +68,7 @@ def 출장복명서(out: Path) -> dict:
     doc, title, center = _new()
     _title(doc, title, center, "출장 복명서")
     doc.add_paragraph("출장자")
-    _roster(doc, TRAVELERS, 2)
+    _roster(doc, TRAVELERS, 2, TRAVELER_WIDTHS)
     doc.add_paragraph("")
     _pairs(doc, ["출장 근거", "출장 기간", "출장지", "출장 목적"])
     doc.add_paragraph("")
@@ -97,7 +101,7 @@ def 여비명세서(out: Path) -> dict:
     _pairs(doc, ["소속", "직위", "성명", "출장 기간", "출장지"])
     doc.add_paragraph("")
     doc.add_paragraph("여비 내역 (단위: 원)")
-    _roster(doc, EXPENSES, 3)
+    _roster(doc, EXPENSES, 3, EXPENSE_WIDTHS)
     doc.add_paragraph("")
     _pairs(doc, ["합계", "비고"])
     doc.add_paragraph("")

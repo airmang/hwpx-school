@@ -49,12 +49,12 @@ def test_report_blanks_and_travelers(tmp_path):
 
 
 def test_expense_rows_grow(tmp_path):
-    rows = [{"일자": f"5. {d}.", "출발지": "학교", "도착지": "○○", "운임": "4,800", "계": "4,800"} for d in range(11, 16)]
+    rows = [{"일자": f"5. {d}.", "구간": "학교 → ○○", "운임": "4,800", "계": "4,800"} for d in range(11, 16)]
     out = fill({"서식": "여비명세서", "값": {"합계": "24,000"}, "명단": {"여비": rows}}, KIT, tmp_path / "out.hwpx")
     assert out["명단"]["여비"] == {"ok": True, "사람": 5, "늘린행": 2}
     table = next(t for t in _tables(tmp_path / "out.hwpx") if t[0][0] == "일자")
     assert [r[0] for r in table[1:]] == [f"5. {d}." for d in range(11, 16)]
-    assert all(r[5] == "" for r in table[1:])  # 말하지 않은 일비는 비운다
+    assert all(r[4] == "" for r in table[1:])  # 말하지 않은 일비는 비운다
 
 
 def test_seed_kit_is_reproducible(tmp_path):
