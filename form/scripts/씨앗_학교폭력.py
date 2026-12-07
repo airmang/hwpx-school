@@ -53,6 +53,7 @@ def _roster(doc, header: list[str], blank_rows: int = 3):
     t = doc.add_table(blank_rows + 1, len(header))
     for c, h in enumerate(header):
         t.set_cell_text(0, c, h)
+    t.set_header_rows(1)  # 명단이 다음 쪽으로 넘어가면 머리 행을 쪽마다 되풀이한다
     return t
 
 
