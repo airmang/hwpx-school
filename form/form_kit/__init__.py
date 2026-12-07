@@ -199,3 +199,6 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     doc.save(out)
     return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
             "실패": failed, "명단": rosters, "visualComplete": None}
+
+
+from .merge import merge  # noqa: E402 — 명단 일괄(상장·임명장): 한 사람 한 장

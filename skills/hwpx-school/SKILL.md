@@ -52,6 +52,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 학습지 / 수행평가 / 보고서 | `worksheet_build` / `assessment_build` / `report_build` |
 | 정해진 서식 채우기(학교폭력 사안 서류 등) | `form_kit_info` → `form_fill` |
 | 교육청·학교 서식 등록 | `form_register` |
+| 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 
 - 선생님 자료 자리: 학교 양식은 `~/hwpx-school/학교양식/<이름>/`(폴더 하나 = 양식 하나, 빈 원안지 양식 파일도 그 안에),
   만든 문서는 `~/hwpx-school/만든문서/<원고 이름>/`. 원고 파일도 만든문서 아래 그 문서 폴더에 둔다.

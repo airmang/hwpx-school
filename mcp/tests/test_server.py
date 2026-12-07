@@ -79,3 +79,28 @@ def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     assert d["상태"] == "완성", d
     assert "비워 둔 칸" in d["안내"] and "접수일시" in d["안내"]
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_merge_preview_then_make(tmp_path):
+    names = tmp_path / "명단.csv"
+    names.write_text("학년,반,이름,상명\n2,3,김가나,최우수상\n2,4,이다라,우수상\n", encoding="utf-8-sig")
+    common = {"수여일": "2026. 12. 7.", "학교장": "○○중학교장", "대회명": "독서 골든벨", "내용": "위 학생은 …"}
+    pre = _call("form_merge", {"names_file": str(names), "form": "상장", "common": common, "preview": True})
+    assert "2명" in pre["안내"] and "상장번호" in " ".join(pre["다음_할_일"])  # 지어 넣지 않고 묻는다
+    assert not (tmp_path / "home" / "만든문서").exists() or not any((tmp_path / "home" / "만든문서").rglob("*.hwpx"))
+    d = _call("form_merge", {"names_file": str(names), "form": "상장", "common": {**common, "상장번호": "2026-1"},
+                             "out_dir": str(tmp_path / "o")})
+    assert d["상태"] == "완성", d
+    assert "2장" in d["안내"] and "한 번에 인쇄할 파일" in d["파일"]
+    assert len(list((tmp_path / "o").glob("00*.hwpx"))) == 2
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_merge_asks_which_form_and_bad_names(tmp_path):
+    names = tmp_path / "명단.csv"
+    names.write_text("이름\n김가나\n", encoding="utf-8")
+    assert _call("form_merge", {"names_file": str(names)})["상태"] == "선택 필요"
+    bad = tmp_path / "명단.txt"
+    bad.write_text("x", encoding="utf-8")
+    assert _call("form_merge", {"names_file": str(bad), "form": "상장"})["상태"] == "멈춤"

@@ -12,8 +12,17 @@ uv run python -m form_kit slots 서식.hwpx                               # 빈�
 uv run pytest -q
 ```
 
+명단 일괄(상장·임명장) — 명단 한 줄마다 한 장, 모두를 이은 `모아찍기.hwpx`, 수상자 명단 표(`skills/award-batch`):
+
+```bash
+uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 --preview   # 짝짓기·빈 자리만
+uv run python -m form_kit merge 명단.xlsx --kit kits/상장 --form 상장 -o 만든/상장 \
+    --common '{"수여일": "2026. 12. 7.", "학교장": "○○중학교장"}' --first-numbers '{"상장번호": "2026-15"}'
+```
+
 - 쓰는 공개 API: `hwpx_automation.forms.labels`(`form_slots`·`fill_by_path`), `hwpx_automation.mail_merge`
-  (`inspect_mail_merge_placeholders`), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
+  (`inspect_mail_merge_placeholders`·`load_mail_merge_rows`·`merge_template_rows`),
+  python-hwpx `hwpx.tools.document_merge.append_document`·`hwpx.tools.id_integrity`(모아찍기), python-hwpx `HwpxDocument`(`.hwp` 바로 열기, `tables.insert_rows`, `text.replace`).
 - `kits/학교폭력`은 합성 견본이다(`scripts/씨앗_학교폭력.py`로 생성, 테스트가 바이트 일치 확인). 교육청 서식 원본은
   저장소에 넣지 않는다.
 - 학교폭력 흐름(확인 한 번, 모르면 비움, 명사형 종결, 완곡한 동의서, 사안번호 하나로 통일)은
