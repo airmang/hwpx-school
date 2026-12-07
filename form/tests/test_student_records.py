@@ -82,7 +82,7 @@ def test_whole_class_flows_onto_next_pages(tmp_path):
     out = fill({"서식": "검토표", "값": {"제목": "검토표"}, "명단": {"학생": people}}, KIT, tmp_path / "o.hwpx")
     assert out["명단"]["학생"]["사람"] == 25 and out["쪽넘김표"] == 1
     roster = next(t for t in HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested if t.row_count == 26)
-    assert roster.repeat_header and not roster.treat_as_char
+    assert roster.repeat_header and roster.header_rows == 1 and not roster.treat_as_char
     assert roster.cell_map[25][1].cell.text == "학생25"
 
 
