@@ -29,6 +29,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
+다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
@@ -540,6 +541,33 @@ def review_document(source_file: str) -> Answer:
     return Answer("확인할 곳 있음", f"살펴볼 곳이 {len(checks)}군데 있습니다({summary}). {tail}",
                   ["보내신 분께 고쳐 달라고 할 내용을 정리해 드릴까요?", "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
                   확인할_곳=checks, 기술_기록=r.stdout[-6000:])
+
+
+@mcp.tool(title="다 쓴 문서 점검하기")
+@_answer
+def form_check(document: str, kit: str, name: str | None = None, standards_file: str | None = None) -> Answer:
+    """다 쓴 문서(.hwpx/.hwp)를 읽기만 하고 서식 설정의 점검 규칙으로 본다 — 예: kit '평가계획'이면
+    반영 비율 합 100, 성취기준이 평가에 이어졌는지, 채점 기준 배점 합, 빈칸, 날짜 요일.
+    standards_file(교육과정 성취기준 목록을 옮긴 글 파일)을 주면 빠진 성취기준도 본다. 문서는 고치지 않는다."""
+    doc = _file(document, "점검할 문서")
+    k = _resolve_form_kit(kit)
+    args = ["form_kit", "audit", str(doc), "--kit", str(k)] + (["--name", name] if name else [])
+    if standards_file:
+        args += ["--standards", str(_file(standards_file, "성취기준 목록"))]
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "결과" not in d:
+        return stopped(r.text)
+    bad = [x["내용"] for x in d["결과"] if x["판정"] == "오류"]
+    look = [x["내용"] for x in d["결과"] if x["판정"] in ("경고", "판정 불가")]
+    n = d["요약"]
+    msg = f"점검했습니다. 고칠 곳 {n['오류']}곳, 살펴볼 곳 {n['경고'] + n['판정 불가']}곳, 맞는 것 {n['통과']}가지."
+    todo = ["자동 점검은 숫자·빠짐만 봅니다. 내용과 학교 규정은 꼭 직접 확인해 주세요."]
+    if not bad and not look:
+        return Answer("완성", msg + " 자동 점검에서 걸린 곳이 없습니다.", todo, 파일={"문서": str(doc)},
+                      기술_기록=r.text[-3000:])
+    return Answer("확인할 곳 있음", msg, todo, 고칠_곳=bad, 확인할_곳=look, 파일={"문서": str(doc)},
+                  기술_기록=r.text[-3000:])
 
 
 def main() -> None:

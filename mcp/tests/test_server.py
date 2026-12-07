@@ -120,3 +120,17 @@ def test_review_document_reports_without_changing(tmp_path):
     assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
     assert not any("1234-5678" in c for c in d["확인할_곳"])
     assert sample.read_bytes() == before
+
+
+def test_form_check_lists_fixes_in_plain_words(tmp_path):
+    data = tmp_path / "계획.json"
+    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {"평가영역": [
+        {"구분": "지필", "평가 영역": "1회", "반영 비율": "50", "만점": "100", "평가 시기": "4월"},
+        {"구분": "수행", "평가 영역": "발표", "반영 비율": "40", "만점": "40", "평가 시기": "5월"}]}},
+        ensure_ascii=False), encoding="utf-8")
+    plan = tmp_path / "계획.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획"})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert any("합이 90입니다" in x for x in d["고칠_곳"])
+    assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
