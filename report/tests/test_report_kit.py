@@ -145,3 +145,15 @@ def test_caption_above_a_table_keeps_with_it(tmp_path: Path) -> None:
         caption = next(p for p in reversed(paras[:at]) if (p.text or "").strip())
         assert "추진 일정" in caption.text and caption.keep_with_next
         assert not next(p for p in paras if p.text and "본문" in p.text).keep_with_next
+
+
+def test_long_table_flows_over_the_page(tmp_path: Path) -> None:
+    from hwpx import HwpxDocument
+
+    rows = [{"시기": f"{i}주", "내용": "운영", "담당": "교무"} for i in range(80)]
+    out = tmp_path / "long.hwpx"
+    result = report_kit.make({"blocks": [{"role": "일정표", "rows": rows}]}, STANDARD, out)
+    assert any(w.startswith("TABLE_FLOWS_OVER_PAGE") for w in result["warnings"])
+    with HwpxDocument.open(out) as doc:
+        table = next(iter(doc.tables.with_nested))
+        assert table.row_count == 81 and not table.treat_as_char and table.page_split == "CELL"

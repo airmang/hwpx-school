@@ -178,27 +178,27 @@ wheels = [
 
 [[package]]
 name = "python-hwpx"
-version = "7.0.0"
+version = "7.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lxml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6c/05/3fd199d341d35385182542d2d2e0c710d043edba870d16c4243a61a8aca9/python_hwpx-7.0.0.tar.gz", hash = "sha256:48a05bbefcdb6fff73b9650c1e835b0b7fe5417f17190129978b748c754f0eee", size = 1481270, upload-time = "2026-11-20T17:31:34.408Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/73/82a76c11b32ba345101129d4496b9974b0a495f3f90c28fff0fba3f95f04/python_hwpx-7.2.0.tar.gz", hash = "sha256:5cb196c507f880bb9bed64e469de2f1db9d9c833fbd6faa6a8dd7197e6d86051", size = 1633146, upload-time = "2026-12-07T01:42:34.035Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/70/ca/11e559e568e645ef0e91c77ebc00b8655b047dee92738e5abe8b8499a6ce/python_hwpx-7.0.0-py3-none-any.whl", hash = "sha256:9dcb2fe77298284fd6593e71a8092ee032d50801b31f9f30791ef0ceeefc968d", size = 1576401, upload-time = "2026-11-20T17:31:32.383Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/b3/3f66529a782c8396f89c9d2acec214319830349e95d999b4eebc8e752b4d/python_hwpx-7.2.0-py3-none-any.whl", hash = "sha256:aac65beeace6d4487926db41712f30e59e09b06f3cf5767b8348392733258831", size = 1731320, upload-time = "2026-12-07T01:42:32.337Z" },
 ]
 
 [[package]]
 name = "python-hwpx-automation"
-version = "8.0.0"
+version = "8.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "python-hwpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/05/3f/b6ab6fb8b055989fc4abf810ceb91cb850c624ff586782840ce37ff6f83e/python_hwpx_automation-8.0.0.tar.gz", hash = "sha256:69287874694067795420b7df61d64d1f670d40f324d600c6d7142d6fffa3f460", size = 919950, upload-time = "2026-11-21T00:16:33.251Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0c/87/c9d07698feef8932a2318c0f3ba0e857b1fba6379c22fae04a0bb741e039/python_hwpx_automation-8.1.0.tar.gz", hash = "sha256:1a5f4a9238560ebfea277d9daa0f12487d3fd640f43e37b9d5dbc65b1407320b", size = 1036082, upload-time = "2026-12-03T12:53:17.057Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fe/bc/73c18a57db215f7baf4ee18519102930f26621f338734a1a416073649714/python_hwpx_automation-8.0.0-py3-none-any.whl", hash = "sha256:216df98c6c1ad300f6813a04da241c32b9a1d3d5778cf9a2219b90c2ad767590", size = 1084395, upload-time = "2026-11-21T00:16:31.382Z" },
+    { url = "https://files.pythonhosted.org/packages/19/de/3b29a4f14009c2df5d046b0a5412b552fde0c6c2f992c1ae1d526759cdbd/python_hwpx_automation-8.1.0-py3-none-any.whl", hash = "sha256:aec17f0c6ea45ed41e504681d30d2451939961b988ba7a431f02e9ac39eabc8e", size = 1200249, upload-time = "2026-12-03T12:53:15.577Z" },
 ]
 
 [[package]]
@@ -217,7 +217,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "python-hwpx", specifier = ">=7.0,<8" },
+    { name = "python-hwpx", specifier = ">=7.2,<8" },
     { name = "python-hwpx-automation", specifier = ">=8.0,<9" },
 ]
 

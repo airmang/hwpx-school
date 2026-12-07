@@ -115,6 +115,9 @@ def _grow_rows(output: Path, grow: dict[int, tuple[str, list[str], list[dict[str
             warnings += _sum_check(role, row_slots, rows, values)
         # 남은 표시가 있으면(행이 아닌 곳에 둔 칸) 비워서 내보낸다 — 표시 글자가 문서에 남지 않게.
         doc.text.replace(re.compile(f"{_MARK}[^{_MARK}]*{_MARK}"), "", everywhere=True)
+        # 줄이 늘어 쪽보다 길어진 표는 한/글이 아래를 잘라 그린다 — 쪽을 넘어 흐르게 고친다(필요한 표만).
+        if doc.tables.fix_page_overflow():
+            warnings.append("TABLE_FLOWS_OVER_PAGE: 쪽보다 긴 표를 쪽을 넘어 흐르게 고침")
         doc.save(output)
     return warnings
 
