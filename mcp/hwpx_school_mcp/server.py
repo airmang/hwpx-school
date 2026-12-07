@@ -18,7 +18,7 @@ from . import engines
 from .friendly import Answer, build_answer, lint_answer, simple_answer, stopped
 
 INSTRUCTIONS = """\
-hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가 문제지·보고서를 학교 한/글 양식 그대로 만들도록 돕는다.
+hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가 문제지·보고서와 학교폭력 사안 서류 같은 정해진 서식을 학교 한/글 양식 그대로 만들도록 돕는다.
 사용자는 대부분 컴퓨터에 익숙하지 않은 선생님이다. 선생님께 말할 때:
 - 도구 결과의 `안내`와 `다음_할_일`을 그대로, 또는 더 쉽게 전한다. `기술_기록`·명령어·파일 경로 문자열·오류 코드(E005, M8)·영어 낱말은 선생님께 보이지 않는다.
 - 쓰지 않는 말 → 쓰는 말: 킷 → 학교 양식 설정 · 원고/md → 문제 원고 · 조판 → 시험지 짜기 · 렌더 → 한/글로 쪽 모양 확인 · 기계 잔존 0 → 자동 점검에서 걸린 곳 없음(최종 확인은 선생님이 직접) · 답표시본 → 정답 표시본.
@@ -26,6 +26,8 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 만든 파일은 경로를 읽어 주지 말고 '만든문서 폴더의 ○○ 파일'처럼 말하고, 가능하면 폴더를 직접 열어 드린다.
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
+학교폭력 사안 보고서·동의서처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
+학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
 
@@ -50,6 +52,8 @@ def _kit_kind(folder: Path) -> str | None:
         return "학습지"
     if "skeleton" in d:
         return "수행평가"
+    if "서식" in d:
+        return "서식"
     return None
 
 
@@ -336,6 +340,85 @@ def report_build(plan_json: str, kit: str | None = None, out_file: str | None = 
     out = Path(out_file).expanduser() if out_file else _out(None, plan.stem) / f"{plan.stem}.hwpx"
     r = engines.run("report", ["report_kit", "make", str(plan), "--kit", str(k), "-o", str(out)])
     return simple_answer(r.code, r.text, "문서를 만들었습니다. 열어 보시고 고칠 곳을 말씀해 주세요.", {"문서": str(out)})
+
+
+# ── 정해진 서식 채우기(학교폭력 사안 서류·회의록·동의서 …) ─────────────────────
+
+def _resolve_form_kit(kit: str) -> Path:
+    p = Path(kit).expanduser()
+    if p.is_dir() and (p / "kit.json").exists():
+        return p.resolve()
+    for cand in (engines.forms_dir() / kit, engines.repo_root() / "form" / "kits" / kit):
+        if (cand / "kit.json").exists():
+            return cand.resolve()
+    raise Need(Answer("멈춤", f"'{kit}' 서식 설정을 찾지 못했습니다.",
+                      ["list_school_forms로 등록된 서식을 확인하거나, 서식 파일을 끌어다 놓고 등록부터 합니다."]))
+
+
+def _json(text: str) -> dict | None:
+    try:
+        return json.loads(text[text.index("{"):])
+    except ValueError:
+        return None
+
+
+@mcp.tool(title="서식 칸 이름 보기")
+@_answer
+def form_kit_info(kit: str) -> Answer:
+    """서식 설정(예: '학교폭력' — 우리 교육청 서식으로 등록했으면 그 이름)에 든 서식과 채울 칸 이름을 보여 준다.
+    form_fill에 넘길 값의 이름은 여기 나온 칸 이름을 쓴다."""
+    k = _resolve_form_kit(kit)
+    r = engines.run("form", ["form_kit", "kit", "--kit", str(k)])
+    d = _json(r.stdout)
+    if r.code != 0 or d is None:
+        return stopped(r.text)
+    names = ", ".join(d["서식"])
+    return Answer("완성", f"'{d.get('이름') or k.name}' 서식 설정에는 {names}이(가) 있습니다.",
+                  파일={"서식 설정": str(k)}, 기술_기록=json.dumps(d["서식"], ensure_ascii=False))
+
+
+@mcp.tool(title="서식 채우기")
+@_answer
+def form_fill(fill_json: str, kit: str, out_file: str | None = None) -> Answer:
+    """채울 값 파일(JSON: {"서식": 이름, "값": {칸 이름: 값}, "명단": {명단 이름: [{머리: 값}]}})로
+    정해진 서식의 빈칸을 채운다. 모르는 값은 비워 두고(지어 넣지 않는다) 빈 칸을 알려 준다."""
+    data = _file(fill_json, "채울 값")
+    k = _resolve_form_kit(kit)
+    out = Path(out_file).expanduser() if out_file else _out(None, data.stem) / f"{data.stem}.hwpx"
+    r = engines.run("form", ["form_kit", "fill", str(data), "--kit", str(k), "-o", str(out)])
+    d = _json(r.stdout)
+    if d is None or "채움" not in d:
+        if d and d.get("까닭") == "서식 이름을 모름":
+            return Answer("멈춤", "어느 서식을 채울지 정해지지 않았습니다.",
+                          [f"서식 이름을 다음 중 하나로 정합니다: {', '.join(d.get('있는서식', []))}."], 기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    blank = [b for b in d["빈칸"]]
+    failed = [f"{f['칸']}: {f['까닭']}" for f in d["실패"]]
+    msg = f"{d['서식']}를 채웠습니다(채운 칸 {len(d['채움'])}개)."
+    if blank:
+        msg += f" 비워 둔 칸이 {len(blank)}개 있습니다: {', '.join(blank)}."
+    todo = ["열어 보시고 고칠 곳을 말씀해 주세요. 내기 전에 꼭 직접 확인해 주세요."]
+    if failed:
+        return Answer("확인할 곳 있음", msg + " 서식에서 자리를 찾지 못한 값이 있습니다.", todo,
+                      확인할_곳=failed, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+    return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+
+
+@mcp.tool(title="교육청·학교 서식 등록하기")
+@_answer
+def form_register(form_file: str, kit: str, name: str | None = None) -> Answer:
+    """교육청·학교 서식 파일(.hwp 또는 .hwpx)을 서식 설정 kit(학교양식 폴더 아래 이름)에 넣고 빈칸 목록을 만든다.
+    칸 이름 짝짓기는 에이전트가 빈칸 목록을 보고 kit.json에 적는다(skills/form/SKILL.md)."""
+    f = _file(form_file, "서식")
+    k = Path(kit).expanduser() if Path(kit).expanduser().is_absolute() else engines.forms_dir() / kit
+    args = ["form_kit", "register", str(f), "--kit", str(k)] + (["--name", name] if name else [])
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if r.code != 0 or d is None:
+        return stopped(r.text)
+    return Answer("완성", f"서식을 넣었습니다. 빈칸 {len(d['빈칸'])}곳을 찾았습니다. 칸 이름을 맞춰 두겠습니다.",
+                  파일={"서식 설정": str(k), "빈칸 목록": str(k / f"{d['서식']}.빈칸.json")},
+                  기술_기록=r.text[-3000:])
 
 
 def main() -> None:
