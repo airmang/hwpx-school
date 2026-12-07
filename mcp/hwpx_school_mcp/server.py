@@ -26,7 +26,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 - 만든 파일은 경로를 읽어 주지 말고 '만든문서 폴더의 ○○ 파일'처럼 말하고, 가능하면 폴더를 직접 열어 드린다.
 - 실패해도 선생님 탓으로 말하지 않는다. 다음에 하실 일 한 가지만 말한다(대개 '다시 해줘').
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
-학교폭력 사안 보고서·동의서처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
+학교폭력 사안 보고서·동의서처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register → form_check_mapping.
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
 """
@@ -419,6 +419,49 @@ def form_register(form_file: str, kit: str, name: str | None = None) -> Answer:
     return Answer("완성", f"서식을 넣었습니다. 빈칸 {len(d['빈칸'])}곳을 찾았습니다. 칸 이름을 맞춰 두겠습니다.",
                   파일={"서식 설정": str(k), "빈칸 목록": str(k / f"{d['서식']}.빈칸.json")},
                   기술_기록=r.text[-3000:])
+
+
+def _standard_kit(k: Path, standard: str | None) -> Path | None:
+    """표준 칸 이름 견본 — 주어진 이름, kit.json의 "표준", 또는 '<교육청>-<장르>'의 장르 이름으로 찾는다."""
+    names = [standard] if standard else []
+    try:
+        names.append(json.loads((k / "kit.json").read_text(encoding="utf-8")).get("표준"))
+    except (OSError, ValueError):
+        pass
+    names.append(k.name.rsplit("-", 1)[-1])
+    for n in filter(None, names):
+        cand = engines.repo_root() / "form" / "kits" / n
+        if (cand / "kit.json").exists() and cand.resolve() != k.resolve():
+            return cand.resolve()
+    return None
+
+
+@mcp.tool(title="등록한 서식 칸 맞춤 점검")
+@_answer
+def form_check_mapping(kit: str, standard: str | None = None) -> Answer:
+    """form_register로 넣은 서식의 칸 이름 짝짓기(kit.json)가 서식과 맞는지 점검한다(읽기만).
+    모든 칸에 [칸 이름]을 넣은 시험 채움 파일을 만든다. 기술_기록(JSON)의 실패·안짝지은빈칸·제안·표준에서빠짐을 보고
+    에이전트가 kit.json을 고친 뒤 다시 부른다. 표준은 견본 장르 이름(예: '학교폭력') — 비우면 서식 설정 이름에서 찾는다."""
+    k = _resolve_form_kit(kit)
+    std = _standard_kit(k, standard)
+    sample = _out(None, f"{k.name}-시험채움")
+    args = ["form_kit", "check", "--kit", str(k), "--sample-dir", str(sample)] + (["--standard", str(std)] if std else [])
+    r = engines.run("form", args)
+    d = _json(r.stdout)
+    if d is None or "서식" not in d:
+        if d and d.get("까닭") == "등록된 서식이 없음":
+            return Answer("멈춤", "이 서식 설정에는 아직 넣은 서식이 없습니다.",
+                          ["교육청 서식 파일을 대화창에 끌어다 놓아 주세요."], 기술_기록=r.text[-2000:])
+        return stopped(r.text)
+    forms = d["서식"]
+    bad = [f["서식"] for f in forms if not f["ok"]]
+    if d["ok"]:
+        return Answer("완성", f"서식 {len(forms)}개의 칸 이름이 모두 제자리를 찾았습니다. 칸마다 [칸 이름]을 넣은 시험 파일을 만들었습니다.",
+                      ["시험 파일을 열어 보시고, 칸마다 이름이 맞게 들어갔는지만 봐 주세요."],
+                      파일={"시험 채움 폴더": str(sample)}, 기술_기록=json.dumps(d, ensure_ascii=False))
+    return Answer("확인할 곳 있음", f"서식 {len(bad)}개({', '.join(bad)})의 칸 이름 맞추기가 덜 끝났습니다. 제가 마저 맞추겠습니다.",
+                  ["잠시만 기다려 주세요. 다 맞추면 시험 파일을 보여 드리겠습니다."],
+                  파일={"시험 채움 폴더": str(sample)}, 기술_기록=json.dumps(d, ensure_ascii=False))
 
 
 def main() -> None:

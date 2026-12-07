@@ -79,3 +79,20 @@ def test_form_fill_reports_blanks_in_plain_words(tmp_path):
     assert d["상태"] == "완성", d
     assert "비워 둔 칸" in d["안내"] and "접수일시" in d["안내"]
     assert (tmp_path / "o.hwpx").exists()
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_check_mapping_reads_sample_kit_and_flags_unmapped(tmp_path):
+    d = _call("form_check_mapping", {"kit": "학교폭력"})
+    assert d["상태"] == "완성", d
+    assert "칸마다 이름" in d["다음_할_일"][0]
+    mine = tmp_path / "home" / "학교양식" / "가상교육청-학교폭력"
+    sample = server.engines.repo_root() / "form" / "kits" / "학교폭력"
+    d = _call("form_register", {"form_file": str(sample / "결과보고서.hwpx"), "kit": "가상교육청-학교폭력",
+                                "name": "결과보고서"})
+    assert d["상태"] == "완성", d
+    d = _call("form_check_mapping", {"kit": "가상교육청-학교폭력"})
+    assert d["상태"] == "확인할 곳 있음" and "결과보고서" in d["안내"]
+    rec = json.loads(d["기술_기록"])
+    assert rec["서식"][0]["제안"]["사안번호"] == "사안번호 > right"  # 장르 이름으로 표준 견본을 찾았다
+    assert (mine / "kit.json").exists()

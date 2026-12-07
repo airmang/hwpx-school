@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,fill} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,check} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import fill, load_kit, register, slots
+from .check import check
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
+    c.add_argument("--kit", required=True)
+    c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
+    c.add_argument("--sample-dir", help="시험 채움 파일(<서식>.시험채움.hwpx)을 남길 폴더")
     a = ap.parse_args(argv)
 
     try:
@@ -45,6 +50,8 @@ def _run(a: argparse.Namespace) -> dict:
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()}}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "check":
+        out = check(a.kit, a.standard, a.sample_dir)
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
