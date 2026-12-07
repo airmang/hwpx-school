@@ -136,6 +136,20 @@ def test_form_check_lists_fixes_in_plain_words(tmp_path):
     assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
 
 
+def test_form_read_rows_carries_action_ledger(tmp_path):
+    data = tmp_path / "조치.json"
+    data.write_text(json.dumps({"서식": "조치대장", "값": {"회의명": "3월 교과협의회"}, "명단": {"조치": [
+        {"번호": "1", "조치 사항": "채점 기준표 공유", "담당": "1학년 담당", "기한": "3. 11.", "조치 결과": "완료"}]}},
+        ensure_ascii=False), encoding="utf-8")
+    ledger = tmp_path / "조치대장.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록", "name": "조치대장"})
+    assert d["상태"] == "완성" and "조치 1줄" in d["안내"], d
+    assert json.loads(d["기술_기록"])["명단"]["조치"][0]["조치 결과"] == "완료"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록"})
+    assert d["상태"] == "멈춤" and "조치대장" in d["다음_할_일"][0]
+
+
 def test_form_merge_preview_then_make(tmp_path):
     names = tmp_path / "명단.csv"
     names.write_text("학년,반,이름,상명\n2,3,김가나,최우수상\n2,4,이다라,우수상\n", encoding="utf-8-sig")

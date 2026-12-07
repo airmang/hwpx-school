@@ -52,6 +52,7 @@
 | `form/kits/평가계획` | 교과 평가 계획서 견본과 점검 규칙(`audit`) | `skills/assessment-plan` |
 | `form/kits/상장` | 명단 일괄 — 한 줄마다 한 장(`merge`)·모아찍기·수상자 명단 | `skills/award-batch` |
 | `form/kits/학생부` | 학생부 문구 — 나이스 붙여넣기 글·글자 수/바이트(`neis`, 한도는 `나이스규칙.json`)·합성 검토표 | `skills/student-records` |
+| `form/kits/회의록` 조치대장 | 결정 사항 → 조치대장(무엇을·누가·언제까지), 다음 회의록 '지난 조치 확인'으로 잇기 — 다 쓴 문서의 명단 표 읽기 `form_kit rows`, 견본 `scripts/씨앗_통신문_회의록.py` | `skills/meeting-minutes` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.

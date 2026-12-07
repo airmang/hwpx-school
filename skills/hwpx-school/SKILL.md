@@ -59,6 +59,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 받은 문서 결재 전 검토(읽기만) | `review_document` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
+| 회의록 조치대장(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록", 조치대장) → 다음 회의 `form_read_rows` — `skills/meeting-minutes` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 | 학생부 문구 글자 수·나이스 붙여넣기 글(세특·창체·행특) | `record_check` → `skills/student-records` |
 
