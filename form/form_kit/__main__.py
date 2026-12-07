@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,fill} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,renew,survey,review} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 from . import fill, load_kit, register, slots
+from .renew import renew, survey
+from .review import load_rules, review
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +27,15 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("data")
     f.add_argument("--kit", required=True)
     f.add_argument("-o", "--output", required=True)
+    n = sub.add_parser("renew", help="작년 문서의 해·날짜를 바꾸고 남은 옛 값·요일을 확인한다")
+    n.add_argument("source")
+    n.add_argument("rules")
+    n.add_argument("-o", "--output", required=True)
+    v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치를 본다")
+    v.add_argument("source")
+    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·합계·개인정보를 확인한다")
+    w.add_argument("source")
+    w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
     a = ap.parse_args(argv)
 
     try:
@@ -45,6 +56,12 @@ def _run(a: argparse.Namespace) -> dict:
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()}}
             for n, v in kit.get("서식", {}).items()}}
+    elif a.cmd == "renew":
+        out = renew(a.source, json.loads(Path(a.rules).read_text(encoding="utf-8")), a.output)
+    elif a.cmd == "survey":
+        out = survey(a.source)
+    elif a.cmd == "review":
+        out = review(a.source, load_rules(a.rules))
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
