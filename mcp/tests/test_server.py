@@ -57,3 +57,25 @@ def test_registered_exam_form_is_found(tmp_path):
 
 def test_sample_kit_by_name():
     assert server._resolve_kit("synthetic", "시험지").name == "synthetic"
+
+
+def test_form_kit_found_by_name_and_listed(tmp_path):
+    assert server._resolve_form_kit("학교폭력").name == "학교폭력"  # 저장소 견본
+    mine = tmp_path / "home" / "학교양식" / "우리교육청-학교폭력"
+    mine.mkdir(parents=True)
+    (mine / "kit.json").write_text(json.dumps({"서식": {}}), encoding="utf-8")
+    assert server._resolve_form_kit("우리교육청-학교폭력") == mine.resolve()
+    assert "우리교육청-학교폭력(서식)" in _call("list_school_forms", {})["안내"]
+    assert _call("form_kit_info", {"kit": "없는서식"})["상태"] == "멈춤"
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_fill_reports_blanks_in_plain_words(tmp_path):
+    data = tmp_path / "접수.json"
+    data.write_text(json.dumps({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-1호"},
+                                "명단": {"관련학생": [{"구분": "피해", "성명": "김○○"}]}}, ensure_ascii=False),
+                    encoding="utf-8")
+    d = _call("form_fill", {"fill_json": str(data), "kit": "학교폭력", "out_file": str(tmp_path / "o.hwpx")})
+    assert d["상태"] == "완성", d
+    assert "비워 둔 칸" in d["안내"] and "접수일시" in d["안내"]
+    assert (tmp_path / "o.hwpx").exists()

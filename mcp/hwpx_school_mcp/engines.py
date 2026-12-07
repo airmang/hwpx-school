@@ -1,4 +1,4 @@
-"""엔진 폴더(exam·worksheet·assessment·report)를 각자의 uv 프로젝트로 돌린다.
+"""엔진 폴더(exam·worksheet·assessment·report·form)를 각자의 uv 프로젝트로 돌린다.
 
 엔진은 폴더마다 독립된 uv 프로젝트라서 한 파이썬 안에서 함께 import하지 않고, `uv run --project <엔진>`으로
 따로 돌린다. 처음 한 번은 uv가 Python 3.13과 의존성을 받느라 몇 분 걸린다(`prepare`가 미리 해 둔다).
@@ -13,7 +13,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ENGINES = ("exam", "worksheet", "assessment", "report")
+ENGINES = ("exam", "worksheet", "assessment", "report", "form")
 
 # 한컴 렌더 루프는 길다(문항 수·쪽수에 따라 수 분). 잠금 대기(30분)까지 넉넉히 둔다.
 LONG = 60 * 45

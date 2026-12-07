@@ -1,0 +1,128 @@
+"""서식 채우기 엔진 — 합성 씨앗 킷(kits/학교폭력)으로 한컴 없이 검사한다."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from hwpx.document import HwpxDocument
+
+from form_kit import fill, load_kit, register, slots
+from form_kit.__main__ import main
+
+KIT = Path(__file__).resolve().parents[1] / "kits" / "학교폭력"
+
+
+def _tables(path: Path) -> list[list[list[str]]]:
+    doc = HwpxDocument.open(str(path))
+    return [[[t.cell_map[r][c].cell.text if t.cell_map[r][c].is_anchor else "" for c in range(t.column_count)]
+             for r in range(t.row_count)] for t in doc.tables.with_nested]
+
+
+@pytest.mark.parametrize("form", list(load_kit(KIT)["서식"]))
+def test_every_kit_field_reaches_a_cell(form, tmp_path):
+    """킷의 칸 이름마다 길이 서식의 칸에 닿는다 — 모든 칸에 값을 넣으면 실패도 빈칸도 없다."""
+    spec = load_kit(KIT)["서식"][form]
+    holders = slots(KIT / spec["파일"])["자리표시"]
+    values = {k: f"값-{k}" for k in [*spec["칸"], *holders]}
+    people = {m: [{h: f"{h}1" for h in r["머리"]}] for m, r in spec.get("명단", {}).items()}
+    out = fill({"서식": form, "값": values, "명단": people}, KIT, tmp_path / "out.hwpx")
+    assert out["ok"], out["실패"]
+    assert out["빈칸"] == []
+    text = HwpxDocument.open(str(tmp_path / "out.hwpx")).text.plain()
+    assert "{{" not in text
+
+
+def test_blank_if_unknown_and_unknown_field(tmp_path):
+    out = fill({"서식": "사안접수보고서", "값": {"사안번호": "○○중-2026-1호", "접수자": "", "없는칸": "x"}},
+               KIT, tmp_path / "out.hwpx")
+    assert not out["ok"]
+    assert out["실패"] == [{"칸": "없는칸", "까닭": "서식에 없는 칸"}]
+    assert "접수자" in out["빈칸"] and "관련학생" in out["빈칸"]
+    first = _tables(tmp_path / "out.hwpx")[0]
+    assert first[0] == ["사안번호", "○○중-2026-1호"]
+    assert first[2] == ["접수자", ""]
+
+
+def test_roster_grows_rows_when_needed(tmp_path):
+    people = [{"구분": "피해" if i == 0 else "가해", "학년반": "2-3", "성명": f"학생{i}"} for i in range(5)]
+    out = fill({"서식": "사안접수보고서", "값": {}, "명단": {"관련학생": people}}, KIT, tmp_path / "out.hwpx")
+    assert out["명단"]["관련학생"] == {"ok": True, "사람": 5, "늘린행": 2}
+    roster = next(t for t in _tables(tmp_path / "out.hwpx") if t[0][0] == "구분")
+    assert [row[2] for row in roster[1:]] == [f"학생{i}" for i in range(5)]
+
+
+def test_multiline_value_stays_in_one_cell(tmp_path):
+    fill({"서식": "사안접수보고서", "값": {"사안개요": "첫째 줄.\n둘째 줄."}}, KIT, tmp_path / "out.hwpx")
+    box = next(t for t in _tables(tmp_path / "out.hwpx") if t[0] == ["사안 개요"])
+    assert box[1] == ["첫째 줄.\n둘째 줄."]
+
+
+def test_register_copies_form_and_lists_blanks(tmp_path):
+    kit = tmp_path / "우리교육청"
+    out = register(KIT / "사안접수보고서.hwpx", kit, "접수보고")
+    assert out["ok"] and (kit / "접수보고.hwpx").exists()
+    paths = {s["길"] for s in out["빈칸"]}
+    assert {"사안번호 > right", "사안 개요 > down"} <= paths
+    saved = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+    assert saved["서식"]["접수보고"] == {"파일": "접수보고.hwpx", "칸": {}}
+    # 짝짓기를 쓰면 바로 채울 수 있다(스킬이 하는 일).
+    saved["서식"]["접수보고"]["칸"] = {"사안번호": "사안번호 > right"}
+    (kit / "kit.json").write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+    assert fill({"값": {"사안번호": "1호"}}, kit, tmp_path / "o.hwpx")["채움"] == ["사안번호"]
+
+
+def test_cli_json_and_exit_codes(tmp_path, capsys):
+    data = tmp_path / "d.json"
+    data.write_text(json.dumps({"서식": "없는서식"}, ensure_ascii=False), encoding="utf-8")
+    assert main(["fill", str(data), "--kit", str(KIT), "-o", str(tmp_path / "o.hwpx")]) == 1
+    assert json.loads(capsys.readouterr().out)["까닭"] == "서식 이름을 모름"
+    assert main(["fill", str(tmp_path / "없음.json"), "--kit", str(KIT), "-o", str(tmp_path / "o.hwpx")]) == 1
+    assert json.loads(capsys.readouterr().out)["까닭"] == "파일 없음"
+    assert main(["kit", "--kit", str(KIT)]) == 0
+
+
+def test_seed_kit_is_reproducible(tmp_path):
+    """씨앗 생성기를 다시 돌리면 저장소의 킷과 같은 바이트가 나온다."""
+    import runpy
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "씨앗_학교폭력.py"
+    runpy.run_path(str(script), run_name="seed")["main"](str(tmp_path))
+    for f in sorted(KIT.iterdir()):
+        assert (tmp_path / f.name).read_bytes() == f.read_bytes(), f.name
+
+
+def test_long_roster_flows_across_pages(tmp_path):
+    """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
+    people = [{"구분": "목격", "학년반": "2-3", "성명": f"학생{i}"} for i in range(60)]
+    out = fill({"서식": "사안접수보고서", "값": {"사안개요": "\n".join(["줄"] * 30)}, "명단": {"관련학생": people}},
+               KIT, tmp_path / "out.hwpx")
+    assert out["쪽넘김표"] >= 1
+    doc = HwpxDocument.open(str(tmp_path / "out.hwpx"))
+    roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
+    assert roster.treat_as_char is False and roster.page_split == "CELL"
+    short = fill({"서식": "사안접수보고서", "값": {"사안번호": "1호"}}, KIT, tmp_path / "short.hwpx")
+    assert short["쪽넘김표"] == 0  # 쪽 안에 드는 서식은 건드리지 않는다
+
+
+def test_table_captions_keep_with_table():
+    """'관련학생' 같은 표 이름 줄은 표와 같은 쪽에 남는다(다음 문단과 함께) — 이름만 쪽 끝에 홀로 남지 않게."""
+    import re
+    import zipfile
+
+    for form in ("사안접수보고서", "전담기구심의결과보고서", "결과보고서"):
+        z = zipfile.ZipFile(KIT / f"{form}.hwpx")
+        header = z.read("Contents/header.xml").decode()
+        section = z.read("Contents/section0.xml").decode()
+        ref = re.search(r'<hp:p [^>]*paraPrIDRef="(\d+)"[^>]*>(?:(?!</hp:p>).)*?<hp:t>관련학생</hp:t>', section, re.S).group(1)
+        pr = re.search(rf'<hh:paraPr id="{ref}".*?</hh:paraPr>', header, re.S).group(0)
+        assert 'keepWithNext="1"' in pr, form
+
+
+def test_roster_header_repeats_and_unknown_column_is_reported(tmp_path):
+    out = fill({"서식": "사안접수보고서", "명단": {"관련학생": [{"성명": "김○○", "학번": "20301"}]}}, KIT, tmp_path / "o.hwpx")
+    assert out["실패"] and "학번" in out["실패"][0]["칸"]
+    doc = HwpxDocument.open(str(tmp_path / "o.hwpx"))
+    roster = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "구분")
+    assert roster.repeat_header

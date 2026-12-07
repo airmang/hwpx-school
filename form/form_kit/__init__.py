@@ -1,0 +1,209 @@
+"""서식 채우기 — 교육청·학교가 정해 둔 고정 서식(표 칸·자리표시)을 그대로 두고 빈칸만 채운다.
+
+학교폭력 사안 접수 보고서, 회의록, 동의서처럼 "모양은 정해져 있고 칸만 채우는" 한/글 문서가 대상이다.
+판단(어느 칸에 무엇을, 어떤 문체로)은 스킬이 하고, 여기서는 python-hwpx 공개 API로 손만 쓴다(AGENTS.md 헌법 1·2).
+
+킷 = 폴더 하나: kit.json + 서식 파일(.hwpx) 여럿.
+
+    {"이름": "...", "서식": {"사안접수보고서": {
+        "파일": "사안접수보고서.hwpx",
+        "칸": {"사안번호": "사안번호 > right", ...},            # 표준 이름 → 이름표 길(fill_by_path)
+        "명단": {"관련학생": {"머리": ["구분", "학년반", "성명"]}}  # 머리 행 아래로 한 사람씩, 모자라면 행을 늘린다
+    }}}
+
+서식 안의 {{이름}} 자리표시는 값의 같은 이름으로 바뀐다. 모르는 값은 비워 둔다(지어 넣지 않는다).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+from hwpx.document import HwpxDocument
+from hwpx_automation.forms.labels import fill_by_path, form_slots
+from hwpx_automation.mail_merge import inspect_mail_merge_placeholders
+
+KIT_FILE = "kit.json"
+
+
+def _norm(text: str) -> str:
+    """이름표 비교용 — 빈칸·끝 쌍점을 뺀다('성  명:' == '성명')."""
+    return re.sub(r"\s+", "", text or "").rstrip(":：")
+
+
+def open_form(path: str | Path) -> HwpxDocument:
+    """서식 파일을 연다 — .hwp도 python-hwpx가 바로 HWPX로 읽는다."""
+    return HwpxDocument.open(str(path))
+
+
+def load_kit(kit_dir: str | Path) -> dict[str, Any]:
+    p = Path(kit_dir) / KIT_FILE
+    if not p.exists():
+        return {"이름": Path(kit_dir).name, "서식": {}}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _save_kit(kit_dir: Path, kit: dict[str, Any]) -> None:
+    (kit_dir / KIT_FILE).write_text(json.dumps(kit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def slots(form: str | Path | HwpxDocument) -> dict[str, Any]:
+    """서식의 빈칸(이름표 옆·아래 빈 칸과 그 길)과 {{자리표시}}를 읽는다 — 읽기만 한다."""
+    doc = form if isinstance(form, HwpxDocument) else open_form(form)
+    found = form_slots(doc)["slots"]
+    holders = inspect_mail_merge_placeholders(doc)["keys"]
+    return {
+        "빈칸": [{"이름표": s["label"], "길": s["path"], "표": s["table_index"],
+                 "행": s["target_cell"]["row"], "열": s["target_cell"]["col"], "너비mm": s["width_mm"]} for s in found],
+        "자리표시": holders,
+        "표": [{"표": i, "행수": t.row_count, "열수": t.column_count,
+               "첫행": [_cell_text(t, 0, c) for c in range(t.column_count)]}
+              for i, t in enumerate(doc.tables.with_nested)],
+    }
+
+
+def register(form_file: str | Path, kit_dir: str | Path, name: str | None = None) -> dict[str, Any]:
+    """학교·교육청 서식(.hwp/.hwpx)을 킷에 넣는다 — HWPX로 저장하고 빈칸 목록을 돌려준다.
+
+    칸 이름 짝짓기(표준 이름 → 길)는 스킬이 빈칸 목록을 보고 kit.json의 "칸"에 쓴다.
+    """
+    src = Path(form_file)
+    kit_dir = Path(kit_dir)
+    kit_dir.mkdir(parents=True, exist_ok=True)
+    name = name or src.stem
+    target = kit_dir / f"{name}.hwpx"
+    if src.suffix.lower() == ".hwpx":
+        if src.resolve() != target.resolve():
+            shutil.copyfile(src, target)
+        doc = open_form(target)
+    else:
+        doc = open_form(src)
+        doc.save(target)
+        doc = open_form(target)
+    found = slots(doc)
+    kit = load_kit(kit_dir)
+    entry = kit.setdefault("서식", {}).setdefault(name, {})
+    entry["파일"] = target.name
+    entry.setdefault("칸", {})
+    _save_kit(kit_dir, kit)
+    (kit_dir / f"{name}.빈칸.json").write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"ok": True, "서식": name, "파일": str(target), **found}
+
+
+def _cell_text(table: Any, row: int, col: int) -> str:
+    pos = table.cell_map[row][col]
+    return pos.cell.text if pos.is_anchor else ""
+
+
+def _find_roster_table(doc: HwpxDocument, header: list[str]) -> tuple[Any, int, list[int]] | None:
+    """머리 이름표가 모두 든 행을 가진 표 — (표, 머리 행, 열 번호들)."""
+    want = [_norm(h) for h in header]
+    for table in doc.tables.with_nested:
+        grid = table.cell_map
+        for r, row in enumerate(grid):
+            texts = {}
+            for c, pos in enumerate(row):
+                if pos.is_anchor:
+                    texts.setdefault(_norm(pos.cell.text), c)
+            if all(h in texts for h in want):
+                return table, r, [texts[h] for h in want]
+    return None
+
+
+def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, Any]]) -> dict[str, Any]:
+    hit = _find_roster_table(doc, header)
+    if hit is None:
+        return {"ok": False, "까닭": "머리 행을 찾지 못함", "머리": header}
+    table, head_row, cols = hit
+    room = table.row_count - head_row - 1
+    if len(people) > room:
+        doc.tables.insert_rows(table, table.row_count - 1, len(people) - room)
+    grid = table.cell_map
+    filled = 0
+    for i, person in enumerate(people):
+        r = head_row + 1 + i
+        for h, c in zip(header, cols):
+            value = person.get(h, person.get(_norm(h), ""))
+            pos = grid[r][c]
+            if pos.is_anchor and str(value).strip():
+                pos.cell.text = str(value)
+        filled += 1
+    return {"ok": True, "사람": filled, "늘린행": max(0, len(people) - room)}
+
+
+def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[str, Any]:
+    """채울 값(data)으로 킷의 서식 하나를 채워 output(.hwpx)에 쓴다.
+
+    data = {"서식": "사안접수보고서", "값": {"사안번호": "...", "성명 > right": "..."}, "명단": {"관련학생": [{...}]}}
+    값의 열쇠는 킷의 표준 칸 이름, 이름표 길(' > ' 포함), {{자리표시}} 이름 중 하나다. 빈 값은 쓰지 않고 빈칸으로 보고한다.
+    """
+    kit_dir = Path(kit_dir)
+    kit = load_kit(kit_dir)
+    forms = kit.get("서식", {})
+    name = data.get("서식") or (next(iter(forms)) if len(forms) == 1 else None)
+    if name not in forms:
+        return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": list(forms)}
+    spec = forms[name]
+    doc = open_form(kit_dir / spec["파일"])
+    values: dict[str, Any] = {k: ("" if v is None else str(v)) for k, v in (data.get("값") or {}).items()}
+    fields: dict[str, str] = spec.get("칸", {})
+    holders = set(inspect_mail_merge_placeholders(doc)["keys"])
+
+    paths: dict[str, str] = {}
+    path_names: dict[str, str] = {}
+    filled: list[str] = []
+    blank: list[str] = []
+    failed: list[dict[str, Any]] = []
+    for key, value in values.items():
+        if key in holders:
+            continue
+        path = fields.get(key) or (key if ">" in key else None)
+        if path is None:
+            failed.append({"칸": key, "까닭": "서식에 없는 칸"})
+            continue
+        if not value.strip():
+            blank.append(key)
+            continue
+        paths[path] = value
+        path_names[path] = key
+    result = fill_by_path(doc, paths) if paths else {"applied": [], "failed": []}
+    for item in result["applied"]:
+        filled.append(path_names.get(item["path"], item["path"]))
+    for item in result["failed"]:
+        failed.append({"칸": path_names.get(item["path"], item["path"]), "까닭": item["reason"]})
+    blank += [k for k in fields if k not in values]
+
+    for key in sorted(holders):
+        value = values.get(key, "")
+        doc.text.replace("{{" + key + "}}", value, everywhere=True)
+        (filled if value.strip() else blank).append(key)
+
+    rosters: dict[str, Any] = {}
+    for roster, people in (data.get("명단") or {}).items():
+        rspec = spec.get("명단", {}).get(roster)
+        if rspec is None:
+            failed.append({"칸": roster, "까닭": "서식에 없는 명단"})
+            continue
+        people = list(people)
+        known = {_norm(h) for h in rspec["머리"]}
+        unknown = sorted({k for p in people for k in p if _norm(k) not in known})
+        for key in unknown:  # 열 이름이 틀리면 조용히 버리지 않고 알린다
+            failed.append({"칸": f"{roster}의 '{key}'", "까닭": f"명단에 없는 열(있는 열: {', '.join(rspec['머리'])})"})
+        rosters[roster] = _fill_roster(doc, rspec["머리"], people)
+        if not rosters[roster]["ok"]:
+            failed.append({"칸": roster, "까닭": rosters[roster]["까닭"]})
+    for roster in spec.get("명단", {}):
+        if roster not in rosters:
+            blank.append(roster)
+
+    # 서식 표는 대개 '글자처럼 취급'이라 한/글이 쪽에서 나누지 않고 아래를 잘라 버린다(명단이 길면 뒷사람이 인쇄되지 않음).
+    # 칸을 다 채운 뒤 쪽보다 길어진 표만 쪽을 넘어 흐르게 고친다(python-hwpx tables.fix_page_overflow).
+    flowed = doc.tables.fix_page_overflow()
+    out = Path(output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(out)
+    return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
+            "실패": failed, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}

@@ -44,7 +44,7 @@ Claude 앱의 **Customize → Plugins → Add marketplace**에 `airmang/hwpx-sch
      (`git clone https://github.com/airmang/hwpx-school ~/hwpx-school-app`), MCP 서버를 등록한다 —
      명령 `uv`, 인자 `run --quiet --project <받은 자리>/mcp hwpx-school-mcp`, 환경변수 `HWPX_SCHOOL_ROOT=<받은 자리>`.
      예(Codex): `codex mcp add hwpx-school --env HWPX_SCHOOL_ROOT=$HOME/hwpx-school-app -- uv run --quiet --project $HOME/hwpx-school-app/mcp hwpx-school-mcp`.
-     스킬은 `<받은 자리>/skills/` 다섯 폴더를 그 에이전트의 스킬 자리에 연결(또는 복사)한다.
+     스킬은 `<받은 자리>/skills/` 폴더 전부를 그 에이전트의 스킬 자리에 연결(또는 복사)한다.
 3. **확인** — 도구 `check_setup`을 부른다(엔진을 미리 받고 한/글 연결을 본다). 도구를 부를 수 없는 단계면
    `uv run --project <받은 자리>/mcp pytest -q <받은 자리>/mcp/tests`로 서버만 확인한다.
 4. 학교 양식·실문항은 저장소에 넣지 않는다 — 사용자 자료는 `~/hwpx-school/학교양식`·`~/hwpx-school/만든문서`.
