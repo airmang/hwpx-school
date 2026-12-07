@@ -75,6 +75,17 @@ def test_review_table_grows_with_students(tmp_path):
     assert "문구7" in text and "{{" not in text
 
 
+def test_whole_class_flows_onto_next_pages(tmp_path):
+    """한 반(25명)·긴 문구 — 표가 쪽을 넘어 흐르고 머리 행이 쪽마다 나온다(한/글 2024 렌더에서 7명만 찍히던 문제)."""
+    people = [{"번호": str(i), "성명": f"학생{i}", "문구": "실험 결과를 표로 정리하고 차이를 설명함. " * 8}
+              for i in range(1, 26)]
+    out = fill({"서식": "검토표", "값": {"제목": "검토표"}, "명단": {"학생": people}}, KIT, tmp_path / "o.hwpx")
+    assert out["명단"]["학생"]["사람"] == 25 and out["쪽넘김표"] == 1
+    roster = next(t for t in HwpxDocument.open(str(tmp_path / "o.hwpx")).tables.with_nested if t.row_count == 26)
+    assert roster.repeat_header and not roster.treat_as_char
+    assert roster.cell_map[25][1].cell.text == "학생25"
+
+
 def test_seed_kit_is_reproducible(tmp_path):
     import runpy
 

@@ -38,6 +38,7 @@ def 검토표(out: Path) -> dict:
     doc.add_paragraph("")
     roster = doc.add_table(4, len(ROSTER))
     roster.set_column_widths([1, 2, 2, 12, 2, 3])
+    roster.repeat_header = True  # 한 반이 여러 쪽으로 넘어가도 쪽마다 머리 행이 다시 나온다
     for c, h in enumerate(ROSTER):
         roster.set_cell_text(0, c, h)
     doc.add_paragraph("")
