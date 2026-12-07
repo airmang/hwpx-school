@@ -14,7 +14,8 @@
   합계      {"표", "값열", "목표"|"최소"|"최대", "조건": {열: 들어갈 말}}  — 값열을 더한다. 표에 '합계'·'계' 행이 있으면 그 값과도 맞춘다.
   빈칸없음  {"표", "열": [...], "이름열"}                                 — 채운 행마다 그 열이 비었는지.
   묶음합계  {"표", "묶음열", "값열", "대조": {"표", "이름열", "값열"}}     — 묶음마다 더한 값이 대조 표의 값과 같은지(채점 기준 배점 합 = 영역 만점).
-  성취기준  {"표", "코드열", "연계열", "영역": {"표", "이름열"}}           — 코드마다 평가가 이어졌나, 영역마다 성취기준이 있나, 받은 목록과 빠짐·더함.
+  성취기준  {"표", "코드열", "연계열", "영역": {"표", "이름열"}}           — 코드마다 평가가 이어졌나, 영역마다 성취기준이 있나, 받은 목록과 빠짐·더함,
+            2022 개정 교육과정(form/data/성취기준)에 없는 코드.
   칸채움    {"칸": [이름표…], "방향": "right"|"down"}                      — 이름표 옆 칸이 비었는지, 이름표가 아예 없는지.
   들어있음  {"말": [...]}                                                  — 문서에 그 말(항목)이 있는지.
   남은말    {"말": [...]}                                                  — 지우지 않은 자리표시·안내 문구.
@@ -30,10 +31,11 @@ from typing import Any
 
 from hwpx.document import HwpxDocument
 
+from .standards import CODE_RE, by_code  # 보통 교과·전문교과 코드 모두
+
 ERROR, WARN, UNKNOWN, PASS = "오류", "경고", "판정 불가", "통과"
 SUMMARY_ROWS = {"합계", "계", "총계", "총합", "소계", "합"}
 WEEKDAYS = "월화수목금토일"
-CODE_RE = re.compile(r"\[[0-9]{1,2}[^\[\]\s]{1,15}?-[0-9]{2}(?:-[0-9]{2})?\]")
 DATE_RE = re.compile(r"(\d{4})\s*[.년/-]\s*(\d{1,2})\s*[.월/-]\s*(\d{1,2})\s*[.일]?\s*\(\s*([월화수목금토일])\s*\)")
 NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
 
@@ -271,6 +273,12 @@ class Checker:
         if lonely:
             self.add(WARN, name, f"성취기준이 하나도 이어지지 않은 평가: {', '.join(lonely)}.", 표=t.grid.index)
             problems += 1
+        national = by_code()
+        unknown = [c for c in dict.fromkeys(codes) if c not in national]
+        if unknown:
+            self.add(WARN, name, f"2022 개정 교육과정에 없는 성취기준 코드: {', '.join(unknown)}. "
+                                 "오타이거나 2015 개정 코드일 수 있습니다.", 표=t.grid.index)
+            problems += 1
         if self.standards is None:
             self.add(UNKNOWN, name, "교육과정 성취기준 목록을 받지 않아, 빠진 성취기준이 있는지는 보지 못했습니다.")
         else:
@@ -365,8 +373,16 @@ RULES = {"합계", "빈칸없음", "묶음합계", "성취기준", "칸채움", 
 
 
 def read_standards(path: str | Path) -> list[str]:
-    """성취기준 목록 파일(아무 글이나 — 교육과정 문서에서 옮긴 글도 된다)에서 [코드]만 차례로 뽑는다."""
-    text = Path(path).read_text(encoding="utf-8")
+    """성취기준 목록 — 파일(아무 글이나, .hwpx도 — 안의 [코드]만 차례로)이거나, 파일이 아니면 범위 글
+    ('9과01, 9과02' = 그 영역 성취기준 모두, 2022 개정 교육과정 데이터에서). 모르는 범위는 ValueError."""
+    p = Path(path).expanduser()
+    if not p.is_file():
+        from .standards import scope_codes
+
+        return scope_codes(str(path))
+    from .standards import text_of
+
+    text = text_of(p)
     seen: list[str] = []
     for c in CODE_RE.findall(text):
         if c not in seen:

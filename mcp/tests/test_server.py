@@ -119,7 +119,31 @@ def test_review_document_reports_without_changing(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("월요일" in c for c in d["확인할_곳"]) and any("더하면 258" in c for c in d["확인할_곳"])
     assert not any("1234-5678" in c for c in d["확인할_곳"])
+    assert any("'일일히' → '일일이'" in c for c in d["확인할_곳"])
+    assert any(c.startswith("[이중피동·고쳐야 함]") for c in d["확인할_곳"])
     assert sample.read_bytes() == before
+
+
+def test_compare_documents_lists_mismatches_in_plain_words():
+    kit = server.engines.repo_root() / "form" / "kits" / "문서대조"
+    plan, result = kit / "견본_계획서.hwpx", kit / "견본_결과보고서.hwpx"
+    before = plan.read_bytes(), result.read_bytes()
+    d = _call("compare_documents", {"first_file": str(plan), "second_file": str(result)})
+    assert d["상태"] == "확인할 곳 있음", d
+    fixes = " ".join(d["고칠_곳"])
+    assert "30명" in fixes and "28명" in fixes and "1,450,000원" in fixes and "3번째 글자만 다름" in fixes
+    assert "박마버" not in fixes and "2027. 7. 30." in " ".join(d["확인할_곳"])
+    assert (plan.read_bytes(), result.read_bytes()) == before
+    same = _call("compare_documents", {"first_file": str(plan), "second_file": str(plan)})
+    assert same["상태"] == "완성"
+
+
+def test_read_official_letter_gives_deadlines():
+    letter = server.engines.repo_root() / "form" / "kits" / "문서대조" / "견본_공문.hwpx"
+    d = _call("read_official_letter", {"source_file": str(letter)})
+    assert d["상태"] == "완성", d
+    assert "독서 동아리" in d["안내"] and any("2027. 3. 19.(금)" in x for x in d["확인할_곳"])
+    assert json.loads(d["기술_기록"])["수신"] == "관내 중학교장"
 
 
 def test_form_check_lists_fixes_in_plain_words(tmp_path):
@@ -134,6 +158,20 @@ def test_form_check_lists_fixes_in_plain_words(tmp_path):
     assert d["상태"] == "확인할 곳 있음", d
     assert any("합이 90입니다" in x for x in d["고칠_곳"])
     assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
+
+
+def test_form_read_rows_carries_action_ledger(tmp_path):
+    data = tmp_path / "조치.json"
+    data.write_text(json.dumps({"서식": "조치대장", "값": {"회의명": "3월 교과협의회"}, "명단": {"조치": [
+        {"번호": "1", "조치 사항": "채점 기준표 공유", "담당": "1학년 담당", "기한": "3. 11.", "조치 결과": "완료"}]}},
+        ensure_ascii=False), encoding="utf-8")
+    ledger = tmp_path / "조치대장.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "회의록", "out_file": str(ledger)})["상태"] == "완성"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록", "name": "조치대장"})
+    assert d["상태"] == "완성" and "조치 1줄" in d["안내"], d
+    assert json.loads(d["기술_기록"])["명단"]["조치"][0]["조치 결과"] == "완료"
+    d = _call("form_read_rows", {"document": str(ledger), "kit": "회의록"})
+    assert d["상태"] == "멈춤" and "조치대장" in d["다음_할_일"][0]
 
 
 def test_form_merge_preview_then_make(tmp_path):
@@ -211,3 +249,27 @@ def test_pseudonymize_and_restore_never_return_real_names(tmp_path):
     assert b["상태"] == "완성", b
     assert "홍길동" not in json.dumps(b, ensure_ascii=False)
     assert b["파일"]["문서"].endswith("학생A_사안기록_실명.hwpx")
+def test_find_standards_gives_verbatim_text_with_attribution():
+    d = _call("find_standards", {"query": "[9과01-01], 9과77-01"})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert d["자료"][0]["코드"] == "[9과01-01]" and d["자료"][0]["성취기준"].endswith("있다.")
+    assert "CC BY 4.0" in d["출처"] and "교육부" in d["출처"]
+    assert any("[9과77-01]" in x for x in d["확인할_곳"])
+    assert _call("find_standards", {})["상태"] == "선택 필요"
+    d = _call("find_standards", {"query": "광합성", "school_level": "중"})
+    assert d["상태"] == "완성" and all(x["학교급"] == "중학교" for x in d["자료"])
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_form_check_with_standards_scope(tmp_path):
+    data = tmp_path / "계획.json"
+    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {
+        "평가영역": [{"구분": "지필", "평가 영역": "1회", "반영 비율": "100", "만점": "100", "평가 시기": "4월"}],
+        "성취기준": [{"성취기준": "[9과01-01] …", "평가 영역": "1회", "평가 방법": "선택형"}]}}, ensure_ascii=False),
+        encoding="utf-8")
+    plan = tmp_path / "계획.hwpx"
+    assert _call("form_fill", {"fill_json": str(data), "kit": "평가계획", "out_file": str(plan)})["상태"] == "완성"
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9과01"})
+    assert any("빠진 성취기준" in x and "[9과01-02]" in x for x in d["고칠_곳"]), d
+    d = _call("form_check", {"document": str(plan), "kit": "평가계획", "standards_scope": "9수99"})
+    assert d["상태"] == "멈춤" and "9수99" in d["안내"]

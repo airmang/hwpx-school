@@ -1,0 +1,33 @@
+#!/bin/sh
+# hwpx-school MCP 서버 시작 파일 (macOS·Linux). 플러그인이 이 파일을 부른다 — Windows는 옆의 launch.cmd.
+# 선생님이 아무것도 따로 깔지 않아도 되게, 준비 프로그램(uv)이 없으면 처음 한 번 스스로 받는다.
+# 표준 출력은 MCP 대화 통로라서 안내·설치 기록은 모두 표준 오류(>&2)로만 쓴다.
+here=$(cd "$(dirname "$0")" && pwd)
+
+find_uv() {
+  if [ -n "${HWPX_SCHOOL_UV:-}" ] && [ -x "$HWPX_SCHOOL_UV" ]; then echo "$HWPX_SCHOOL_UV"; return 0; fi
+  if command -v uv >/dev/null 2>&1; then command -v uv; return 0; fi
+  # 앱에서 켜면 터미널의 PATH를 물려받지 않는다 — 흔한 자리를 직접 본다.
+  for c in "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv; do
+    if [ -x "$c" ]; then echo "$c"; return 0; fi
+  done
+  return 1
+}
+
+uv=$(find_uv) || {
+  echo "hwpx-school: 준비 프로그램(uv)을 처음 한 번 받습니다(1~2분)." >&2
+  if command -v curl >/dev/null 2>&1; then
+    curl -LsSf https://astral.sh/uv/install.sh </dev/null | sh >&2 2>&1
+  else
+    wget -qO- https://astral.sh/uv/install.sh </dev/null | sh >&2 2>&1
+  fi
+  uv=$(find_uv) || {
+    echo "hwpx-school: UV_MISSING — 준비 프로그램(uv)을 받지 못했습니다. 인터넷 연결을 확인해 주세요." >&2
+    exit 1
+  }
+}
+
+export HWPX_SCHOOL_UV="$uv"
+PATH="$(dirname "$uv"):$PATH"; export PATH
+if [ -z "${HWPX_SCHOOL_ROOT:-}" ]; then HWPX_SCHOOL_ROOT=$(dirname "$here"); export HWPX_SCHOOL_ROOT; fi
+exec "$uv" run --quiet --project "$here" hwpx-school-mcp
