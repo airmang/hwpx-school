@@ -1,4 +1,4 @@
-"""합성 견본 — 두 문서 맞춰 보기(form_kit compare)와 공문 읽기(form_kit gist)가 무엇을 잡는지 보여 주는 문서 세 개.
+"""합성 견본 — 두 문서 맞춰 보기(form_kit compare)가 무엇을 잡는지 보여 주는 문서 세 개.
 
     cd form && uv run python scripts/씨앗_문서대조.py kits/문서대조
 

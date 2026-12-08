@@ -58,15 +58,14 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 교권 침해 사안 / 상담 기록 / 방과후 서식 | `form_kit_info("교권보호" / "상담기록" / "방과후")` → `form_fill` |
 | 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
 | 학생 정보 든 문서를 AI에 맡기기 전 가명화 / 실명 되돌리기 | `pseudonymize_document` → `restore_real_names` — `skills/pseudonymize` |
-| 두 문서 맞춰 보기(계획서↔결과보고서, 공문↔붙임) / 공문 요약(무엇을·언제까지·누가) | `compare_documents` — `skills/compare-documents` / `read_official_letter` — `skills/letter-summary` |
+| 두 문서 맞춰 보기(계획서↔결과보고서, 공문↔붙임) | `compare_documents` — `skills/compare-documents` |
 | 받은 문서 결재 전 검토(읽기만) — 맞춤법·띄어쓰기·공문 표기 포함 | `review_document` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
-| 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
-| 성취기준 원문 찾기(코드·단원·낱말, 2022 개정 교육과정) | `find_standards` |
+| 교과 평가 계획서(학교 빈 양식 + 계획 글) | `evalplan_build` — `skills/assessment-plan` |
+| 에듀파인 기안 본문(공문서 번호·들여쓰기·붙임·끝 표시) | `gian_body` — 꼴은 `skills/school-violence/SKILL.md` §4 |
 | 회의록 후속 조치(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록") → 다음 회의 `form_read_rows`(name "회의록") — `skills/meeting-minutes` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 | 반 명렬표 / 책상 이름표(늘봄·연수 보고서·선택과목 상담·민원 기록은 각 킷에) | `form_fill`("명렬표") / `form_merge`("명렬표", form="이름표") — `skills/class-roster` |
-| 학생부 문구 글자 수·나이스 붙여넣기 글(세특·창체·행특) | `record_check` → `skills/student-records` |
 
 - 선생님 자료 자리: 학교 양식은 `~/hwpx-school/학교양식/<이름>/`(폴더 하나 = 양식 하나, 빈 원안지 양식 파일도 그 안에),
   만든 문서는 `~/hwpx-school/만든문서/<원고 이름>/`. 원고 파일도 만든문서 아래 그 문서 폴더에 둔다.

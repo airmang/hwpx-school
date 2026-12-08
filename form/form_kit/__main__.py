@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,gist,check,audit,merge,neis,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,check,merge,evalplan,gian,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -51,20 +51,11 @@ def main(argv: list[str] | None = None) -> int:
     cp.add_argument("second")
     cp.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
     cp.add_argument("--show-names", action="store_true", help="이름을 가리지 않고 보인다(선생님 컴퓨터 안에서만)")
-    gs = sub.add_parser("gist", help="공문을 읽어 요약할 재료(제목·수신·기한·붙임·본문)를 낸다(읽기만)")
-    gs.add_argument("source")
-    gs.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
-    gs.add_argument("--today", help="남은 날을 셀 오늘(YYYY-MM-DD, 기본: 오늘)")
     w.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
     c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
     c.add_argument("--sample-dir", help="시험 채움 파일(<서식>.시험채움.hwpx)을 남길 폴더")
-    d = sub.add_parser("audit", help="다 쓴 문서를 킷의 점검 규칙으로 본다(읽기만)")
-    d.add_argument("document")
-    d.add_argument("--kit", required=True)
-    d.add_argument("--name", help="서식 이름(점검 규칙이 있는 서식이 하나면 생략)")
-    d.add_argument("--standards", help="성취기준 목록 파일(글 안의 [코드]만 읽는다) 또는 범위 글('9과01, 9과02')")
     m = sub.add_parser("merge", help="명단(.xlsx·.csv·.json) 한 줄마다 서식 한 장 — 상장·임명장")
     m.add_argument("names")
     m.add_argument("--kit", required=True)
@@ -75,10 +66,6 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--first-numbers", help='차례 번호의 첫 번호 JSON: {"상장번호": "2026-15"}')
     m.add_argument("--preview", action="store_true", help="만들지 않고 짝짓기·빈 자리만 보인다")
     m.add_argument("--no-print-all", action="store_true", help="모아찍기 파일을 만들지 않는다")
-    n = sub.add_parser("neis", help="학생부 문구의 글자 수·나이스 바이트·한도·확인할 곳(고치지 않는다)")
-    n.add_argument("data")
-    n.add_argument("--kit", required=True)
-    n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
     g = sub.add_parser("pseudonymize", help="이름·주민번호·전화·주소를 가명(학생A)으로 바꾼 새 파일과 대응표를 만든다(원본 그대로)")
     g.add_argument("source")
     g.add_argument("-o", "--output", help="가명 파일(기본: <원본>_가명.hwpx)")
@@ -91,13 +78,13 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("source")
     b.add_argument("--map", required=True)
     b.add_argument("-o", "--output")
-    t = sub.add_parser("standards", help="2022 개정 교육과정 성취기준 원문 찾기 — 코드·앞머리(9과01)·낱말·문서 파일")
-    t.add_argument("query", nargs="*", help="[9과01-01] · 9과01 · 광합성 · 시험지.hwpx")
-    t.add_argument("--subject", help="과목 또는 교과군(예: 국어·공통수학1)")
-    t.add_argument("--grade", help="학년군(초1-2·초3-4·초5-6·중1-3·고공통·고선택)")
-    t.add_argument("--level", help="학교급(초·중·고)")
-    t.add_argument("--explain", action="store_true", help="성취기준 해설도 붙인다")
-    t.add_argument("--limit", type=int, default=30)
+    j = sub.add_parser("gian", help="에듀파인 기안 본문: 공문서 규칙대로 맞춘 붙여 넣을 글(.txt)과 한/글 파일")
+    j.add_argument("data", help='JSON: {"제목", "본문": ["글", {"글", "아래": [...]}], "붙임": [...]}')
+    j.add_argument("-o", "--output", required=True, help="만들 폴더")
+    e = sub.add_parser("evalplan", help="교과 평가 계획서: 학교 빈 양식 + 계획 글(.md) → 채움본")
+    e.add_argument("blank", help="학교(교육청) 빈 평가 계획서 양식 .hwpx")
+    e.add_argument("plan", help="계획 글 .md(skills/assessment-plan/계획글_꼴.md)")
+    e.add_argument("-o", "--output", required=True)
     a = ap.parse_args(argv)
 
     try:
@@ -135,35 +122,25 @@ def _run(a: argparse.Namespace) -> dict:
         out = survey(a.source)
     elif a.cmd == "review":
         out = review(a.source, load_rules(a.rules), load_notation(a.notation))
-    elif a.cmd in ("compare", "gist"):
-        import datetime as dt
-
+    elif a.cmd == "compare":
         from . import compare as cmp
 
-        rules = cmp.load_rules(a.rules)
-        if a.cmd == "compare":
-            out = cmp.compare(a.first, a.second, rules, show_names=a.show_names)
-        else:
-            out = cmp.gist(a.source, rules, dt.date.fromisoformat(a.today) if a.today else None)
+        out = cmp.compare(a.first, a.second, cmp.load_rules(a.rules), show_names=a.show_names)
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
-    elif a.cmd == "audit":
-        out = _audit(a)
+    elif a.cmd == "gian":
+        from .gian import build as gian
+
+        out = gian(a.data, a.output)
+    elif a.cmd == "evalplan":
+        from .evalplan import build
+
+        out = build(a.blank, a.plan, a.output)
     elif a.cmd == "merge":
         out = merge(a.names, a.kit, a.output, form=a.form, preview=a.preview, print_all=not a.no_print_all,
                     common=json.loads(a.common) if a.common else None,
                     columns=json.loads(a.columns) if a.columns else None,
                     first_numbers=json.loads(a.first_numbers) if a.first_numbers else None)
-    elif a.cmd == "standards":
-        from .standards import find
-
-        if not (a.query or a.subject or a.grade or a.level):
-            return {"ok": False, "까닭": "찾을 것이 없음"}
-        out = find(a.query, subject=a.subject, grade=a.grade, level=a.level, explain=a.explain, limit=a.limit)
-    elif a.cmd == "neis":
-        from .neis import run
-
-        out = run(a.data, a.kit, a.out)
     elif a.cmd == "pseudonymize":
         from .pseudonym import load_rules as pseudonym_rules, pseudonymize
 
@@ -176,20 +153,6 @@ def _run(a: argparse.Namespace) -> dict:
     else:
         out = fill(json.loads(Path(a.data).read_text(encoding="utf-8")), a.kit, a.output)
     return out
-
-
-def _audit(a: argparse.Namespace) -> dict:
-    from .audit import check, read_standards
-
-    forms = {n: v for n, v in load_kit(a.kit).get("서식", {}).items() if v.get("점검")}
-    name = a.name or (next(iter(forms)) if len(forms) == 1 else None)
-    if name not in forms:
-        return {"ok": False, "까닭": "점검 규칙이 있는 서식을 모름", "서식": name, "있는서식": list(forms)}
-    try:
-        standards = read_standards(a.standards) if a.standards else None
-    except ValueError as e:
-        return {"ok": False, "까닭": "성취기준 범위를 모름", "기술": str(e)}
-    return {"서식": name, **check(a.document, forms[name]["점검"], standards)}
 
 
 if __name__ == "__main__":
