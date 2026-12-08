@@ -129,7 +129,8 @@ def test_propose_draft(tmp_path):
     # 2026. 5. 25.(월)을 같은 주로 옮기면 2027. 5. 24.(월) — 공휴일이 아니다. 쉬는 날로 알려 주면 표시한다.
     assert "확인" not in rows["5. 25.(월)"]
     d2 = propose(tmp_path / "작년.hwpx", off_days={"2027-05-24": "재량휴업일"})
-    assert "재량휴업일" in {r["찾기"]: r for r in d2["바꿀목록"]}["5. 25.(월)"]["확인"]
+    held = {r["찾기"]: r for r in d2["바꿀목록"]}["5. 25.(월)"]
+    assert "재량휴업일" in held["확인"] and "5. 24.(월)" in held["확인"] and held["바꿀글"] == "5. ○.(○)"
     assert any(k["글"] == "2025. 12." for k in d["그대로둠"])
     assert any(a["무엇"] == "사람" and "담당 이은지" in a["글"] for a in d["물어볼것"])
 
@@ -140,7 +141,7 @@ def test_propose_flags_public_holiday(tmp_path):
     doc.add_paragraph("2026학년도 행사: 2026. 2. 10.(화)")  # 같은 주로 옮기면 2027. 2. 9.(화) = 설날 대체 휴일
     doc.save(tmp_path / "a.hwpx")
     row = propose(tmp_path / "a.hwpx")["바꿀목록"][-1]
-    assert row["바꿀글"] == "2027. 2. 9.(화)" and "설날" in row["확인"]
+    assert row["바꿀글"] == "2027. 2. ○.(○)" and "설날" in row["확인"] and "2027. 2. 9.(화)" in row["확인"]
 
 
 def test_renew_plan_end_to_end(tmp_path):

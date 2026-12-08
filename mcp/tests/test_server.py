@@ -309,7 +309,7 @@ def test_renew_survey_drafts_rules_and_flags_holidays(tmp_path):
     d = _call("renew_survey", {"source_file": str(src), "school_days_off": "2027-03-22 재량휴업일"})
     assert d["상태"] == "확인할 곳 있음", d
     rules = d["자료"][0]["규칙"]
-    assert {"찾기": "2026. 3. 23.(월)", "바꿀글": "2027. 3. 22.(월)"} in rules["바꾸기"]
+    assert {"찾기": "2026. 3. 23.(월)", "바꿀글": "2027. 3. ○.(○)"} in rules["바꾸기"]  # 재량휴업일이라 ○로 둠
     assert any("설날" in c for c in d["확인할_곳"]) and any("재량휴업일" in c for c in d["확인할_곳"])
     assert any("김철수" in c for c in d["확인할_곳"])
     r = tmp_path / "r.json"

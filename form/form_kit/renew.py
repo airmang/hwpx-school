@@ -177,6 +177,19 @@ def _write_date(m: re.Match, new: dt.date, with_year: bool) -> str:
     return out
 
 
+def _blank_day(m: re.Match, new: dt.date, with_year: bool) -> str:
+    """해·달은 새로, 일과 요일은 ○ — '2027. 3. ○.(○)'."""
+    g = m.group(0)
+    out = g
+    spans = [("d", "○"), ("m", str(new.month))] + ([("y", str(new.year))] if with_year else [])
+    if m["w"]:
+        spans.append(("w", "○"))
+    for name, value in sorted(spans, key=lambda x: m.start(x[0]), reverse=True):
+        a, b = m.start(name) - m.start(), m.end(name) - m.start()
+        out = out[:a] + value + out[b:]
+    return out
+
+
 def _main_year(text: str) -> int | None:
     sy = Counter(int(m["y"]) for m in SCHOOL_YEAR.finditer(text))
     if sy:
@@ -267,9 +280,13 @@ def propose(src: str | Path, year: int | None = None, off_days: dict[str, str] |
             moved = _same_date(day, gap)
             note = "요일이 없는 날짜라 달·일은 그대로 두고 해만 바꿨습니다."
         rest = day_note(moved, off_days)
+        written = _write_date(m, moved, bool(m["y"]))
         if rest:
-            note = (note + " " if note else "") + f"올해 {moved.month}. {moved.day}.은 {rest}입니다 — 날짜를 옮겨야 합니다."
-        add(m.group(0), _write_date(m, moved, bool(m["y"])), "날짜", m.start(), note)
+            # 쉬는 날에 걸린 날짜는 규칙에 넣지 않고 자리(○)로 둔다 — 선생님이 날짜를 정해 주면 바꿀글을 고친다.
+            note = (note + " " if note else "") + (f"작년과 같은 주로 옮기면 {written}인데 올해 {moved.month}. {moved.day}.은 "
+                                                   f"{rest}입니다. 다른 날을 알려 주세요(그때까지 ○로 둡니다).")
+            written = _blank_day(m, moved, bool(m["y"]))
+        add(m.group(0), written, "날짜", m.start(), note)
 
     # 달까지만(2026. 3.) · 해만(2026년)
     for m in MONTH_ONLY.finditer(text):

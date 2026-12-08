@@ -619,7 +619,7 @@ def renew_survey(source_file: str, year: int | None = None, school_days_off: str
         rr = _json(engines.run("form", ["form_kit", "survey", str(rf)]).stdout)
         if rr and rr.get("글"):
             extra.append({"작년결과보고서_글": rr["글"][:12000]})
-    holiday = [f"{x['찾기']} → {x['바꿀글']}: {x['확인']}" for x in rows if "확인" in x and "입니다 —" in x["확인"]]
+    holiday = [f"작년 {x['찾기']}: {x['확인']}" for x in rows if "다른 날을 알려" in x.get("확인", "")]
     asks = [x["물음"] + (" (" + ", ".join(x["글"][:8]) + ")" if x.get("글") else "") for x in draft["물어볼것"]]
     msg = (f"{draft['작년']}학년도 문서를 {draft['올해']}학년도로 바꿀 목록을 짰습니다({len(rows)}가지). "
            "날짜는 작년과 같은 주·같은 요일로 옮겼습니다. 아래 표를 선생님께 한 번 보여 드리고, 틀린 곳과 더할 것만 말씀해 달라고 하세요.")
