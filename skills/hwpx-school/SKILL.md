@@ -62,7 +62,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 받은 문서 결재 전 검토(읽기만) — 맞춤법·띄어쓰기·공문 표기 포함 | `review_document` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
 | 교과 평가 계획서(학교 빈 양식 + 계획 글) | `evalplan_build` — `skills/assessment-plan` |
-| 에듀파인 기안 본문(공문서 번호·들여쓰기·붙임·끝 표시) | `gian_body` — 꼴은 `skills/school-violence/SKILL.md` §4 |
+| 에듀파인 기안 공문(기안기에 붙여 넣을 제목·본문 글, 작년 공문 새로 쓰기, 본문 검사) | `gian_body`·`gian_read_last_year`·`gian_check` — `skills/gian` |
 | 회의록 후속 조치(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록") → 다음 회의 `form_read_rows`(name "회의록") — `skills/meeting-minutes` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 | 반 명렬표 / 책상 이름표(늘봄·연수 보고서·선택과목 상담·민원 기록은 각 킷에) | `form_fill`("명렬표") / `form_merge`("명렬표", form="이름표") — `skills/class-roster` |

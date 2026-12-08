@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 import re
 
 import pytest
@@ -142,15 +143,32 @@ def test_compare_documents_lists_mismatches_in_plain_words():
 
 
 @pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
-def test_gian_body_formats_and_flags(tmp_path):
+def test_gian_body_gives_title_and_body_as_text(tmp_path):
     data = tmp_path / "기안.json"
     data.write_text(json.dumps({"제목": "연수 실시", "본문": ["관련: ○○", {"글": "연수를 실시하고자 합니다.", "아래": [
         "일시: 2027. 4. 15.(금)"]}], "붙임": ["계획 1부"]}, ensure_ascii=False), encoding="utf-8")
     d = _call("gian_body", {"body_json": str(data), "out_dir": str(tmp_path)})
     assert d["상태"] == "확인할 곳 있음", d
-    assert "\n  일시: 2027. 4. 15.(금)\n" in d["안내"] and "붙임  계획 1부.  끝." in d["안내"]
-    assert any("목요일" in x for x in d["확인할_곳"])
-    assert d["파일"]["한/글 파일"].endswith("기안_연수_실시.hwpx")
+    assert "```\n연수 실시\n```" in d["안내"]
+    assert "\n  일시: 2027. 4. 15.(금)\n" in d["안내"] and "붙임  계획 1부.  끝.\n```" in d["안내"]
+    assert any("목요일" in x for x in d["확인할_곳"]) and any("(목)입니다" in x for x in d["확인할_곳"])
+    assert list(d["파일"].values()) == [str(tmp_path / "기안_연수_실시.txt")]
+    assert not list(tmp_path.glob("*.hwpx"))
+
+
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_gian_check_and_last_year(tmp_path, monkeypatch):
+    monkeypatch.setattr(server.engines, "output_dir", lambda: tmp_path)
+    ok = _call("gian_check", {"text": "1. 관련: ○○\n2. 연수를 실시하고자 합니다.  끝."})
+    assert ok["상태"] == "완성", ok
+    bad = _call("gian_check", {"text": "1. 관련: ○○\n3. 연수를 실시하고자 합니다."})
+    assert bad["상태"] == "확인할 곳 있음" and any("'2.'여야" in x for x in bad["고칠_곳"])
+    pasted = "제목  2026학년도 연수 계획\n1. 관련: ○○\n2. 2026학년도 연수를 실시하고자 합니다.\n  가. 일시: 2026. 4. 15.(수)\n붙임  계획 1부.  끝."
+    d = _call("gian_read_last_year", {"text": pasted})
+    assert d["상태"] == "완성" and "2026(3곳)" in d["안내"], d
+    last = json.loads(Path(d["파일"]["작년 공문 구조"]).read_text(encoding="utf-8"))
+    assert last["제목"] == "2026학년도 연수 계획" and last["붙임"] == ["계획 1부"]
+    assert _call("gian_read_last_year", {})["상태"] == "멈춤"
 
 
 def test_evalplan_build_says_where_to_look(tmp_path, monkeypatch):

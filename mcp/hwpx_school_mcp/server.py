@@ -33,7 +33,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents(읽기만).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 교과 평가 계획서는 학교 빈 양식과 계획 글(.md)로 evalplan_build.
-에듀파인에 붙여 넣을 기안 본문은 gian_body(공문서 항목 기호·들여쓰기·붙임·끝 표시를 맞춘다 — 직접 번호를 매기지 않는다).
+에듀파인 기안 공문은 gian_body로 만든다(직접 번호를 매기지 않는다). 결과는 파일이 아니라 기안기에 붙여 넣을 글 — 제목과 본문을 코드 블록 두 개로 그대로 보여 준다. 계획서·결과보고서를 만들면 기안 공문도 함께 만든다. 작년 공문을 주면 gian_read_last_year로 읽고, 선생님이 직접 쓴 본문은 gian_check로 검사한다.
 회의록의 할 일(무엇을·누가·언제까지)은 회의록 '후속조치' 칸에 적고, 다음 회의 때 form_read_rows로 지난 회의록을 읽어 '지난 조치 확인'으로 잇는다(학교 조치대장 양식이 있으면 등록해 '조치대장'으로).
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
@@ -795,26 +795,118 @@ def compare_documents(first_file: str, second_file: str) -> Answer:
                   고칠_곳=fix, 확인할_곳=look[:15], 기술_기록=r.stdout[-6000:])
 
 
-@mcp.tool(title="에듀파인 기안 본문 만들기")
+_SHIFT_TAB = ("둘째 줄을 첫 글자에 맞추려면 기안기에서 그 항목 내용 첫 글자 앞에 커서를 두고 "
+              "Shift+Tab을 누르세요.")
+
+
+def _gian_problems(d: dict) -> list[str]:
+    out = [f"{p['줄']}번째 줄: {p['까닭']}" for p in d.get("형식", [])]
+    out += [f"'{w['글']}' → {w['바르게']} ({w['까닭']})" for w in d.get("표기", []) if w.get("정도") == "고쳐야 함"]
+    return out
+
+
+@mcp.tool(title="에듀파인 기안 공문 만들기")
 @_answer
-def gian_body(body_json: str, out_dir: str | None = None) -> Answer:
-    """에듀파인(업무관리시스템) 기안 창에 붙여 넣을 본문을 공문서 작성 규칙대로 맞춘다 — 항목 기호(1. 가. 1) 가) (1) (가) ① ㉮)와
-    2타 들여쓰기, 항목이 하나면 기호 없음, 붙임(1건·여러 건), 끝 표시 "  끝.", 날짜 "2027. 4. 15.", 시각 "14:00",
-    금액 "금12,500원(금일만이천오백원)". body_json: {"제목": "…", "본문": ["글", {"글": "…", "아래": [...]}], "붙임": ["이름 1부"]}.
-    글 내용은 바꾸지 않는다. 같은 글을 .txt와 한/글 파일(.hwpx — 열어서 모두 복사해 붙이면 들여쓰기가 그대로 간다)로 저장한다."""
+def gian_body(body_json: str, out_dir: str | None = None, last_year_json: str | None = None) -> Answer:
+    """K-에듀파인 기안기에 그대로 붙여 넣을 기안 공문 제목·본문 글을 공문서 작성 규칙대로 맞춘다 — 항목 기호
+    (1. 가. 1) 가) (1) (가) ① ㉮, 가나다는 하 다음 거 너 더), 단계마다 공백 2칸 들여쓰기, 항목이 하나면 기호 없음,
+    붙임(1건 '붙임  이름 1부.', 여러 건은 둘째 줄부터 공백 6칸), 끝 표시 "  끝.", 날짜 "2027. 4. 15.(목)",
+    시각 "14:00", 물결표 붙임, 금액 "금12,500원(금일만이천오백원)". 만든 뒤 검사까지 한다.
+    body_json: {"제목": "…", "본문": ["글", {"글": "…", "아래": [...]}], "붙임": ["이름 1부"], "요일": "맞춤"(작년 공문을
+    새로 쓸 때만 — 틀린 요일을 고친다)}. 수신·경유·발신 명의·결재란은 넣지 않는다(기안기 서식에 있다).
+    last_year_json: gian_read_last_year로 읽은 작년 구조(JSON 파일) — 주면 바뀐 곳 목록을 낸다.
+    결과의 제목과 본문을 선생님께 **코드 블록 두 개**(제목, 본문)로 그대로 보여 준다. 파일은 보관용 .txt뿐이다
+    (기안기는 파일 불러오기에서 꺼지므로 한/글 파일을 만들지 않는다)."""
     data = _file(body_json, "기안 본문 내용")
     out = Path(out_dir).expanduser() if out_dir else _out(None, "기안")
-    r = engines.run("form", ["form_kit", "gian", str(data), "-o", str(out)])
+    args = ["form_kit", "gian", str(data), "-o", str(out)]
+    if last_year_json:
+        args += ["--before", str(_file(last_year_json, "작년 공문"))]
+    r = engines.run("form", args)
     d = _json(r.stdout)
     if d is None or not d.get("ok"):
         return stopped(r.text)
-    files = {"한/글 파일": d["한글파일"], "글 파일": d["글파일"]}
-    todo = ["한/글 파일을 열어 Ctrl+A로 모두 고른 뒤 복사해, 에듀파인 기안 본문에 붙여 넣으세요.",
-            f"제목 칸에는 '{d['제목']}'을(를) 따로 적어 주세요." if d["제목"] else "제목 칸은 따로 적어 주세요."]
-    msg = "공문서 작성 규칙대로 기안 본문을 만들었습니다.\n\n" + d["본문"]
-    if d["확인할곳"]:
-        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=d["확인할곳"], 파일=files, 기술_기록=r.text[-2000:])
+    msg = ("기안기에 붙여 넣을 제목과 본문입니다.\n\n제목\n```\n" + (d["제목"] or "○○") + "\n```\n\n본문\n```\n"
+           + d["본문"] + "\n```")
+    todo = ["제목은 기안기 제목 칸에, 본문은 본문 칸에 각각 복사해 붙여 넣으세요."]
+    if d.get("두줄넘는항목"):
+        todo.append(_SHIFT_TAB)
+    look = list(d["확인할곳"]) + _gian_problems(d.get("검사", {}))
+    changed = [f"{c['곳']}: {c['전'] or '(없음)'} → {c['후'] or '(없음)'}" for c in d.get("바뀐곳", [])]
+    if changed:
+        msg += f"\n\n작년 공문에서 바뀐 곳 {len(changed)}군데:\n" + "\n".join("- " + c for c in changed)
+    files = {"글 파일(보관용)": d["글파일"]}
+    if look:
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=look, 파일=files, 기술_기록=r.text[-2000:])
     return Answer("완성", msg, todo, 파일=files, 기술_기록=r.text[-2000:])
+
+
+@mcp.tool(title="기안 본문 검사")
+@_answer
+def gian_check(text: str) -> Answer:
+    """이미 쓴 기안 본문 글(에듀파인에 붙여 넣을 글)이 공문서 규칙에 맞는지 검사한다 — 항목 기호 차례, 들여쓰기 칸 수,
+    기호 뒤 공백, 빈 줄, 붙임 꼴, 끝 표시, 날짜·요일·시각·금액·쌍점·물결표, 맞춤법·띄어쓰기(표기 규칙). 고치지 않는다.
+    text: 본문 글 그대로(제목 빼고), 또는 그 글이 든 .txt 파일 경로."""
+    p = Path(text).expanduser()
+    if "\n" not in text and p.suffix.lower() == ".txt" and p.exists():
+        src = p.resolve()
+    else:
+        src = _out(None, "기안") / "검사할_본문.txt"
+        src.write_text(text, encoding="utf-8")
+    r = engines.run("form", ["form_kit", "gian-check", str(src)])
+    d = _json(r.stdout)
+    if d is None or "형식" not in d:
+        return stopped(r.text)
+    probs = _gian_problems(d)
+    soft = [f"'{w['글']}' → {w['바르게']} ({w['까닭']})" for w in d.get("표기", []) if w.get("정도") != "고쳐야 함"]
+    if not probs and not soft:
+        return Answer("완성", "공문서 규칙에 맞습니다. 그대로 붙여 넣으셔도 됩니다.", 기술_기록=r.text[-2000:])
+    return Answer("확인할 곳 있음", f"고칠 곳 {len(probs)}군데, 고치면 좋은 곳 {len(soft)}군데를 찾았습니다.",
+                  ["고친 본문을 바로 만들어 드릴까요?"], 고칠_곳=probs, 확인할_곳=soft, 기술_기록=r.text[-2000:])
+
+
+@mcp.tool(title="작년 기안 공문 읽기")
+@_answer
+def gian_read_last_year(source: str | None = None, text: str | None = None) -> Answer:
+    """작년 기안 공문을 읽어 gian_body에 넣을 구조(제목·본문 항목 나무·붙임)와 바꿀거리(해·날짜·금액)를 낸다.
+    source: 기안기 'PC저장' 파일(.hwp/.hwpx/.odt/.html) 또는 .txt 경로. text: 에듀파인 문서 화면에서 복사해 대화창에
+    붙여 넣은 글. 둘 중 하나. 들여쓰기가 흐트러져도 항목 기호 꼴로 단계를 정하고, 수신·결재란 등은 뺀다.
+    결과 '파일'의 JSON을 고쳐(해·날짜·담당·회차) 바꿀 목록을 선생님께 한 번 확인받은 뒤 gian_body(body_json=고친 JSON,
+    last_year_json=이 파일)로 새 공문을 만든다. 요일은 직접 고치지 말고 고친 JSON에 "요일": "맞춤"을 넣는다."""
+    out = _out(None, "기안")
+    if text and text.strip():
+        src = out / "작년_공문_붙여넣은글.txt"
+        src.write_text(text, encoding="utf-8")
+    elif source:
+        src = _file(source, "작년 공문")
+    else:
+        return Answer("멈춤", "작년 공문이 없습니다.",
+                      ["에듀파인 문서 화면에서 본문을 복사해 붙여 넣거나, 'PC저장'으로 받은 파일을 끌어다 놓아 주세요."])
+    r = engines.run("form", ["form_kit", "gian-read", str(src)])
+    d = _json(r.stdout)
+    if d is None:
+        return stopped(r.text)
+    if not d.get("ok"):
+        why = d.get("까닭", "")
+        if why == "명단을 읽지 못함":  # 읽을 수 없는 파일 꼴
+            return Answer("멈춤", "이 파일은 읽을 수 없습니다.",
+                          ["에듀파인 문서 화면에서 본문을 복사해 대화창에 붙여 넣어 주세요."], 기술_기록=r.text[-2000:])
+        return Answer("멈춤", "작년 공문에서 본문을 찾지 못했습니다.",
+                      ["본문(1. 2. 항목이 있는 부분)을 복사해 붙여 넣어 주세요."], 기술_기록=r.text[-2000:])
+    saved = out / "작년_공문.json"
+    saved.write_text(json.dumps({k: d[k] for k in ("제목", "본문", "붙임")}, ensure_ascii=False, indent=1),
+                     encoding="utf-8")
+    w = d["바꿀거리"]
+    bits = []
+    if w["해"]:
+        bits.append("해 " + ", ".join(f"{y}({n}곳)" for y, n in w["해"].items()))
+    if w["날짜"]:
+        bits.append(f"날짜 {len(w['날짜'])}개")
+    if w["금액"]:
+        bits.append(f"금액 {len(w['금액'])}개")
+    msg = f"작년 공문 '{d['제목'] or '(제목 없음)'}'을(를) 읽었습니다. 바꿀 만한 곳: " + (", ".join(bits) or "없음") + "."
+    return Answer("완성", msg, ["바꿀 목록(학년도, 날짜, 담당, 회차, 금액)을 정리해 선생님께 한 번 확인받겠습니다."],
+                  확인할_곳=w["날짜"] + w["금액"], 파일={"작년 공문 구조": str(saved)}, 기술_기록=r.text[-2000:])
 
 
 @mcp.tool(title="평가 계획서 만들기")

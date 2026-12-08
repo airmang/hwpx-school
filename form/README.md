@@ -19,7 +19,9 @@ uv run python -m form_kit pseudonymize 사안.hwpx -o 폴더   # 가명 새 파�
 uv run python -m form_kit compare 계획서.hwpx 결과보고서.hwpx           # 두 문서 날짜·인원·금액·이름 대조(읽기만)
 uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·맞춤법과 공문 표기·합계·개인정보
 uv run python -m form_kit evalplan 빈양식.hwpx 계획글.md -o 평가계획.hwpx  # 교과 평가 계획서(학교 양식 그대로)
-uv run python -m form_kit gian 기안.json -o 폴더   # 에듀파인 기안 본문(공문서 규칙대로 .txt + .hwpx)
+uv run python -m form_kit gian 기안.json -o 폴더 [--before 작년.json]   # 에듀파인 기안 공문(붙여 넣을 글, 보관용 .txt)
+uv run python -m form_kit gian-check 본문.txt                       # 다 쓴 기안 본문 검사
+uv run python -m form_kit gian-read 작년공문.hwp|.odt|.txt|-         # 작년 공문 읽기(구조·바꿀거리)
 uv run pytest -q
 ```
 
