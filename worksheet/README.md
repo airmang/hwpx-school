@@ -33,7 +33,7 @@ ID를 직접 찾아 `kit.json`의 매핑을 손으로 고쳐야 한다(스타일
 
 ## 개발 환경
 
-`python-hwpx>=7.0,<8` · `python-hwpx-automation[preview]>=8.0,<9` · `python-docx>=1.2,<2` · Python 3.13 ·
+`python-hwpx>=7.2.1,<8` · `python-hwpx-automation[oracle,preview]>=8.2.0,<9` · `python-docx>=1.2,<2` · Python 3.13 ·
 uv로 프로젝트를 격리한다(시스템 python에는 이것들이 없다). 7.0부터 python-hwpx는 엔진만 남기고
 레이아웃 미리보기(`hwpx_automation.preview`)는 python-hwpx-automation 8.0으로 옮겼다 — 그래서 둘 다
 쓴다. 하드 고정(`==7.0.0`) 대신 범위 고정이다 —
