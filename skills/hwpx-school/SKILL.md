@@ -56,7 +56,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 안전 점검표·위험성평가 등 안전·중대재해 서류 | `form_kit_info("안전보건")` → (교육청 양식이 없으면 먼저 등록) `form_fill` — `skills/school-safety` |
 | 현장체험학습 서류(계획서·통신문·점검표·결과 보고서) | `form_kit_info("현장체험학습")` → `form_fill` — `skills/field-trip` |
 | 교권 침해 사안 / 상담 기록 / 방과후 서식 | `form_kit_info("교권보호" / "상담기록" / "방과후")` → `form_fill` |
-| 작년 문서를 올해로(해·날짜·요일·이름) | `renew_survey` → `renew_document` |
+| 작년 문서·계획서를 올해로(학년도·날짜·요일·공휴일·예산 합계·전년도 결과, 형광펜 확인본) | `renew_survey` → `renew_document` (계획서면 `gian_body`도) — `skills/renew-document` |
 | 학생 정보 든 문서를 AI에 맡기기 전 가명화 / 실명 되돌리기 | `pseudonymize_document` → `restore_real_names` — `skills/pseudonymize` |
 | 두 문서 맞춰 보기(계획서↔결과보고서, 공문↔붙임) | `compare_documents` — `skills/compare-documents` |
 | 받은 문서 결재 전 검토(읽기만) — 맞춤법·띄어쓰기·공문 표기 포함 | `review_document` |

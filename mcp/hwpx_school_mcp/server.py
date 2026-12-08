@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
 import typing
 from pathlib import Path
 
@@ -28,7 +29,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 처음 쓰는 선생님이면 먼저 check_setup을 부른다. 시험지는 exam_* 도구, 학습지는 worksheet_build, 수행평가는 assessment_build, 보고서는 report_build.
 보고서의 활동 사진·로고·조직도도 report_build로 넣는다(사진은 선생님 컴퓨터의 파일 경로, 학생 얼굴이 나온 사진은 공개 동의를 먼저 여쭌다).
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
-작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
+작년 문서를 올해로 고치는 일은 renew_survey(바꿀 목록 초안 — 표로 한 번 확인받는다) → renew_document(원본은 그대로 두고 제출본과 형광펜 확인본). 계획서면 기안 공문(gian_body)도 함께 드린다.
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
 계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents(읽기만).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
@@ -586,23 +587,56 @@ def form_check_mapping(kit: str, standard: str | None = None) -> Answer:
 
 @mcp.tool(title="작년 문서 살펴보기")
 @_answer
-def renew_survey(source_file: str) -> Answer:
-    """작년 한/글 문서(.hwp/.hwpx)를 읽어 글, 나오는 해와 횟수, 날짜와 요일이 맞지 않는 곳을 돌려준다 —
-    바꿀 목록(skills/renew-document)을 짜는 첫 단계. 글은 기술_기록에 있다."""
+def renew_survey(source_file: str, year: int | None = None, school_days_off: str | None = None,
+                 last_result_file: str | None = None) -> Answer:
+    """작년 한/글 문서(.hwp/.hwpx)를 읽고 '바꿀 목록 초안'을 짠다 — 학년도, 날짜(작년과 같은 주·같은 요일로 옮김),
+    해만 적힌 말, 관련 공문 번호. 올해 공휴일·대체공휴일(또는 school_days_off의 재량휴업일)에 걸리는 날짜는 표시한다.
+    사람·회차·예산·작년 결과처럼 선생님만 아는 것은 물을 거리로 돌려준다. 내용은 짓지 않는다.
+    year: 새 문서의 학년도(없으면 문서 학년도 + 1). school_days_off: '2027-05-04 재량휴업일, 2027-06-04 개교기념일'.
+    last_result_file: 작년 결과보고서(.hwp/.hwpx) — 글을 자료[1]로 돌려준다. 계획서의 '전년도 운영 결과'(참여 인원·만족도·
+    개선점)를 그 글의 숫자로 바꾸는 줄을 규칙에 더한다(지어내지 않는다, 없는 숫자는 ○○).
+    결과 자료[0]의 '규칙'을 선생님 확인대로 고쳐 JSON 파일로 저장한 뒤 renew_document에 넘긴다."""
     f = _file(source_file, "작년 문서")
-    r = engines.run("form", ["form_kit", "survey", str(f)])
+    args = ["form_kit", "survey", str(f)]
+    if year:
+        args += ["--year", str(year)]
+    for part in re.split(r"[,\n]", school_days_off or ""):
+        m = re.match(r"\s*(\d{4})[-.]\s*(\d{1,2})[-.]\s*(\d{1,2})\.?\s*(.*)", part)
+        if m:
+            args += ["--off", f"{int(m[1]):04d}-{int(m[2]):02d}-{int(m[3]):02d}:{m[4].strip() or '학교 쉬는 날'}"]
+    r = engines.run("form", args)
     d = _json(r.stdout)
     if r.code != 0 or d is None:
         return stopped(r.text)
-    years = ", ".join(f"{y}년 {n}번" for y, n in d["해"].items()) or "없음"
-    return Answer("완성", f"작년 문서를 읽었습니다. 나오는 해: {years}.", 기술_기록=json.dumps(d, ensure_ascii=False)[-12000:])
+    draft = d.get("초안") or {}
+    if not draft.get("ok"):
+        return Answer("확인할 곳 있음", "문서에서 학년도나 날짜를 찾지 못했습니다. 올해 몇 학년도 문서로 만들지 알려 주세요.",
+                      기술_기록=json.dumps(d, ensure_ascii=False)[-12000:])
+    rows = draft["바꿀목록"]
+    extra: list[dict] = []
+    if last_result_file:
+        rf = _file(last_result_file, "작년 결과보고서")
+        rr = _json(engines.run("form", ["form_kit", "survey", str(rf)]).stdout)
+        if rr and rr.get("글"):
+            extra.append({"작년결과보고서_글": rr["글"][:12000]})
+    holiday = [f"작년 {x['찾기']}: {x['확인']}" for x in rows if "다른 날을 알려" in x.get("확인", "")]
+    asks = [x["물음"] + (" (" + ", ".join(x["글"][:8]) + ")" if x.get("글") else "") for x in draft["물어볼것"]]
+    msg = (f"{draft['작년']}학년도 문서를 {draft['올해']}학년도로 바꿀 목록을 짰습니다({len(rows)}가지). "
+           "날짜는 작년과 같은 주·같은 요일로 옮겼습니다. 아래 표를 선생님께 한 번 보여 드리고, 틀린 곳과 더할 것만 말씀해 달라고 하세요.")
+    return Answer("확인할 곳 있음" if holiday else "완성", msg,
+                  ["표에서 틀린 날짜·바뀐 담당자·올해 예산을 말씀해 주시면 반영해 새 파일을 만듭니다."],
+                  확인할_곳=holiday + asks,
+                  자료=[{"보일표": draft["보일표"], "규칙": draft["규칙"], "그대로둠": draft["그대로둠"]}, *extra],
+                  기술_기록=json.dumps({k: d[k] for k in ("해", "요일확인", "글")}, ensure_ascii=False)[-12000:])
 
 
 @mcp.tool(title="작년 문서를 올해로 바꾸기")
 @_answer
 def renew_document(source_file: str, rules_json: str, out_file: str | None = None) -> Answer:
-    """작년 문서의 해·날짜·이름을 바꿀 목록(JSON: {"바꾸기": [{"찾기", "바꿀글", "정규식"?}], "옛값": [...]})대로
-    본문·표·머리말까지 바꿔 새 파일로 저장하고, 남은 옛 값과 맞지 않는 요일을 알려 준다. 원본은 그대로 둔다."""
+    """작년 문서를 바꿀 목록(JSON — renew_survey 자료[0]의 '규칙'을 고친 것: {"바꾸기": [{"찾기", "바꿀글", "정규식"?}],
+    "옛값", "그대로", "기준해", "요일": "맞춤", "예산": "맞춤"})대로 본문·표·머리말까지 바꿔 새 파일(제출본)로 저장한다.
+    요일은 달력으로 맞추고, 예산표 금액·합계는 산출 근거로 다시 계산한다. 바뀐 곳에 형광펜을 칠한 확인본도 만든다.
+    남은 작년 해, 글이 길어져 줄이 는 표 칸을 알려 준다. 원본은 그대로 둔다."""
     f = _file(source_file, "작년 문서")
     rules = _file(rules_json, "바꿀 목록")
     out = Path(out_file).expanduser() if out_file else _out(None, f.stem) / f"{f.stem}_새해.hwpx"
@@ -611,16 +645,25 @@ def renew_document(source_file: str, rules_json: str, out_file: str | None = Non
     if d is None or "바꿈" not in d:
         return stopped(r.text)
     total = sum(x["개수"] for x in d["바꿈"])
-    checks = [f"'{x['글']}'이(가) 아직 {x['개수']}곳 남아 있음: {x['앞뒤'][0]}" for x in d["남은옛값"]]
+    fixed = [f"요일을 고쳤습니다: {x['글']} → {x['고친글']}" for x in d.get("요일고침", [])]
+    fixed += [f"{x['항목']} 금액을 {x['적힌금액'] or '(빈칸)'} → {x['계산금액']}(으)로 고쳤습니다"
+              + (f" — 산출 근거 {x['산출근거']}" if x.get("산출근거") else "") for x in d.get("예산확인", []) if x["고침"]]
+    checks = [f"{x['항목']}: 적힌 금액 {x['적힌금액']}, 계산하면 {x['계산금액']}" for x in d.get("예산확인", []) if not x["고침"]]
+    checks += [f"작년 해가 남아 있음: '{x['글']}' {x['개수']}곳 — {x['앞뒤'][0]}" for x in d.get("남은작년해", [])]
+    checks += [f"'{x['글']}'이(가) 아직 {x['개수']}곳 남아 있음: {x['앞뒤'][0]}" for x in d["남은옛값"]]
     checks += [f"{x['글']} — {x['까닭']}" for x in d["요일확인"]]
     checks += [f"'{x}'은(는) 문서에서 찾지 못함" for x in d["못찾음"]]
-    msg = f"새 파일로 만들었습니다({total}곳을 바꿨습니다). 작년 파일은 그대로 두었습니다."
-    todo = ["열어 보시고 날짜·이름·숫자를 한 번 더 확인해 주세요."]
-    if checks:
-        return Answer("확인할 곳 있음", msg + f" 살펴볼 곳이 {len(checks)}군데 있습니다.",
-                      ["'요일 고쳐줘'처럼 말씀하시면 바꿀 목록에 더해 다시 만듭니다.", *todo],
-                      확인할_곳=checks, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
-    return Answer("완성", msg, todo, 파일={"문서": str(out)}, 기술_기록=r.text[-3000:])
+    checks += [f"표 칸 글이 길어져 줄이 늘었습니다({x['줄']}줄): '{x['글']}' — 한/글에서 쪽 넘김을 봐 주세요"
+               for x in d.get("줄늘어난칸", [])]
+    files = {"제출본": str(out)}
+    if d.get("확인본"):
+        files["확인본(바뀐 곳 형광펜)"] = d["확인본"]
+    msg = (f"새 파일을 만들었습니다({total}곳을 바꿨습니다). 작년 파일은 그대로 두었습니다. "
+           "바뀐 곳에 형광펜을 칠한 확인본을 함께 만들었으니, 확인본으로 살펴보시고 올리실 때는 제출본을 쓰세요.")
+    todo = ["확인본을 한/글로 열어 형광펜 칠한 곳을 훑어봐 주세요. 고칠 곳은 말씀만 하시면 작년 파일에서 다시 만듭니다.",
+            "계획서라면 에듀파인에 올릴 기안 공문 본문도 함께 드립니다."]
+    return Answer("확인할 곳 있음" if checks else "완성", msg + (f" 살펴볼 곳이 {len(checks)}군데 있습니다." if checks else ""),
+                  todo, 고칠_곳=[], 확인할_곳=fixed + checks, 파일=files, 기술_기록=r.text[-3000:])
 
 
 # ── 학생 개인정보 가명화 ───────────────────────────────────────────────────

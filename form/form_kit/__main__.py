@@ -41,8 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("source")
     n.add_argument("rules")
     n.add_argument("-o", "--output", required=True)
-    v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치를 본다")
+    v = sub.add_parser("survey", help="작년 문서를 읽어 나오는 해·요일 불일치와 바꿀 목록 초안(같은 주·같은 요일 날짜, 공휴일)을 본다")
     v.add_argument("source")
+    v.add_argument("--year", type=int, help="새 문서의 학년도(없으면 문서 학년도 + 1)")
+    v.add_argument("--off", action="append", default=[], help="학교 쉬는 날 '2027-05-04:재량휴업일'(여러 번)")
     w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·맞춤법과 표기·합계·개인정보를 확인한다")
     w.add_argument("source")
     w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
@@ -125,7 +127,8 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "renew":
         out = renew(a.source, json.loads(Path(a.rules).read_text(encoding="utf-8")), a.output)
     elif a.cmd == "survey":
-        out = survey(a.source)
+        off = dict(x.split(":", 1) if ":" in x else (x, "학교 쉬는 날") for x in a.off)
+        out = survey(a.source, a.year, off)
     elif a.cmd == "review":
         out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd == "compare":
