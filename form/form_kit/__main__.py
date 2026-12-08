@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,check,merge,evalplan,gian,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,check,merge,evalplan,gian,gian-check,gian-read,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -78,9 +78,15 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("source")
     b.add_argument("--map", required=True)
     b.add_argument("-o", "--output")
-    j = sub.add_parser("gian", help="에듀파인 기안 본문: 공문서 규칙대로 맞춘 붙여 넣을 글(.txt)과 한/글 파일")
-    j.add_argument("data", help='JSON: {"제목", "본문": ["글", {"글", "아래": [...]}], "붙임": [...]}')
+    j = sub.add_parser("gian", help="에듀파인 기안 공문: 기안기에 붙여 넣을 제목·본문 글(공백 들여쓰기, 보관용 .txt)")
+    j.add_argument("data", help='JSON: {"제목", "본문": ["글", {"글", "아래": [...]}], "붙임": [...], "요일": "맞춤"?}')
     j.add_argument("-o", "--output", required=True, help="만들 폴더")
+    j.add_argument("--before", help="작년 공문 JSON(gian-read 결과) — 바뀐 곳을 낸다")
+    jc = sub.add_parser("gian-check", help="다 쓴 기안 본문 글 검사(기호·들여쓰기·붙임·끝·날짜·요일·금액·표기)")
+    jc.add_argument("text", help="본문 .txt 파일, '-'이면 표준 입력")
+    jc.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
+    jr = sub.add_parser("gian-read", help="작년 공문(복사한 글 .txt, PC저장 .hwp/.hwpx/.odt/.html)을 구조로 읽는다")
+    jr.add_argument("source", help="파일, '-'이면 표준 입력(붙여 넣은 글)")
     e = sub.add_parser("evalplan", help="교과 평가 계획서: 학교 빈 양식 + 계획 글(.md) → 채움본")
     e.add_argument("blank", help="학교(교육청) 빈 평가 계획서 양식 .hwpx")
     e.add_argument("plan", help="계획 글 .md(skills/assessment-plan/계획글_꼴.md)")
@@ -131,7 +137,16 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "gian":
         from .gian import build as gian
 
-        out = gian(a.data, a.output)
+        out = gian(a.data, a.output, before=a.before, notation_rules=load_notation())
+    elif a.cmd == "gian-check":
+        from .gian import check as gian_check
+
+        text = sys.stdin.buffer.read().decode("utf-8") if a.text == "-" else Path(a.text).read_text(encoding="utf-8")
+        out = gian_check(text, load_notation(a.notation))
+    elif a.cmd == "gian-read":
+        from .gian import read as gian_read
+
+        out = gian_read(text=sys.stdin.buffer.read().decode("utf-8")) if a.source == "-" else gian_read(a.source)
     elif a.cmd == "evalplan":
         from .evalplan import build
 
