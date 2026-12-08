@@ -299,3 +299,20 @@ def test_form_read_rows_reads_follow_up_of_last_minutes(tmp_path):
     d = _call("form_read_rows", {"document": str(minutes), "kit": "회의록", "name": "회의록"})
     assert d["상태"] == "완성" and "칸 2개" in d["안내"], d
     assert json.loads(d["기술_기록"])["칸"]["후속조치"].startswith("- 채점 기준표 공유")
+
+
+def test_renew_survey_drafts_rules_and_flags_holidays(tmp_path):
+    src = tmp_path / "작년.hwpx"
+    make = ("from hwpx.document import HwpxDocument; d = HwpxDocument.new(seed=0); "
+            "d.add_paragraph('2026학년도 상담 주간: 2026. 3. 23.(월), 행사 2026. 2. 10.(화), 담당 김철수'); d.save(r'%s')" % src)
+    assert server.engines.run("form", ["python", "-c", make], module=False).code == 0
+    d = _call("renew_survey", {"source_file": str(src), "school_days_off": "2027-03-22 재량휴업일"})
+    assert d["상태"] == "확인할 곳 있음", d
+    rules = d["자료"][0]["규칙"]
+    assert {"찾기": "2026. 3. 23.(월)", "바꿀글": "2027. 3. 22.(월)"} in rules["바꾸기"]
+    assert any("설날" in c for c in d["확인할_곳"]) and any("재량휴업일" in c for c in d["확인할_곳"])
+    assert any("김철수" in c for c in d["확인할_곳"])
+    r = tmp_path / "r.json"
+    r.write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+    d = _call("renew_document", {"source_file": str(src), "rules_json": str(r), "out_file": str(tmp_path / "o.hwpx")})
+    assert any("확인본" in k for k in d["파일"]) and (tmp_path / "o_확인본.hwpx").exists()
