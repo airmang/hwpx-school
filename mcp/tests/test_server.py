@@ -141,18 +141,25 @@ def test_compare_documents_lists_mismatches_in_plain_words():
     assert same["상태"] == "완성"
 
 
-def test_form_check_lists_fixes_in_plain_words(tmp_path):
-    data = tmp_path / "계획.json"
-    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {"평가영역": [
-        {"구분": "지필", "평가 영역": "1회", "반영 비율": "50", "만점": "100", "평가 시기": "4월"},
-        {"구분": "수행", "평가 영역": "발표", "반영 비율": "40", "만점": "40", "평가 시기": "5월"}]}},
-        ensure_ascii=False), encoding="utf-8")
-    plan = tmp_path / "계획.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": str(FIX / "평가계획"), "out_file": str(plan)})["상태"] == "완성"
-    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획")})
-    assert d["상태"] == "확인할 곳 있음", d
-    assert any("합이 90입니다" in x for x in d["고칠_곳"])
-    assert any("성취기준 목록을 받지 않아" in x for x in d["확인할_곳"])
+def test_evalplan_build_says_where_to_look(tmp_path, monkeypatch):
+    out = {"ok": True, "파일": str(tmp_path / "계획_평가계획.hwpx"), "제목": "…", "담당교사": "김교사",
+           "채운것": {"운영계획_행": 20, "성취기준": 5, "세부기준_영역": 3, "반영비율_행": 7, "글칸": 10, "지운_안내글": 21},
+           "확인할곳": ["11. 평가 결과 분석·활용 절은 양식 그대로 두었습니다 — 한/글에서 직접 써 주세요."]}
+    seen = {}
+
+    def fake_run(engine, args, **kw):
+        seen["args"] = args
+        return server.engines.Run(0, json.dumps(out, ensure_ascii=False), "")
+
+    monkeypatch.setattr(server.engines, "run", fake_run)
+    blank, plan = tmp_path / "양식.hwp", tmp_path / "계획.md"
+    blank.write_bytes(b"x")
+    plan.write_text("#", encoding="utf-8")
+    d = _call("evalplan_build", {"blank_form": str(blank), "plan_md": str(plan), "out_file": out["파일"]})
+    assert seen["args"][:2] == ["form_kit", "evalplan"]
+    assert d["상태"] == "확인할 곳 있음" and "성취기준 5개" in d["안내"] and d["파일"]["문서"] == out["파일"]
+    out.update(ok=False, 까닭="계획 글을 읽지 못함", 기술="")
+    assert _call("evalplan_build", {"blank_form": str(blank), "plan_md": str(plan)})["상태"] == "멈춤"
 
 
 def test_form_read_rows_carries_action_ledger(tmp_path):
@@ -236,7 +243,6 @@ def test_report_build_puts_photos_and_says_what_is_missing(tmp_path):
     assert "PICTURE" not in json.dumps(d["안내"], ensure_ascii=False)
 
 
-@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
 def test_pseudonymize_and_restore_never_return_real_names(tmp_path):
     sample = server.engines.repo_root() / "form" / "kits" / "가명화" / "견본_가명화할문서.hwpx"
     src = tmp_path / "홍길동_사안기록.hwpx"
@@ -251,30 +257,6 @@ def test_pseudonymize_and_restore_never_return_real_names(tmp_path):
     assert b["상태"] == "완성", b
     assert "홍길동" not in json.dumps(b, ensure_ascii=False)
     assert b["파일"]["문서"].endswith("학생A_사안기록_실명.hwpx")
-def test_find_standards_gives_verbatim_text_with_attribution():
-    d = _call("find_standards", {"query": "[9과01-01], 9과77-01"})
-    assert d["상태"] == "확인할 곳 있음", d
-    assert d["자료"][0]["코드"] == "[9과01-01]" and d["자료"][0]["성취기준"].endswith("있다.")
-    assert "CC BY 4.0" in d["출처"] and "교육부" in d["출처"]
-    assert any("[9과77-01]" in x for x in d["확인할_곳"])
-    assert _call("find_standards", {})["상태"] == "선택 필요"
-    d = _call("find_standards", {"query": "광합성", "school_level": "중"})
-    assert d["상태"] == "완성" and all(x["학교급"] == "중학교" for x in d["자료"])
-
-
-@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
-def test_form_check_with_standards_scope(tmp_path):
-    data = tmp_path / "계획.json"
-    data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {
-        "평가영역": [{"구분": "지필", "평가 영역": "1회", "반영 비율": "100", "만점": "100", "평가 시기": "4월"}],
-        "성취기준": [{"성취기준": "[9과01-01] …", "평가 영역": "1회", "평가 방법": "선택형"}]}}, ensure_ascii=False),
-        encoding="utf-8")
-    plan = tmp_path / "계획.hwpx"
-    assert _call("form_fill", {"fill_json": str(data), "kit": str(FIX / "평가계획"), "out_file": str(plan)})["상태"] == "완성"
-    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획"), "standards_scope": "9과01"})
-    assert any("빠진 성취기준" in x and "[9과01-02]" in x for x in d["고칠_곳"]), d
-    d = _call("form_check", {"document": str(plan), "kit": str(FIX / "평가계획"), "standards_scope": "9수99"})
-    assert d["상태"] == "멈춤" and "9수99" in d["안내"]
 
 
 def test_form_read_rows_reads_follow_up_of_last_minutes(tmp_path):

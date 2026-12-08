@@ -61,8 +61,7 @@ description: 학교 선생님이 hwpx-school로 시험지(원안지)·학습지�
 | 두 문서 맞춰 보기(계획서↔결과보고서, 공문↔붙임) | `compare_documents` — `skills/compare-documents` |
 | 받은 문서 결재 전 검토(읽기만) — 맞춤법·띄어쓰기·공문 표기 포함 | `review_document` |
 | 교육청·학교 서식 등록 | `form_register` → `form_check_mapping` |
-| 다 쓴 문서 점검(평가 계획서 비율 합·성취기준 빠짐 등) | `form_check` |
-| 성취기준 원문 찾기(코드·단원·낱말, 2022 개정 교육과정) | `find_standards` |
+| 교과 평가 계획서(학교 빈 양식 + 계획 글) | `evalplan_build` — `skills/assessment-plan` |
 | 회의록 후속 조치(무엇을·누가·언제까지) → 다음 회의록 '지난 조치 확인' | `form_fill`("회의록") → 다음 회의 `form_read_rows`(name "회의록") — `skills/meeting-minutes` |
 | 명단으로 상장·임명장 한꺼번에 | `form_merge`(먼저 `preview=true`) — `skills/award-batch` |
 | 반 명렬표 / 책상 이름표(늘봄·연수 보고서·선택과목 상담·민원 기록은 각 킷에) | `form_fill`("명렬표") / `form_merge`("명렬표", form="이름표") — `skills/class-roster` |
