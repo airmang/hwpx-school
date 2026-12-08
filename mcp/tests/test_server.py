@@ -141,6 +141,18 @@ def test_compare_documents_lists_mismatches_in_plain_words():
     assert same["상태"] == "완성"
 
 
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_gian_body_formats_and_flags(tmp_path):
+    data = tmp_path / "기안.json"
+    data.write_text(json.dumps({"제목": "연수 실시", "본문": ["관련: ○○", {"글": "연수를 실시하고자 합니다.", "아래": [
+        "일시: 2027. 4. 15.(금)"]}], "붙임": ["계획 1부"]}, ensure_ascii=False), encoding="utf-8")
+    d = _call("gian_body", {"body_json": str(data), "out_dir": str(tmp_path)})
+    assert d["상태"] == "확인할 곳 있음", d
+    assert "\n  일시: 2027. 4. 15.(금)\n" in d["안내"] and "붙임  계획 1부.  끝." in d["안내"]
+    assert any("목요일" in x for x in d["확인할_곳"])
+    assert d["파일"]["한/글 파일"].endswith("기안_연수_실시.hwpx")
+
+
 def test_evalplan_build_says_where_to_look(tmp_path, monkeypatch):
     out = {"ok": True, "파일": str(tmp_path / "계획_평가계획.hwpx"), "제목": "…", "담당교사": "김교사",
            "채운것": {"운영계획_행": 20, "성취기준": 5, "세부기준_영역": 3, "반영비율_행": 7, "글칸": 10, "지운_안내글": 21},

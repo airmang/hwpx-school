@@ -44,7 +44,7 @@
 | `worksheet/` | 학습지 조판(hwpx·docx) — 씨앗 킷 `kits/standard` | `skills/worksheet` |
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
-| `form/` | 정해진 서식 엔진 `form_kit` — 채우기(이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표 행 늘림·쪽 넘김), 서식 등록·짝짓기 점검(`register`·`check`), 작년 문서 갱신(`renew`·`survey`), 결재 전 검토(`review`), 명단 일괄(`merge`), 교과 평가 계획서(`evalplan` — python-hwpx-automation 평가계획 엔진) | `skills/form` |
+| `form/` | 정해진 서식 엔진 `form_kit` — 채우기(이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표 행 늘림·쪽 넘김), 서식 등록·짝짓기 점검(`register`·`check`), 작년 문서 갱신(`renew`·`survey`), 결재 전 검토(`review`), 명단 일괄(`merge`), 교과 평가 계획서(`evalplan` — python-hwpx-automation 평가계획 엔진), 에듀파인 기안 본문(`gian` — 공문서 항목 기호·들여쓰기·붙임·끝 표시·날짜·금액 표기) | `skills/form` |
 | `form/kits/학교폭력`·`가정통신문`·`회의록` | 학교폭력 사안 서류, 가정통신문·회신서, 회의록 — 실제 한/글 서식(MIT)을 따른 견본(`출처.md`) | `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes` |
 | (작년 문서·결재 전) `form/kits/결재검토` | 작년 문서 갱신은 킷 없이, 결재 전 검토는 규칙 데이터 `검토규칙.json` | `skills/renew-document`, `skills/review-before-approval` |
 | `form/kits/출장`·`안전보건`·`현장체험학습` | 출장 복명서·여비 명세서, 안전·중대재해 서류, 현장체험학습 서류(셋 다 표준 칸 이름만 — 학교·교육청 양식 등록) | `skills/business-trip`, `skills/school-safety`, `skills/field-trip` |

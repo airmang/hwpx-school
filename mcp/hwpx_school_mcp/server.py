@@ -33,6 +33,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents(읽기만).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 교과 평가 계획서는 학교 빈 양식과 계획 글(.md)로 evalplan_build.
+에듀파인에 붙여 넣을 기안 본문은 gian_body(공문서 항목 기호·들여쓰기·붙임·끝 표시를 맞춘다 — 직접 번호를 매기지 않는다).
 회의록의 할 일(무엇을·누가·언제까지)은 회의록 '후속조치' 칸에 적고, 다음 회의 때 form_read_rows로 지난 회의록을 읽어 '지난 조치 확인'으로 잇는다(학교 조치대장 양식이 있으면 등록해 '조치대장'으로).
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
@@ -792,6 +793,28 @@ def compare_documents(first_file: str, second_file: str) -> Answer:
                   ["계획과 결과는 원래 다를 수 있습니다. 어느 쪽이 맞는지 알려 주시면 고칠 문장을 정리해 드릴게요.",
                    "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
                   고칠_곳=fix, 확인할_곳=look[:15], 기술_기록=r.stdout[-6000:])
+
+
+@mcp.tool(title="에듀파인 기안 본문 만들기")
+@_answer
+def gian_body(body_json: str, out_dir: str | None = None) -> Answer:
+    """에듀파인(업무관리시스템) 기안 창에 붙여 넣을 본문을 공문서 작성 규칙대로 맞춘다 — 항목 기호(1. 가. 1) 가) (1) (가) ① ㉮)와
+    2타 들여쓰기, 항목이 하나면 기호 없음, 붙임(1건·여러 건), 끝 표시 "  끝.", 날짜 "2027. 4. 15.", 시각 "14:00",
+    금액 "금12,500원(금일만이천오백원)". body_json: {"제목": "…", "본문": ["글", {"글": "…", "아래": [...]}], "붙임": ["이름 1부"]}.
+    글 내용은 바꾸지 않는다. 같은 글을 .txt와 한/글 파일(.hwpx — 열어서 모두 복사해 붙이면 들여쓰기가 그대로 간다)로 저장한다."""
+    data = _file(body_json, "기안 본문 내용")
+    out = Path(out_dir).expanduser() if out_dir else _out(None, "기안")
+    r = engines.run("form", ["form_kit", "gian", str(data), "-o", str(out)])
+    d = _json(r.stdout)
+    if d is None or not d.get("ok"):
+        return stopped(r.text)
+    files = {"한/글 파일": d["한글파일"], "글 파일": d["글파일"]}
+    todo = ["한/글 파일을 열어 Ctrl+A로 모두 고른 뒤 복사해, 에듀파인 기안 본문에 붙여 넣으세요.",
+            f"제목 칸에는 '{d['제목']}'을(를) 따로 적어 주세요." if d["제목"] else "제목 칸은 따로 적어 주세요."]
+    msg = "공문서 작성 규칙대로 기안 본문을 만들었습니다.\n\n" + d["본문"]
+    if d["확인할곳"]:
+        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=d["확인할곳"], 파일=files, 기술_기록=r.text[-2000:])
+    return Answer("완성", msg, todo, 파일=files, 기술_기록=r.text[-2000:])
 
 
 @mcp.tool(title="평가 계획서 만들기")

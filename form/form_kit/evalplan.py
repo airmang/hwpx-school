@@ -15,7 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from hwpx.document import HwpxDocument
-from hwpx_automation.office.evalplan import fill_evalplan, finalize_evalplan, parse_review_file
+from hwpx_automation.office.evalplan import (
+    fill_evalplan,
+    finalize_evalplan,
+    parse_review_file,
+)
 
 # 글 칸(절)에 들어가는 값 — 마크다운 굵게(**…**)는 한/글에 별표로 찍히므로 걷어 낸다.
 # 채점 기준 표의 '**3**' 같은 배점 표시는 엔진이 읽으므로 건드리지 않는다.
