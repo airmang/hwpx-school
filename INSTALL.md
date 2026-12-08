@@ -11,7 +11,7 @@
 
 따로 설치할 프로그램은 없습니다. 플러그인이 처음 켜질 때 필요한 준비 프로그램(uv)을 알아서 받습니다.
 
-**미리 준비해 두고 싶을 때(선택)**: `hwpx-school-준비-Windows.cmd`(Mac은 `hwpx-school-준비-Mac.command`)를 더블클릭하면
+**미리 준비해 두고 싶을 때(선택)**: `hwpx-school-setup-Windows.cmd`(Mac은 `hwpx-school-setup-Mac.command`)를 더블클릭하면
 준비 프로그램을 미리 받고, 한/글이 깔려 있는지 알려 주고, Claude Code가 있으면 플러그인까지 등록합니다.
 첫 대화가 빨라집니다. (Windows가 "PC 보호" 창을 띄우면 **추가 정보 → 실행**을 누릅니다.)
 
