@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,gist,check,audit,merge,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,check,audit,merge,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -51,10 +51,6 @@ def main(argv: list[str] | None = None) -> int:
     cp.add_argument("second")
     cp.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
     cp.add_argument("--show-names", action="store_true", help="이름을 가리지 않고 보인다(선생님 컴퓨터 안에서만)")
-    gs = sub.add_parser("gist", help="공문을 읽어 요약할 재료(제목·수신·기한·붙임·본문)를 낸다(읽기만)")
-    gs.add_argument("source")
-    gs.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
-    gs.add_argument("--today", help="남은 날을 셀 오늘(YYYY-MM-DD, 기본: 오늘)")
     w.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
@@ -131,16 +127,10 @@ def _run(a: argparse.Namespace) -> dict:
         out = survey(a.source)
     elif a.cmd == "review":
         out = review(a.source, load_rules(a.rules), load_notation(a.notation))
-    elif a.cmd in ("compare", "gist"):
-        import datetime as dt
-
+    elif a.cmd == "compare":
         from . import compare as cmp
 
-        rules = cmp.load_rules(a.rules)
-        if a.cmd == "compare":
-            out = cmp.compare(a.first, a.second, rules, show_names=a.show_names)
-        else:
-            out = cmp.gist(a.source, rules, dt.date.fromisoformat(a.today) if a.today else None)
+        out = cmp.compare(a.first, a.second, cmp.load_rules(a.rules), show_names=a.show_names)
     elif a.cmd == "check":
         out = check(a.kit, a.standard, a.sample_dir)
     elif a.cmd == "audit":

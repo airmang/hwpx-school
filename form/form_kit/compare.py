@@ -1,13 +1,10 @@
-"""두 문서 맞춰 보기와 공문 읽기 — 한/글 문서(.hwp/.hwpx)를 **읽기만** 한다. 고치지 않는다.
+"""두 문서 맞춰 보기 — 한/글 문서(.hwp/.hwpx)를 **읽기만** 한다. 고치지 않는다.
 
 `compare(가, 나)`: 계획서↔결과보고서, 공문↔붙임처럼 같은 일을 적은 두 문서에서 날짜·인원·금액·이름이 어긋난 곳을 찾는다.
 - 같은 이름표(기간·인원·금액, 표의 '강사료 · 금액' 같은 행·열 이름) 아래 값이 서로 다르면 '어긋남'.
 - 한쪽 문서에만 나오는 날짜·인원·금액은 '한쪽에만'(살펴볼 곳 — 계획과 결과는 원래 다를 수 있다).
 - 이름은 이름 칸(성명·담당자…)과 '홍길동 교사'처럼 직함이 붙은 이름만 본다. 보고에는 가린 이름(김○○)만 쓰고,
   한 글자만 다른 이름은 '오타일 수 있음'으로 알린다.
-
-`gist(공문)`: 공문 요약(무엇을·언제까지·누가)을 스킬이 쓰도록 제목·수신·발신·기한·붙임·본문을 골라 낸다.
-기한(날짜 + '까지'·'제출'…)은 기계가 찾아 두어, 요약하는 쪽이 날짜를 지어내지 않게 한다. 개인정보는 가린다.
 
 어떤 이름표를 같은 것으로 볼지(기간=일시=일정, 금액=예산=집행액…)는 킷 데이터(`kits/문서대조/대조규칙.json`)에 있다.
 """
@@ -22,7 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hwpx_automation.office.compliance.pii import detect_pii, mask_value
 
 from . import open_form
 from .review import _grid
@@ -307,64 +303,3 @@ def compare(a: str | Path, b: str | Path, rules: dict[str, Any] | None = None, *
     return {"ok": True, "파일": {"가": str(a), "나": str(b)}, "고치지않음": True,
             "센것": {**{k: len(v) for k, v in found.items()}, "맞음": same},
             "읽은것": {"가": dict(Counter(f.kind for f in fa)), "나": dict(Counter(f.kind for f in fb))}, **found}
-
-
-# ── 공문 읽기(요약용) ────────────────────────────────────────────────────────
-
-def _mask_pii(text: str) -> str:
-    for s in sorted(detect_pii(text), key=lambda s: -len(s["value"])):
-        text = text.replace(s["value"], mask_value(s["value"], s["type"]))
-    return text
-
-
-def gist(src: str | Path, rules: dict[str, Any] | None = None, today: dt.date | None = None) -> dict[str, Any]:
-    """요약할 재료 — 머리(수신·제목), 본문 문단, 붙임, 표 글, 그리고 기계가 찾은 기한(남은 날 포함)."""
-    rules = rules or load_rules()
-    today = today or dt.date.today()
-    doc = open_form(src)
-    deadline = re.compile(rules["기한낱말"])
-    paras: list[str] = []
-    tables: list[list[list[str]]] = []
-    for place in doc.text.iter_paragraphs():
-        if place.where != "body":
-            continue
-        t = (place.paragraph.text or "").strip()
-        if t:
-            paras.append(_mask_pii(t))
-        for table in place.paragraph.tables:
-            tables.append([[_mask_pii(c) for c in row] for row in _grid(table)][:30])
-
-    def head(word: str) -> str:
-        for p in paras:
-            m = re.match(rf"^\s*{word}\s*[:：]?\s*(.+)$", p)
-            if m and re.sub(r"\s+", "", p).startswith(word):
-                return m.group(1).strip()
-        return ""
-
-    year = None
-    dues = []
-    for p in paras:
-        found, year = _values(p, year)
-        for kind, v, a, b in found:
-            if kind != "날짜":
-                continue
-            near = p[max(0, a - 12):b + 12]
-            if not deadline.search(near):
-                continue
-            item = {"날짜": show(kind, v), "글": _snip(p, a, b, pad=30)}
-            if v[0]:
-                try:
-                    left = (dt.date(*v) - today).days
-                    item["남은날"] = left
-                    item["말"] = "오늘" if left == 0 else (f"{left}일 남음" if left > 0 else f"{-left}일 지남")
-                except ValueError:
-                    item["말"] = "없는 날짜"
-            dues.append(item)
-    attach: list[str] = []
-    for p in paras:  # '붙임  1. ○○ 1부.' 다음 줄의 '2. ○○ 1부.'까지
-        if re.match(r"^\s*붙\s*임", p) or (attach and re.match(r"^\d+\.\s", p) and paras[paras.index(p) - 1] in attach):
-            attach.append(p)
-    ends = [p for p in paras if re.search(r"(장|청장|교육감|교장|총장|원장|위원장)\s*$", re.sub(r"\s+", "", p)) and len(p) <= 30]
-    return {"ok": True, "파일": str(src), "고치지않음": True, "오늘": today.isoformat(),
-            "제목": head("제목"), "수신": head("수신"), "발신": ends[-1] if ends else (paras[0] if paras else ""),
-            "시행": head("시행"), "기한": dues, "붙임": attach, "본문": paras[:120], "표": tables[:10]}

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import json
 import runpy
@@ -11,7 +10,7 @@ from pathlib import Path
 from hwpx.document import HwpxDocument
 
 from form_kit.__main__ import main
-from form_kit.compare import compare, gist, load_rules, read_facts
+from form_kit.compare import compare, load_rules, read_facts
 
 KIT = Path(__file__).resolve().parents[1] / "kits" / "문서대조"
 PLAN, RESULT, LETTER = KIT / "견본_계획서.hwpx", KIT / "견본_결과보고서.hwpx", KIT / "견본_공문.hwpx"
@@ -74,18 +73,7 @@ def test_short_dates_take_preceding_year_and_item_markers_are_not_dates():
     assert [f.value for f in facts if f.kind == "날짜"] == [(2027, 3, 2), (2027, 3, 5), (2027, 4, 1)]
 
 
-def test_gist_reads_heads_deadlines_and_attachments():
-    out = gist(LETTER, today=dt.date(2027, 3, 15))
-    assert out["제목"] == "2027학년도 학생 독서 동아리 운영 계획 제출 안내"
-    assert out["수신"] == "관내 중학교장" and out["발신"] == "가상교육지원청교육장"
-    assert out["시행"].startswith("교육과-1200")
-    assert [(d["날짜"], d["말"]) for d in out["기한"]] == [("2027. 3. 19.(금)", "4일 남음"), ("2027. 12. 10.(금)", "270일 남음")]
-    assert len(out["붙임"]) == 2
-
-
 def test_cli(capsys):
     assert main(["compare", str(PLAN), str(RESULT)]) == 0
     assert json.loads(capsys.readouterr().out)["센것"]["어긋남"] == 5
-    assert main(["gist", str(LETTER), "--today", "2027-03-19"]) == 0
-    assert json.loads(capsys.readouterr().out)["기한"][0]["말"] == "오늘"
     assert main(["compare", "없는.hwpx", str(RESULT)]) == 1

@@ -31,7 +31,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey → renew_document(원본은 그대로 두고 새 파일).
 받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
-계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents, 공문 요약(무엇을·언제까지·누가)은 read_official_letter(둘 다 읽기만).
+계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents(읽기만).
 받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 다 쓴 평가 계획서처럼 숫자·빠짐을 세어 봐야 하는 문서는 form_check(읽기만 한다).
 성취기준 코드의 원문(2022 개정 교육과정)은 find_standards로 찾는다 — 성취기준 문장을 기억으로 쓰지 않는다.
@@ -794,24 +794,6 @@ def compare_documents(first_file: str, second_file: str) -> Answer:
                   ["계획과 결과는 원래 다를 수 있습니다. 어느 쪽이 맞는지 알려 주시면 고칠 문장을 정리해 드릴게요.",
                    "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
                   고칠_곳=fix, 확인할_곳=look[:15], 기술_기록=r.stdout[-6000:])
-
-
-@mcp.tool(title="공문 읽고 요약 재료 찾기")
-@_answer
-def read_official_letter(source_file: str) -> Answer:
-    """받은 공문(.hwp/.hwpx)을 읽기만 하고 제목·수신·발신·시행, 기계가 찾은 기한(날짜 + '까지'·'제출', 오늘부터 남은 날),
-    붙임, 본문 문단을 돌려준다 — 에이전트는 기술_기록의 JSON으로 '무엇을·언제까지·누가' 요약을 쓴다(skills/letter-summary).
-    날짜는 기한 목록에 있는 것만 쓰고 지어내지 않는다. 개인정보는 가려서 돌려준다."""
-    f = _file(source_file, "공문")
-    r = engines.run("form", ["form_kit", "gist", str(f)])
-    d = _json(r.stdout)
-    if r.code != 0 or d is None or "기한" not in d:
-        return stopped(r.text)
-    dues = [f"{x['날짜']}" + (f"({x['말']})" if x.get("말") else "") + f" — {x['글']}" for x in d["기한"]]
-    title = f"'{d['제목']}' 공문을 읽었습니다." if d["제목"] else "공문을 읽었습니다."
-    msg = title + (f" 기한이 {len(dues)}개 있습니다." if dues else " 기한('까지'·'제출')이 적힌 날짜는 찾지 못했습니다.")
-    return Answer("완성", msg, ["요약(무엇을·언제까지·누가)을 정리해 드릴게요. 날짜는 공문 원문과 한 번 더 맞춰 봐 주세요."],
-                  확인할_곳=dues, 기술_기록=r.stdout)  # 요약 재료 — 자르면 JSON이 깨진다(엔진이 본문 길이를 이미 줄인다)
 
 
 @mcp.tool(title="다 쓴 문서 점검하기")

@@ -141,14 +141,6 @@ def test_compare_documents_lists_mismatches_in_plain_words():
     assert same["상태"] == "완성"
 
 
-def test_read_official_letter_gives_deadlines():
-    letter = server.engines.repo_root() / "form" / "kits" / "문서대조" / "견본_공문.hwpx"
-    d = _call("read_official_letter", {"source_file": str(letter)})
-    assert d["상태"] == "완성", d
-    assert "독서 동아리" in d["안내"] and any("2027. 3. 19.(금)" in x for x in d["확인할_곳"])
-    assert json.loads(d["기술_기록"])["수신"] == "관내 중학교장"
-
-
 def test_form_check_lists_fixes_in_plain_words(tmp_path):
     data = tmp_path / "계획.json"
     data.write_text(json.dumps({"서식": "평가계획서", "값": {}, "명단": {"평가영역": [

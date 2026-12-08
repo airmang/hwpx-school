@@ -55,7 +55,7 @@
 | `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·맞춤법과 공문 표기(`표기규칙.json`)·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
 | `form/kits/명렬표` | 반 명단으로 명렬표(점검 칸)·책상 이름표(`form_kit merge`), 견본 `scripts/씨앗_명렬표.py` — 늘봄은 `방과후`, 연수 결과 보고서는 `출장`, 선택과목 상담은 `상담기록`, 민원 기록은 `교권보호`에 | `skills/class-roster` |
 | `form/data/성취기준` | 2022 개정 교육과정 성취기준 6,444건(k-curriculum-2022, CC BY 4.0 — `출처.md`) — 원문 찾기 `form_kit standards`, 평가계획 점검이 코드 확인에 씀 | `skills/assessment-plan`, `skills/exam` |
-| `form/kits/문서대조` | 두 문서 맞춰 보기(`form_kit compare`: 날짜·인원·금액·이름)·공문 읽기(`form_kit gist`: 기한·붙임), 같은 뜻 이름표는 `대조규칙.json`, 견본 `scripts/씨앗_문서대조.py` | `skills/compare-documents`, `skills/letter-summary` |
+| `form/kits/문서대조` | 두 문서 맞춰 보기(`form_kit compare`: 날짜·인원·금액·이름), 같은 뜻 이름표는 `대조규칙.json`, 견본 `scripts/씨앗_문서대조.py` | `skills/compare-documents` |
 | `form/kits/가명화` | 학생 개인정보 가명화 — 이름·주민번호·전화·주소를 학생A·전화1로 바꾼 새 파일 + 로컬 대응표, 되돌리기(`form_kit pseudonymize`/`restore`), 규칙 `가명규칙.json`, 견본 `scripts/씨앗_가명화.py` | `skills/pseudonymize` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 사진·로고(`{{역할.그림}}` 칸)·조직도(열 늘림), 씨앗 킷 `kits/standard` | `skills/report` |

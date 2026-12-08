@@ -16,7 +16,7 @@ uv run python -m form_kit rows 지난회의록.hwpx --kit kits/회의록 --name 
 uv run python -m form_kit survey 작년.hwp                               # 작년 문서의 해·요일 불일치
 uv run python -m form_kit renew 작년.hwp 바꿀목록.json -o 올해.hwpx       # 바꾸고 남은 옛 값·요일 확인
 uv run python -m form_kit pseudonymize 사안.hwpx -o 폴더   # 가명 새 파일 + 대응표(로컬), restore 사안_가명.hwpx --map 대응표.json로 되돌림
-uv run python -m form_kit compare 계획서.hwpx 결과보고서.hwpx           # 두 문서 날짜·인원·금액·이름 대조(읽기만), 공문 요약 재료는 gist
+uv run python -m form_kit compare 계획서.hwpx 결과보고서.hwpx           # 두 문서 날짜·인원·금액·이름 대조(읽기만)
 uv run python -m form_kit review 받은공문.hwp                            # 결재 전 검토(읽기만): 요일·공문 꼴·맞춤법과 공문 표기·합계·개인정보
 uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standards 성취기준.txt  # 킷의 점검 규칙으로 읽기만
 uv run python -m form_kit audit 계획서.hwpx --kit kits/평가계획 --standards "9과01, 9과02"  # 범위 글 = 그 영역 성취기준 모두
