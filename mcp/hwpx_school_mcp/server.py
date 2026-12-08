@@ -38,7 +38,6 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 회의록의 할 일(무엇을·누가·언제까지)은 회의록 '후속조치' 칸에 적고, 다음 회의 때 form_read_rows로 지난 회의록을 읽어 '지난 조치 확인'으로 잇는다(학교 조치대장 양식이 있으면 등록해 '조치대장'으로).
 상장·임명장처럼 명단 한 줄마다 한 장씩 만드는 문서는 form_merge(먼저 preview=true로 확인 한 번).
 반 명렬표는 form_fill(kit '명렬표'), 책상 이름표는 form_merge(kit '명렬표', form '이름표').
-학생부 문구(세특·창체·행특)는 나이스에 붙여 넣는 글이다 — 글자 수·한도는 record_check, 협의회 검토표는 form_fill(kit '학생부').
 학생 이름 등 개인정보가 든 값은 선생님 컴퓨터 밖으로 보내지 않는다.
 학생 정보가 든 문서를 맡으면 내용을 읽기 전에 pseudonymize_document로 가명 파일을 만들어 그것으로 일하고, 끝에 restore_real_names로 실명을 되돌린다(대응표는 열지 않는다).
 문제 내용과 시험 파일은 선생님 컴퓨터 밖으로 보내지 않는다.
@@ -859,7 +858,7 @@ def find_standards(query: str = "", subject: str | None = None, grade: str | Non
     query: 쉼표나 빈칸으로 여럿 — 코드 '[9과01-01]', 영역 앞머리 '9과01'(그 영역 모두), 낱말 '광합성'(모두 들어 있는 것),
     또는 문서 파일 경로(.hwpx/.hwp/.txt — 안에 적힌 코드를 모두). subject(과목·교과군), grade(초1-2·초3-4·초5-6·중1-3·고공통·고선택),
     school_level(초·중·고)로 좁힌다. with_explanation이면 해설도. 결과 `자료`의 성취기준 문장은 고치지 말고 그대로 옮기고,
-    문서에 옮겨 적을 때는 `출처`를 함께 적는다. 평가 계획서·이원목적분류표·학생부 세특을 쓰기 전에 부른다."""
+    문서에 옮겨 적을 때는 `출처`를 함께 적는다. 평가 계획서·이원목적분류표를 쓰기 전에 부른다."""
     parts: list[str] = []
     for piece in re.split(r"[,\n]+", query or ""):
         piece = piece.strip()
@@ -923,36 +922,6 @@ def form_read_rows(document: str, kit: str, name: str | None = None) -> Answer:
                       확인할_곳=[f"{m} 표를 찾지 못함" for m in d["못찾은명단"]], 파일={"문서": str(doc)}, 기술_기록=rec)
     return Answer("완성", f"{d['서식']}에서 표를 읽었습니다({counts}). 문서는 고치지 않았습니다.", 파일={"문서": str(doc)},
                   기술_기록=rec)
-
-
-@mcp.tool(title="학생부 문구 글자 수 확인")
-@_answer
-def record_check(records_json: str, out_dir: str | None = None) -> Answer:
-    """학생부 문구(세특·창체·행특 …) 파일(JSON: {"학교급": "중학교", "학년도": 2026, "글": [{"번호", "성명", "영역",
-    "과목", "글"}]})의 글자 수·나이스 바이트를 그해 기재요령 한도와 견주고, 직접 봐야 할 낱말을 짚는다.
-    고치지 않는다. 나이스에 붙여 넣을 글(나이스_붙여넣기.txt)을 만든다(skills/student-records/SKILL.md)."""
-    data = _file(records_json, "학생부 문구")
-    out = Path(out_dir).expanduser() if out_dir else _out(None, data.stem)
-    # 새 학년도 기재요령으로 고친 규칙이 선생님 학교양식 폴더에 있으면 그것을 먼저 쓴다.
-    mine = engines.forms_dir() / "학생부"
-    k = mine if (mine / "나이스규칙.json").exists() else engines.repo_root() / "form" / "kits" / "학생부"
-    r = engines.run("form", ["form_kit", "neis", str(data), "--kit", str(k), "--out", str(out)])
-    d = _json(r.stdout)
-    if d is None or "글" not in d:
-        return stopped(r.text)
-    over = [f"{i['번호']}번 {i['과목']} {i['영역']}: {i['넘은글자']}자 넘음".replace("  ", " ")
-            for i in d["글"] if "넘은글자" in i]
-    look = [f"{i['번호']}번 {i['영역']}: '{f['낱말']}' — {f['까닭']}" for i in d["글"] for f in i["확인"]]
-    files = {"나이스 붙여넣기 글": d.get("붙여넣기", "")}
-    msg = f"문구 {len(d['글'])}개의 글자 수를 셌습니다({d['학년도기준']}학년도 기재요령 기준)."
-    todo = ["나이스에 붙여 넣은 뒤 나이스 화면의 글자 수를 최종으로 봐 주세요. 내기 전에 꼭 직접 확인해 주세요."]
-    if over or look or d["알림"]:
-        if over:
-            msg += f" 한도를 넘은 문구가 {len(over)}개 있습니다."
-        if look:
-            msg += f" 직접 봐 주셔야 할 곳이 {len(look)}군데 있습니다."
-        return Answer("확인할 곳 있음", msg, todo, 확인할_곳=d["알림"] + over + look, 파일=files, 기술_기록=r.text[-3000:])
-    return Answer("완성", msg + " 모두 한도 안이고 자동 점검에서 걸린 곳이 없습니다.", todo, 파일=files, 기술_기록=r.text[-3000:])
 
 
 def main() -> None:

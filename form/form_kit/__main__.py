@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,gist,check,audit,merge,neis,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,gist,check,audit,merge,standards,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -75,10 +75,6 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--first-numbers", help='차례 번호의 첫 번호 JSON: {"상장번호": "2026-15"}')
     m.add_argument("--preview", action="store_true", help="만들지 않고 짝짓기·빈 자리만 보인다")
     m.add_argument("--no-print-all", action="store_true", help="모아찍기 파일을 만들지 않는다")
-    n = sub.add_parser("neis", help="학생부 문구의 글자 수·나이스 바이트·한도·확인할 곳(고치지 않는다)")
-    n.add_argument("data")
-    n.add_argument("--kit", required=True)
-    n.add_argument("--out", help="나이스_붙여넣기.txt를 둘 폴더")
     g = sub.add_parser("pseudonymize", help="이름·주민번호·전화·주소를 가명(학생A)으로 바꾼 새 파일과 대응표를 만든다(원본 그대로)")
     g.add_argument("source")
     g.add_argument("-o", "--output", help="가명 파일(기본: <원본>_가명.hwpx)")
@@ -160,10 +156,6 @@ def _run(a: argparse.Namespace) -> dict:
         if not (a.query or a.subject or a.grade or a.level):
             return {"ok": False, "까닭": "찾을 것이 없음"}
         out = find(a.query, subject=a.subject, grade=a.grade, level=a.level, explain=a.explain, limit=a.limit)
-    elif a.cmd == "neis":
-        from .neis import run
-
-        out = run(a.data, a.kit, a.out)
     elif a.cmd == "pseudonymize":
         from .pseudonym import load_rules as pseudonym_rules, pseudonymize
 
