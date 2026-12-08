@@ -236,7 +236,9 @@ def verify_render(rr: RenderResult, doc: HwpxDocument, kit: Kit, *, expected_pag
     from .slots import read_total_pages
 
     total = read_total_pages(doc, kit)
-    if not total.isdigit():
+    if total is None:  # 총쪽수 자리가 없는 양식(자동 쪽 번호) — 견줄 것이 없다
+        pass
+    elif not total.isdigit():
         fs.append(_f("M10", f"총쪽수 누름틀이 채워지지 않았다: {total!r}"))
     elif int(total) != rr.page_count - kit.front_pages:
         앞 = f" − 앞쪽 {kit.front_pages}" if kit.front_pages else ""

@@ -76,3 +76,15 @@ def test_작년_시험지_양식으로_끝까지_조판(tmp_path):
     assert any(g.startswith("[3∼4]") for g in 글)
     assert res.answers == {"1": "②", "2": "②", "3": "③", "4": "①", "5": "④", "6": "⑤"}
     assert verify_document(back, kit, expect_answers=None, answer_key=False, draft=True) == []
+
+
+def test_총쪽수_자리가_없는_킷은_쪽수를_견주지_않는다():
+    """꼬리말이 자동 쪽 번호(전체 쪽)인 양식 — 킷에 '총쪽수' 글자 자리가 없어도 멈추지 않는다."""
+    from exam_kit.slots import fill_total_pages, pages_filled, read_total_pages
+
+    base = _kit()
+    kit = dataclasses.replace(base, text_slots=[s for s in base.text_slots if s["name"] != "총쪽수"])
+    doc = open_seeded(서식)
+    assert read_total_pages(doc, kit) is None
+    assert pages_filled(doc, kit, 3)
+    fill_total_pages(doc, kit, 3)  # 채울 자리가 없으니 아무것도 하지 않는다

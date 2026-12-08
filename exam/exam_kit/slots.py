@@ -357,11 +357,14 @@ def _text_values(fm: FrontMatter, *, question_count: int, total_points: float, p
             "인쇄합계": (str(int(인쇄["인쇄매수"]) * int(인쇄["묶음"])) if 인쇄["인쇄매수"] and 인쇄["묶음"] else "__")}
 
 
-def read_total_pages(doc: HwpxDocument, kit: Kit) -> str:
-    """문서에 적힌 총쪽수 — 누름틀(kit.slots) 또는 글자 자리 슬롯 '총쪽수'의 read 정규식."""
+def read_total_pages(doc: HwpxDocument, kit: Kit) -> str | None:
+    """문서에 적힌 총쪽수 — 누름틀(kit.slots) 또는 글자 자리 슬롯 '총쪽수'의 read 정규식. 킷에 총쪽수 자리가 없으면
+    None(꼬리말이 한/글 자동 쪽 번호 '전체 쪽'을 쓰는 양식 — 채울 것도 견줄 것도 없다)."""
     if "총쪽수" in kit.slots:
         return {f.field_id: f.value for f in doc.fields.all}.get(kit.slots["총쪽수"], "")
-    slot = next(s for s in kit.text_slots if s["name"] == "총쪽수")
+    slot = next((s for s in kit.text_slots if s["name"] == "총쪽수"), None)
+    if slot is None:
+        return None
     rx = re.compile(slot["read"])
     for p in _slot_paragraphs(doc, kit, slot["where"]):
         m = rx.search(p.text)
@@ -434,7 +437,8 @@ def _page_slots(kit: Kit) -> list[dict]:
 
 def pages_filled(doc: HwpxDocument, kit: Kit, pages: int) -> bool:
     """쪽 수 자리가 모두 pages로 채워져 있나 — 총쪽수(누름틀·글자 자리)와 쪽 수에 기대는 다른 글자 자리."""
-    if read_total_pages(doc, kit) != str(pages):
+    total = read_total_pages(doc, kit)
+    if total is not None and total != str(pages):
         return False
     쪽값 = {"총쪽수": str(pages), "양면장수": str((pages + 1) // 2)}
     for slot in _page_slots(kit):

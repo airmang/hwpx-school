@@ -199,6 +199,9 @@ def load_kit(root: Path) -> Kit:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: sample_region {d['sample_region']!r} — 지원: {SAMPLE_REGIONS}")
     if d["render"]["glyphs"] not in GLYPH_SOURCES:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: render.glyphs {d['render']['glyphs']!r} — 지원: {GLYPH_SOURCES}")
+    if d["render"]["glyphs"] == "text" and not d["render"].get("text_fonts"):
+        raise ValueError(f"킷 파일 {root / 'kit.json'}: render.glyphs가 text인데 text_fonts가 비었다 — 렌더 PDF의 본문 글꼴 이름"
+                         "(예: pymupdf page.get_fonts())을 적는다. 비우면 렌더에서 문항 머리를 하나도 못 찾는다")
     if d["number"]["mode"] not in NUMBER_MODES:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: number.mode {d['number']['mode']!r} — 지원: {NUMBER_MODES}")
     missing_boxes = [k for k in BOX_KINDS if k not in d["boxes"]]
