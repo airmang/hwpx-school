@@ -72,7 +72,14 @@ class Sheet:
     nodes: tuple[Node, ...]
 
 
+_SHORT_UNDERSCORES = re.compile(r"(?<!_)_{2,5}(?!_)")
+_MIN_BLANK = 8
+
+
 def expand_blanks(text: str) -> str:
+    """[[N]] → 밑줄 N개. 손으로 친 짧은 밑줄(__ ~ _____)도 빈칸으로 보고 낱말 하나 들어갈 길이로 늘린다
+    (그대로 두면 한 글자 남짓한 줄로만 찍힌다)."""
+    text = _SHORT_UNDERSCORES.sub("_" * _MIN_BLANK, text)  # [[N]] 을 펴기 전에: [[3]] 은 쓴 그대로 3칸
     return _BLANK.sub(lambda m: "_" * int(m.group(1)), text)
 
 
