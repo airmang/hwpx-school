@@ -27,7 +27,8 @@ KIT_KEYS = frozenset({"kit", "schema", "version", "form", "page", "columns", "st
 GLYPH_SOURCES = ("curves", "text")  # 렌더 판정의 글리프: 본문이 PDF에서 곡선으로 나가는 글꼴 | 텍스트 층 글자
 NUMBER_MODES = ("autonumber", "literal")  # 문항 번호: 스타일 자동번호가 그린다 | 조판기가 견본 번호 글자 모양으로 쓴다
 BOX_KINDS = ("보기", "자료")  # 원고 문법의 박스 펜스(:::보기·:::자료) — 킷 boxes가 둘 다 기술해야 한다
-TRIM_RULES = ("first_page_break", "text_prefix")  # 지울 구역(논술형 샘플~꼬리 앞)의 시작 — 첫 쪽 나눔 문단 | 글이 prefix로 시작하는 첫 문단
+TRIM_RULES = ("first_page_break", "text_prefix", "none")  # 지울 구역(논술형 샘플~꼬리 앞)의 시작 — 첫 쪽 나눔 문단 | 글이 prefix로
+# 시작하는 첫 문단 | 없음(지울 구역이 없는 양식 — 예: 작년 시험지를 양식으로 받았을 때. 관리 구역 뒤 ~ 꼬리 앞이 모두 샘플 구역이다)
 SAMPLE_REGIONS = ("role_styles", "admin_to_tail")  # 조판기가 바꿀 샘플 구역 — 역할 스타일 문단 첫~끝 | 관리박스 뒤 ~ 꼬리 박스 앞 전부
 KIT_OPTIONAL = frozenset({"note", "text_slots_note", "box_fit", "code_style", "front_pages", "style_based"})
 # 선택 역할 스타일(kit.styles) — 양식에 그 자리 스타일이 있으면 적는다. 없으면 그 자리는 바탕글(normal)로 짓는다(옛 길).
@@ -198,6 +199,9 @@ def load_kit(root: Path) -> Kit:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: sample_region {d['sample_region']!r} — 지원: {SAMPLE_REGIONS}")
     if d["render"]["glyphs"] not in GLYPH_SOURCES:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: render.glyphs {d['render']['glyphs']!r} — 지원: {GLYPH_SOURCES}")
+    if d["render"]["glyphs"] == "text" and not d["render"].get("text_fonts"):
+        raise ValueError(f"킷 파일 {root / 'kit.json'}: render.glyphs가 text인데 text_fonts가 비었다 — 렌더 PDF의 본문 글꼴 이름"
+                         "(예: pymupdf page.get_fonts())을 적는다. 비우면 렌더에서 문항 머리를 하나도 못 찾는다")
     if d["number"]["mode"] not in NUMBER_MODES:
         raise ValueError(f"킷 파일 {root / 'kit.json'}: number.mode {d['number']['mode']!r} — 지원: {NUMBER_MODES}")
     missing_boxes = [k for k in BOX_KINDS if k not in d["boxes"]]

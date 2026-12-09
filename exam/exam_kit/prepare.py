@@ -297,7 +297,7 @@ def _check_form(doc: HwpxDocument, kit: Kit) -> None:
                     실패.append(f"견본 박스 내용 셀 높이 {h} ≠ kit box_min_height {kit.box_min_height}")
     if tail_index(doc, kit) is None:
         실패.append("꼬리 박스가 마지막 글 문단이 아님")
-    if _trim_start(paras, kit) is None:
+    if kit.trim["rule"] != "none" and _trim_start(paras, kit) is None:
         실패.append(f"지울 구역 시작 문단 없음({kit.trim})")
     if 실패:
         raise ValueError("양식이 바뀌었다: " + "; ".join(실패))
@@ -313,7 +313,7 @@ def tail_index(doc: HwpxDocument, kit: Kit) -> int | None:
 
 
 def _trim_start(paras, kit: Kit) -> int | None:
-    """지울 구역(논술형 샘플 ~ 꼬리 앞)의 첫 문단 — 킷 trim 규칙."""
+    """지울 구역(논술형 샘플 ~ 꼬리 앞)의 첫 문단 — 킷 trim 규칙("none"이면 지울 구역이 없어 None)."""
     rule = kit.trim["rule"]
     for i, p in enumerate(paras):
         if i <= kit.admin["paragraph"]:  # 관리 구역은 지울 구역이 아니다
@@ -330,10 +330,10 @@ def _trim_body(doc: HwpxDocument, kit: Kit) -> int:
     빈 문단·'마지막 장' 안내 줄이 여기 있다. 꼬리 박스가 마지막 문단이 된다."""
     sec = doc.sections[0]
     paras = list(sec.paragraphs)
-    start = _trim_start(paras, kit)
+    tail_i = tail_index(doc, kit)
+    start = tail_i if kit.trim["rule"] == "none" else _trim_start(paras, kit)  # none: 꼬리 뒤 빈 문단만 지운다
     if start is None:
         raise ValueError(f"양식에서 찾지 못함: 지울 구역 시작({kit.trim})")
-    tail_i = tail_index(doc, kit)
     remove = paras[start:tail_i] + paras[tail_i + 1:]
     _remove_paragraphs(sec, remove)
     return len(remove)

@@ -470,8 +470,17 @@ def _body_region(doc: HwpxDocument, kit: Kit) -> tuple[int, int]:
     return prof.body_start, prof.body_end
 
 
+def _set_marker_char_pr(doc: HwpxDocument, kit: Kit, number_char_pr: str | None) -> str:
+    """양식에 세트 표지 견본이 없을 때 쓸 글자 모양 — 문항 번호 글자 모양(글자 번호 양식), 없으면 본문(normal) 스타일
+    글자 모양에서 킷 set_marker의 높이·굵게만 바꾼 것(같은 모양이 있으면 재사용)."""
+    sm = kit.set_marker
+    base = number_char_pr or style_ids(doc)[kit.styles["normal"]][2]
+    return doc.styles.ensure_run(base_char_pr_id_ref=base, size=sm["char_height"] / 100, bold=bool(sm["bold"]))
+
+
 def harvest_samples(doc: HwpxDocument, kit: Kit) -> Samples:
-    """샘플 구역에서 〈보기〉(4×5)·자료(3×3) 견본 표와 세트 표지 charPr를 뜬다 — 못 찾으면 '양식이 바뀌었다'."""
+    """샘플 구역에서 〈보기〉(4×5)·자료(3×3) 견본 표와 세트 표지 charPr를 뜬다 — 견본 표가 없으면 '양식이 바뀌었다'.
+    세트 표지 견본이 없는 양식(세트 문항이 없는 시험지)은 킷 set_marker 값으로 글자 모양을 짓는다."""
     start, end = _body_region(doc, kit)
     ids = style_ids(doc)
     paras = list(doc.sections[0].paragraphs)[start:end + 1]
@@ -482,12 +491,9 @@ def harvest_samples(doc: HwpxDocument, kit: Kit) -> Samples:
     표지_re = re.compile(sm["pattern"])
     표지 = next((r.get("charPrIDRef") for p in paras for r in p.element.findall(q("hp", "run"))
                if 표지_re.match("".join(r.itertext()).strip())), None)
-    실패 = [what for what, v in (("〈보기〉 견본", 보기), ("자료 견본", 자료), ("세트 표지 [a∼b]", 표지)) if v is None]
+    실패 = [what for what, v in (("〈보기〉 견본", 보기), ("자료 견본", 자료)) if v is None]
     if 실패:
         raise ValueError("양식이 바뀌었다: 샘플 구역에 " + ", ".join(실패) + " 없음")
-    cp = doc.styles.char_property(표지)
-    if cp is None or cp.attributes.get("height") != str(sm["char_height"]) or ("bold" in cp.child_attributes) != sm["bold"]:
-        raise ValueError(f"양식이 바뀌었다: 세트 표지 charPr {표지}가 킷 set_marker(높이 {sm['char_height']}, 굵게 {sm['bold']})와 다르다")
     번호 = None
     if kit.number["mode"] == "literal":
         번호_re = re.compile(kit.number["sample_pattern"])
@@ -495,6 +501,11 @@ def harvest_samples(doc: HwpxDocument, kit: Kit) -> Samples:
                    if 번호_re.match("".join(t.text or "" for t in r.findall(q("hp", "t"))))), None)
         if 번호 is None:
             raise ValueError("양식이 바뀌었다: 샘플 구역에 글자 번호 견본(킷 number.sample_pattern) 없음")
+    if 표지 is None:  # 세트 문항이 없는 양식(작년 시험지를 양식으로 받은 경우 흔하다) — 킷 set_marker 값으로 글자 모양을 짓는다
+        표지 = _set_marker_char_pr(doc, kit, 번호)
+    cp = doc.styles.char_property(표지)
+    if cp is None or cp.attributes.get("height") != str(sm["char_height"]) or ("bold" in cp.child_attributes) != sm["bold"]:
+        raise ValueError(f"양식이 바뀌었다: 세트 표지 charPr {표지}가 킷 set_marker(높이 {sm['char_height']}, 굵게 {sm['bold']})와 다르다")
     extra = {}
     for kind, spec in kit.boxes.items():
         if kind in ("보기", "자료") or not isinstance(spec, dict):
