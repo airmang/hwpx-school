@@ -84,15 +84,16 @@ def parse_front_matter(md: str, schema: dict | None = None) -> tuple[FrontMatter
     """schema = 킷 front_matter {"required": [...], "optional": [...]} — 없으면 기본_필수만 필수, 나머지 아는 키는 선택."""
     required = tuple(schema["required"]) if schema else 기본_필수
     allowed = (set(schema["required"]) | set(schema["optional"]) if schema else set(필수) | set(선택)) | set(조판)
-    lines = md.splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = md.lstrip("\ufeff").splitlines()
+    start = next((i for i, ln in enumerate(lines) if ln.strip()), len(lines))  # 앞 빈 줄·BOM은 건너뛴다(붙여 넣은 원고에 흔하다)
+    if start == len(lines) or lines[start].strip() != "---":
         raise ValueError("front-matter가 없다: 첫 줄은 '---'")
     try:
-        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "---")
     except StopIteration:
         raise ValueError("front-matter를 닫는 '---'가 없다") from None
     d: dict[str, str] = {}
-    for ln in lines[1:end]:
+    for ln in lines[start + 1:end]:
         if not ln.strip():
             continue
         if ":" not in ln:

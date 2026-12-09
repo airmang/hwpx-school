@@ -99,3 +99,8 @@ def test_HTML_문자_표기를_푼다():
     s = _scan("## 1. [5.0점]\n&lt;보기&gt;에서 A &amp; B는?\n```\nif a &lt; b:\n```\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
     assert s.questions[0].stem[0] == "<보기>에서 A & B는?"
     assert s.questions[0].blocks[0].lines == ("if a &lt; b:",)  # 코드 안은 그대로
+
+
+def test_머리말_앞_빈_줄을_건너뛴다():
+    s = scan_markdown("\ufeff\n\n" + 머리 + "## 1. [5.0점]\n발문?\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
+    assert len(s.questions) == 1 and s.questions[0].line_no == scan_markdown(머리 + "## 1.\n").questions[0].line_no + 2
