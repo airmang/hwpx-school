@@ -21,7 +21,6 @@ from typing import Any
 
 
 from . import open_form
-from .review import _grid
 
 RULES_FILE = Path(__file__).resolve().parents[1] / "kits" / "문서대조" / "대조규칙.json"
 WEEKDAYS = "월화수목금토일"
@@ -40,6 +39,14 @@ _MARK = re.compile(r"^[\s□■ㅇ○◦●∘·\-–※▶►◎◇◆❍]*(?:\
 _PAREN = re.compile(r"\([^)]*\)|\[[^]]*\]|<[^>]*>")
 KINDS = ("날짜", "인원", "금액")
 
+
+
+def _grid(table) -> list[list[str]]:
+    rows = [[""] * table.column_count for _ in range(table.row_count)]
+    for g in table.iter_grid():
+        if (g.row, g.column) == tuple(g.anchor):
+            rows[g.row][g.column] = (g.cell.text or "").strip()
+    return rows
 
 def load_rules(path: str | Path | None = None) -> dict[str, Any]:
     return json.loads(Path(path or RULES_FILE).read_text(encoding="utf-8"))

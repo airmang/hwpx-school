@@ -5,7 +5,7 @@
   </p>
   <p align="center">
     <a href="https://github.com/airmang/hwpx-school/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
-    <a href="https://github.com/airmang/hwpx-school/releases"><img src="https://img.shields.io/badge/release-v0.1.1-green" alt="Release"></a>
+    <a href="https://github.com/airmang/hwpx-school/releases"><img src="https://img.shields.io/badge/release-v0.1.2-green" alt="Release"></a>
     · <a href="INSTALL.md">설치 안내</a>
     · <a href="docs/개인정보.md">개인정보 안내</a>
     · <a href="docs/개발자.md">개발자 안내</a>
@@ -52,7 +52,7 @@ AI가 설치를 안내하고, 끝난 뒤 앱을 껐다 켜고 **"hwpx-school 준
 | 업무 | 하는 일 | 이렇게 말씀하세요 |
 |---|---|---|
 | 작년 문서 → 올해 문서 | 날짜를 같은 주·같은 요일로 옮기고 공휴일 표시, 요일·예산 합계 맞춤, 바뀐 곳 형광펜 확인본 생성 | "작년 상담 주간 계획서 올해 걸로 바꿔줘" |
-| 결재 전 점검·대조 | 날짜·요일, 공문 표기, 표 합계, 개인정보 노출 확인 및 계획서↔결과보고서 숫자 대조 | "결재 올리기 전에 한번 봐줘" · "계획서랑 결과보고서 맞는지 봐줘" |
+| 두 문서 대조 | 계획서↔결과보고서, 공문↔붙임의 날짜·인원·금액·이름이 어긋난 곳 찾기 | "계획서랑 결과보고서 맞는지 봐줘" |
 | 학생 이름 가리기 | 학생 이름·연락처를 `학생A` 등으로 바꾼 사본 생성, 작업 후 실명 복원 | "이 문서 가명으로 바꿔서 해줘" · "실명으로 되돌려줘" |
 | 문서 일부 수정 | 문항·정답·표 칸 등 원하는 부분만 바로 수정 | "3번 정답만 ④로 고쳐줘" · "이 한/글 원안지 원고로 바꿔줘" |
 
