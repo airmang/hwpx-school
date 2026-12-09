@@ -494,8 +494,8 @@ def write_report(r: BuildResult, *, md_path: Path, gap: str = "distribute", comp
         warn = [f for f in fs if f.level != "E"]
         L.append(f"- {ed}: 기계 잔존 {r.residue(ed)}" + (f" · 경고 {len(warn)}" if warn else ""))
         L += [f"  - {f.code} [{f.level}] {f.msg}" for f in fs]
-    L += ["- 두 판 대조는 답표시본 줄의 M8에 든다: hwpx는 절 XML에서 형광펜 태그를 빼면 바이트가 같고 나머지 zip 부분도 "
-          "바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. Windows 한/글 PDF는 형광펜 줄이 "
+    L += ["- 두 판 대조는 답표시본 줄의 M8에 든다: hwpx는 정답 칠(형광펜·글자 음영)과 그 때문에 나뉜 런·줄 캐시를 걷으면 "
+          "절·머리 XML이 같고 나머지 zip 부분은 바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. Windows 한/글 PDF는 형광펜 줄이 "
           "머리를 조금 밀어, 그 단에서 앞선 정답 줄마다 아래로 0.4pt씩 더 둔다.",
           "- 형광펜은 macOS 한컴 PDF에 그려지지 않는다(Windows는 그린다) — 답 표시본의 정답은 hwpx에서 뽑아 대조했다(M11).", ""]
 
