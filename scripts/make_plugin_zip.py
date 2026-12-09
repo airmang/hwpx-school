@@ -18,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DROP_PREFIXES = (".github/", "install/", "docs/assets/", "dist/")
+# openwebui/ 는 학교 서버(Open WebUI)용 연결이라 선생님 플러그인에 넣지 않는다.
+DROP_PREFIXES = (".github/", "install/", "docs/assets/", "dist/", "openwebui/")
 KEEP_UNDER_TESTS = ("exam/tests/fixtures/",)
 # MCP 서버 시작 파일 — 플러그인이 확장자 없이 부른다(Windows는 옆의 launch.cmd를 고른다).
 EXECUTABLE = {"mcp/launch"}

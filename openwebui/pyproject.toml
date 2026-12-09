@@ -1,0 +1,12 @@
+[project]
+name = "hwpx-school-openwebui"
+version = "0.1.0"
+description = "작은 로컬 모델(Open WebUI)이 hwpx-school 서식 문서를 두 번의 호출로 만들게 하는 연결"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
