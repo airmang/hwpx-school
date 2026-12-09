@@ -54,6 +54,9 @@ def test_제목과_교과서쪽을_묶는다():
 def test_빈칸을_밑줄로_편다():
     assert expand_blanks("상황을 [[8]]하고") == "상황을 " + "_" * 8 + "하고"
     assert expand_blanks("[[3]]과 [[20]]") == "___과 " + "_" * 20
+    # 손으로 친 짧은 밑줄도 빈칸: 낱말 하나 들어갈 길이로 늘린다(긴 밑줄과 snake_case 는 그대로)
+    assert expand_blanks("원하는 __를 찾는다") == "원하는 " + "_" * 8 + "를 찾는다"
+    assert expand_blanks("a" + "_" * 10 + "b, my_var") == "a" + "_" * 10 + "b, my_var"
     assert parse_sheet(샘플).nodes[1] == Body(
         text="■ 정렬: 자료를 정해진 ________에 따라 ________대로 늘어놓는 일"
     )
