@@ -1,6 +1,10 @@
-"""문서 종류 목록과 종류별 작성 안내(로컬 모델이 make_doc 전에 한 번 읽는 짧은 글).
+"""문서 종류 목록과 종류별 작성 안내(모델이 원고를 쓰기 전에 한 번 읽는 짧은 글).
 
 규칙은 hwpx-school 스킬(skills/*/SKILL.md)의 내용 규칙을 줄인 것이다. 서식 칸 이름은 catalog.json 에서 온다.
+쓰는 곳은 둘이다.
+- Open WebUI(작은 로컬 모델): doc_list()·guide() — 이 서버에서 만들 수 있는 종류만.
+- 브라우저(hwpx-web Gemini Canvas): kinds(엔진들)·guide(종류, host="canvas") — 그 자리에서 돌릴 수 있는
+  엔진의 종류만. 원고를 엔진 입력으로 바꾸는 일도 같은 md2* 를 쓴다. 종류·칸·안내는 여기서만 정한다.
 """
 from __future__ import annotations
 
@@ -25,6 +29,29 @@ DOCS = {
     '기안문': ('gian', None, None),
     '학습지': ('worksheet', None, None),
     '수행평가_문제지': ('assessment', None, None),
+}
+
+# 한/글 없이도 조판할 수 있는 곳(브라우저 미리보기 등)에서만 쓰는 종류 — 합성 서식(synthetic)에 조판한다.
+EXTRA_DOCS = {
+    '시험지': ('exam', 'synthetic', None),
+}
+
+# 종류 고르기용 한 줄 설명(모델이 선생님 말에 맞는 종류를 고를 때 본다)
+ABOUT = {
+    '계획서': '운영 계획서·추진 계획 — 표지, Ⅰ·Ⅱ 장, □ ○ - 단계, 일정표·예산표',
+    '결과보고서': '운영 결과 보고서 — 실적표, 성과, 반성',
+    '가정통신문': '보호자에게 알리기만 하는 안내문',
+    '가정통신문_회신서': '보호자 답(참가 동의·신청)을 받는 안내문 — 자르는 선 아래 회신서가 붙는다',
+    '회의록': '협의회·회의 기록 — 안건, 협의 내용, 결정 사항, 후속 조치',
+    '학교폭력_사안접수보고서': '학교폭력 사안 접수 보고서',
+    '학교폭력_전담기구심의결과보고서': '학교폭력 전담기구 심의 결과 보고서',
+    '학교폭력_자체해결결과보고서': '학교폭력 학교장 자체해결 결과 보고서',
+    '학교폭력_자체해결동의서': '학교폭력 학교장 자체해결 동의서',
+    '학교폭력_종결동의서': '학교폭력 사안 종결 동의서',
+    '기안문': '에듀파인 기안기에 붙여 넣을 공문 제목·본문 글(파일 아님)',
+    '학습지': '수업용 학습지 — 소제목, 정의 빈칸, 비교표, 답칸',
+    '수행평가_문제지': '수행평가 문제지 — 학생용과 정답용 두 파일',
+    '시험지': '지필평가 원안지 — 5지선다 객관식, 머리말과 배점',
 }
 
 WORKSHEET = """[학습지] hwpx-school 학습지 서식(원문자 번호 소제목, 1칸 표 정의빈칸, 비교표·답칸 등)으로 만든다.
@@ -96,10 +123,44 @@ NOT_HERE = {
         '학교마다 양식이 달라 기본 양식이 없습니다. 학교 빈 양식 파일을 먼저 등록해야 합니다(관리자에게 요청).',
 }
 
-COMMON = """공통 규칙
+RULES = """공통 규칙
 - 모르는 날짜·금액·이름·장소는 지어내지 말고 ○○ 로 둔다. 선생님이 준 사실만 쓴다.
-- 한국어로만 쓴다(한자·일본어·영어 낱말 섞지 않기).
+- 한국어로만 쓴다(한자·일본어·영어 낱말 섞지 않기)."""
+COMMON = RULES + """
 - 원고는 마크다운으로 쓰고 make_doc 을 한 번 부른다. 결과의 다운로드 링크와 미리보기를 그대로 보여 준다."""
+
+EXAM = """[시험지] hwpx-school 원안지 서식(합성 서식 synthetic)에 5지선다 객관식 문항을 조판한다.
+
+원고 꼴(머리말은 이 항목 그대로, 값만 바꾼다)
+---
+양식: synthetic
+학년도: 2026
+학년: 2
+학기: 1
+차: 1
+과목: 정보
+시행: 4월 20일 (월) 2교시
+출제교사: ○○○
+만점: 100
+---
+## 1. [5점]
+발문(부정 발문은 __밑줄__)
+:::보기
+ㄱ. …
+ㄴ. …
+:::
+① …
+*② …                              ← 정답 선택지 앞에만 * 하나
+③ …
+④ …
+⑤ …
+
+- 자료는 :::자료 … ::: 로 감싸고, 표는 마크다운 표로 쓴다.
+- 세트 문항: "## 3~4. 세트" 아래 공통 지문, 그 아래 "### 3. [5점]", "### 4. [5점]".
+- 배점은 [5점]처럼 쓴다. 배점 합은 만점과 같아야 한다. 5지선다, 정답은 하나.
+- 시행은 "4월 20일 (월) 2교시"처럼 실제 날짜·교시를 쓴다. 모르면 지어내지 말고 확인할 것으로 묻는다.
+- 프로그램 코드는 ```python 코드 블록으로, 들여쓰기 공백을 그대로 둔다.
+- 그림은 넣을 수 없다."""
 
 REPORT = """[계획서·결과보고서] hwpx-school 보고서 서식(표지 + Ⅰ·Ⅱ 띠 제목 + □ ○ - ※ 단계)으로 만든다.
 
@@ -205,23 +266,41 @@ def doc_list() -> dict:
             '고르는 법': '회신(참가 동의·신청)을 받아야 하면 가정통신문_회신서 하나만 만든다 — 통신문과 회신서가 한 파일에 함께 들어 있다.'}
 
 
-def guide(doc_type: str) -> dict:
+def kinds(engines=None) -> list[dict]:
+    """만들 수 있는 문서 종류: [{종류, 엔진, 설명}] — engines(예: {"form", "report"})로 그 자리에서 돌릴 수 있는 것만."""
+    allowed = set(engines) if engines is not None else None
+    docs = {**DOCS, **EXTRA_DOCS} if allowed is not None else DOCS
+    return [{'종류': k, '엔진': e, '설명': ABOUT.get(k, '')} for k, (e, _kit, _form) in docs.items()
+            if allowed is None or e in allowed]
+
+
+def doc_spec(doc_type: str) -> tuple[str, str | None, str | None] | None:
+    """종류 → (엔진, 킷, 서식). 모르는 종류면 None."""
+    return {**DOCS, **EXTRA_DOCS}.get(doc_type.strip().replace(' ', '_'))
+
+
+def guide(doc_type: str, host: str = 'openwebui') -> dict:
+    """종류별 작성 안내. host="canvas" 면 도구 호출 줄 없이 내용 규칙만, 시험지도 포함한다."""
+    docs = {**DOCS, **EXTRA_DOCS} if host == 'canvas' else DOCS
+    common = RULES if host == 'canvas' else COMMON
     key = doc_type.strip().replace(' ', '_')
-    if key not in DOCS:
-        cands = [d for d in DOCS if key.replace('_', '') in d.replace('_', '') or d.replace('_', '') in key.replace('_', '')]
+    if key not in docs:
+        cands = [d for d in docs if key.replace('_', '') in d.replace('_', '') or d.replace('_', '') in key.replace('_', '')]
         if len(cands) == 1:
             key = cands[0]
         else:
             return {'ok': False, 'message': f"'{doc_type}' 종류를 모릅니다.", **doc_list()}
-    engine, kit, form = DOCS[key]
+    engine, kit, form = docs[key]
     if engine == 'report':
-        return {'ok': True, 'doc_type': key, 'guide': REPORT + '\n' + REPORT_EXAMPLE + '\n\n' + COMMON}
+        return {'ok': True, 'doc_type': key, 'guide': REPORT + '\n' + REPORT_EXAMPLE + '\n\n' + common}
     if engine == 'gian':
-        return {'ok': True, 'doc_type': key, 'guide': GIAN + '\n\n' + COMMON}
+        return {'ok': True, 'doc_type': key, 'guide': GIAN + '\n\n' + common}
     if engine == 'worksheet':
-        return {'ok': True, 'doc_type': key, 'guide': WORKSHEET + '\n\n' + COMMON}
+        return {'ok': True, 'doc_type': key, 'guide': WORKSHEET + '\n\n' + common}
     if engine == 'assessment':
-        return {'ok': True, 'doc_type': key, 'guide': ASSESSMENT + '\n\n' + COMMON}
+        return {'ok': True, 'doc_type': key, 'guide': ASSESSMENT + '\n\n' + common}
+    if engine == 'exam':
+        return {'ok': True, 'doc_type': key, 'guide': EXAM + '\n\n' + common}
     spec = catalog()[kit]['forms'][form]
     notes = FIELD_NOTES.get(kit, {})
     from md2form import groups_of
@@ -246,7 +325,7 @@ def guide(doc_type: str) -> dict:
     rule = FORM_RULES.get(kit)
     if rule:
         lines += ['', '글쓰기: ' + rule]
-    lines += ['', COMMON]
+    lines += ['', common]
     return {'ok': True, 'doc_type': key, 'guide': '\n'.join(lines)}
 
 

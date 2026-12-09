@@ -57,7 +57,7 @@
 | `form/kits/가명화` | 학생 개인정보 가명화 — 이름·주민번호·전화·주소를 학생A·전화1로 바꾼 새 파일 + 로컬 대응표, 되돌리기(`form_kit pseudonymize`/`restore`), 규칙 `가명규칙.json`, 견본 `scripts/씨앗_가명화.py` | `skills/pseudonymize` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 사진·로고(`{{역할.그림}}` 칸)·조직도(열 늘림), 씨앗 킷 `kits/standard` | `skills/report` |
-| `openwebui/` | 작은 로컬 모델(Open WebUI)용 연결 — 모델은 `doc_guide`→`make_doc` 두 번 부르고 원고(마크다운)만 쓴다. 외국어 섞임·요일은 코드가 고치고, 서식은 `mcp` 도구 함수가 입힌다. 작성 안내는 `guides.py`(스킬 규칙을 줄인 것), 칸 이름은 `catalog.json`(form 킷에서 생성). mcp 도구 함수의 이름·인자를 바꾸면 `openwebui/worker.py`도 고친다 | (스킬 대신 `openwebui/guides.py`) |
+| `openwebui/` | 작은 로컬 모델(Open WebUI)용 연결 — 모델은 `doc_guide`→`make_doc` 두 번 부르고 원고(마크다운)만 쓴다. 외국어 섞임·요일은 코드가 고치고, 서식은 `mcp` 도구 함수가 입힌다. 작성 안내는 `guides.py`(스킬 규칙을 줄인 것), 칸 이름은 `catalog.json`(form 킷에서 생성). hwpx-web Gemini Canvas도 같은 `guides.kinds()`·`guide(종류, host="canvas")`·`md2*`를 브라우저(Pyodide)에서 읽어 쓴다 — 종류·칸·작성 규칙은 여기서만 정하고 Canvas 시작 프롬프트에 적지 않는다. mcp 도구 함수의 이름·인자를 바꾸면 `openwebui/worker.py`도 고친다 | (스킬 대신 `openwebui/guides.py`) |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
 
