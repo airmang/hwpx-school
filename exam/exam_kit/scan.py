@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
 from .equation import split_pipes
 from .frontmatter import FrontMatter, parse_front_matter
 
-_배점 = r"(?:\[(?P<p1>\d+\.\d)점\]|\((?P<p2>\d+)점\)|\[[^\]]*\])?"
+# 배점: [3.5점] · [20점] · [ 20 점 ] · (4점) · 20점 — 선생님이 자연스럽게 쓰는 표기를 다 받는다.
+# 대괄호·맨 숫자는 [N.N점]으로 맞춰 적고(points_raw), 소괄호는 W003(권장 표기 안내)이 보도록 그대로 둔다.
+_수 = r"\d+(?:\.\d+)?"
+_배점 = (rf"(?:\[\s*(?P<p1>{_수})\s*점\s*\]|\(\s*(?P<p2>{_수})\s*점\s*\)|(?P<p3>{_수})\s*점(?![^\s{{]))?"
+       r"(?:\[[^\]]*\])?")
 _덮 = r"(?P<opts>(?:\s*\{[^{}]*\})*)"  # 문항 지시: {답항=N행} · {단나눔} · {쪽나눔}(Task 29) — _지시가 푼다
 _지시_답항 = re.compile(r"^답항=(1행|2행|3행|5행)$")
 나눔_지시 = {"단나눔": "column", "쪽나눔": "page"}
@@ -139,12 +144,17 @@ def _attrs(s: str | None) -> dict:
     return out
 
 
+def _한자리(v: str) -> str:
+    """'20' → '20.0', '3.5' → '3.5', '3.25' → '3.25' — 정수만 소수 1자리로 채운다."""
+    return f"{v}.0" if "." not in v else v
+
+
 class _Buf:
     def __init__(self, number: str, m: re.Match, line_no: int, set_rng=None):
         self.number = number
-        p1, p2 = m.group("p1"), m.group("p2")
+        p1, p2 = m.group("p1") or m.group("p3"), m.group("p2")
         self.points = float(p1) if p1 else (float(p2) if p2 else None)
-        self.points_raw = f"[{p1}점]" if p1 else (f"({p2}점)" if p2 else None)
+        self.points_raw = f"[{_한자리(p1)}점]" if p1 else (f"({p2}점)" if p2 else None)
         self.override, self.brk, self.bad = None, None, []
         self.points_line = False
         for opt in re.findall(r"\{([^{}]*)\}", m.group("opts") or ""):
@@ -170,10 +180,26 @@ class _Buf:
                         tuple(self.blocks), tuple(self.choices), self.line_no, self.set_rng, self.brk, self.points_line)
 
 
+_개체 = re.compile(r"&(?:lt|gt|amp|quot|apos|nbsp|#\d+|#[xX][0-9a-fA-F]+);")
+
+
+def _풀기(lines: list[str]) -> list[str]:
+    """마크다운처럼 `&lt;`·`&gt;`·`&amp;`·`&#9312;` 같은 HTML 문자 표기를 글자로 푼다 — 코드 블록(```) 안은 그대로.
+    원고를 웹 편집기나 AI 채팅에서 옮겨 오면 `<보기>`가 `&lt;보기&gt;`로 오는 일이 흔하다."""
+    out, code = [], False
+    for ln in lines:
+        if CODE_FENCE_RE.match(ln.strip()):
+            code = not code
+        elif not code and "&" in ln:
+            ln = _개체.sub(lambda m: html.unescape(m.group(0)).replace("\xa0", " "), ln)
+        out.append(ln)
+    return out
+
+
 def scan_markdown(md: str, front_schema: dict | None = None) -> Scan:
     """front_schema = 킷 front_matter(필수·선택 키) — 없으면 기본 필수만."""
     front, body = parse_front_matter(md, front_schema)
-    lines = body.splitlines()
+    lines = _풀기(body.splitlines())
     offset = len(md.splitlines()) - len(lines)  # front-matter가 차지한 줄 수 → 오류 줄 번호는 원문 기준
     errors: list[ScanError] = []
     questions: list[Question] = []
