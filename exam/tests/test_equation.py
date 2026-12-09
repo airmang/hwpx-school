@@ -193,14 +193,17 @@ def test_합성_수학_두_판_조판(answer_key, tmp_path):
 
 
 def test_두_판은_형광펜_말고_같다(tmp_path):
+    """두 판은 정답 칠(형광펜 + 음영만 다른 글자 모양으로 나뉜 런)만 다르다 — build.same_package와 같은 걷기."""
+    from lxml import etree as ET
+
+    from exam_kit.build import _char_classes, _section_shape
+
     a, _ = _조판(False, tmp_path / "a")
     b, _ = _조판(True, tmp_path / "b")
 
     def 글(doc) -> str:
-        from lxml import etree as ET
-
-        s = ET.tostring(doc.sections[0].element, encoding="unicode")
-        s = re.sub(r"<hp:markpen(Begin|End)[^>]*/>", "", s)
+        _, ids, _ = _char_classes(ET.tostring(doc.parts.headers[0].element))
+        s = _section_shape(ET.tostring(doc.sections[0].element), ids).decode()
         return re.sub(r'(<hp:p [^>]*?)id="\d+"', r"\1", s)
 
     assert 글(a) == 글(b)

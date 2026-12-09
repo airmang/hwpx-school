@@ -1655,10 +1655,24 @@ def _mark_first(p, mark: str, segs) -> None:
     if ok is None:
         raise ValueError(f"형광펜 {mark}를 칠할 자리가 없다: {_글(segs)!r}")
     if ok:
-        p.add_highlight(color=형광, match=mark)
+        _paint_answer(p, mark)
         return
     at = _mark_offset(p, mark, "\t\n")  # 조각 첫머리(조각 시작·탭 뒤·줄바꿈 뒤) 가운데 처음 — 옛 길이 칠하던 곳
-    p.add_highlight(color=형광, start=at, end=at + len(mark))
+    _paint_answer(p, mark, at)
+
+
+def _paint_answer(p, mark: str, at: int | None = None) -> None:
+    """정답 원문자 칠하기 — 글자 음영(charPr shadeColor, format_range)을 먼저, 그 위에 형광펜(add_highlight).
+
+    형광펜은 한/글 인쇄 설정 '형광펜'(HPrint.PrintMarkPen, 기본 꺼짐)을 따라 PDF·종이에서 빠지지만 글자 음영은 늘 찍힌다
+    (Windows 한/글 2024 실측 2026-12-09). 형광펜은 남긴다 — 학교 원안지 관례이고 원고 되돌리기(reverse)가 읽는다.
+    at이 없으면 문단에서 처음 나오는 곳(add_highlight(match=)이 칠하는 곳)."""
+    start = p.text.index(mark) if at is None else at
+    p.format_range(start, start + len(mark), highlight=형광)  # 런을 나눠 원문자만 제 런으로 — 형광펜은 그 런 안에 든다
+    if at is None:
+        p.add_highlight(color=형광, match=mark)
+    else:
+        p.add_highlight(color=형광, start=at, end=at + len(mark))
 
 
 def _mark_offset(p, mark: str, seps: str) -> int | None:
@@ -1838,7 +1852,8 @@ def _mark_spot(paragraphs, mark: str):
 
 
 def add_answer_marks(doc: HwpxDocument, kit: Kit, answers: dict[str, str], *, draft: bool = False) -> None:
-    """굳힌 문항지에 정답 형광펜만 더한다(답 표시본) — 조판의 answer_key와 같은 자리·모양, 글자·서식·나눔은 그대로.
+    """굳힌 문항지에 정답 칠(글자 음영 + 형광펜, _paint_answer)만 더한다(답 표시본) — 조판의 answer_key와 같은 자리·모양,
+    글자·나눔은 그대로(칠한 문단은 런이 나뉘고 줄 캐시가 비어 한/글이 다시 잰다).
 
     자리 = 그 문항 답지 줄 문단(답항표면 그 표의 칸)에서 조각 첫머리가 정답 원문자인 곳(줄 첫머리 또는 탭 뒤).
     draft(초안)면 정답 표시 없는 문항은 칠하지 않고 넘어간다(한/글 초안을 되돌린 원고 — 10-01). 최종판은 멈춘다.
@@ -1861,10 +1876,9 @@ def add_answer_marks(doc: HwpxDocument, kit: Kit, answers: dict[str, str], *, dr
         if spot is None:
             raise ValueError(f"{k}번 정답 {mark}를 칠할 자리가 답지 줄에 없다")
         if first:
-            spot.add_highlight(color=형광, match=mark)
+            _paint_answer(spot, mark)
         else:  # 원문자가 칠할 자리보다 앞에도 있다 — 그 자리를 글자 자리로 칠한다(본체 #782)
-            at = _mark_offset(spot, mark, "\t")
-            spot.add_highlight(color=형광, start=at, end=at + len(mark))
+            _paint_answer(spot, mark, _mark_offset(spot, mark, "\t"))
 
 
 def _set_box_row(tbl, content, cc: int, cr: int, rails, h: int) -> None:
