@@ -30,6 +30,9 @@ def test_픽스처_전체():
 def test_문항_머리_변형():
     s = _scan("## 1. (4점)\n발문?\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
     assert s.questions[0].points == 4.0 and s.questions[0].points_raw == "(4점)"
+    for head, raw in (("[20점]", "[20.0점]"), ("[ 3.5 점 ]", "[3.5점]"), ("20점", "[20.0점]"), ("20점 {단나눔}", "[20.0점]")):
+        s = _scan(f"## 1. {head}\n발문?\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
+        assert s.questions[0].points_raw == raw, head
     s = _scan("## 1.\n발문?\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
     assert s.questions[0].points is None
 

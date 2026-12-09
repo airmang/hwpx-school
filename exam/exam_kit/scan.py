@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from .equation import split_pipes
 from .frontmatter import FrontMatter, parse_front_matter
 
-_배점 = r"(?:\[(?P<p1>\d+\.\d)점\]|\((?P<p2>\d+)점\)|\[[^\]]*\])?"
+# 배점: [3.5점] · [20점] · [ 20 점 ] · (4점) · 20점 — 선생님이 자연스럽게 쓰는 표기를 다 받는다.
+# 대괄호·맨 숫자는 [N.N점]으로 맞춰 적고(points_raw), 소괄호는 W003(권장 표기 안내)이 보도록 그대로 둔다.
+_수 = r"\d+(?:\.\d+)?"
+_배점 = (rf"(?:\[\s*(?P<p1>{_수})\s*점\s*\]|\(\s*(?P<p2>{_수})\s*점\s*\)|(?P<p3>{_수})\s*점(?![^\s{{]))?"
+       r"(?:\[[^\]]*\])?")
 _덮 = r"(?P<opts>(?:\s*\{[^{}]*\})*)"  # 문항 지시: {답항=N행} · {단나눔} · {쪽나눔}(Task 29) — _지시가 푼다
 _지시_답항 = re.compile(r"^답항=(1행|2행|3행|5행)$")
 나눔_지시 = {"단나눔": "column", "쪽나눔": "page"}
@@ -139,12 +143,17 @@ def _attrs(s: str | None) -> dict:
     return out
 
 
+def _한자리(v: str) -> str:
+    """'20' → '20.0', '3.5' → '3.5', '3.25' → '3.25' — 정수만 소수 1자리로 채운다."""
+    return f"{v}.0" if "." not in v else v
+
+
 class _Buf:
     def __init__(self, number: str, m: re.Match, line_no: int, set_rng=None):
         self.number = number
-        p1, p2 = m.group("p1"), m.group("p2")
+        p1, p2 = m.group("p1") or m.group("p3"), m.group("p2")
         self.points = float(p1) if p1 else (float(p2) if p2 else None)
-        self.points_raw = f"[{p1}점]" if p1 else (f"({p2}점)" if p2 else None)
+        self.points_raw = f"[{_한자리(p1)}점]" if p1 else (f"({p2}점)" if p2 else None)
         self.override, self.brk, self.bad = None, None, []
         self.points_line = False
         for opt in re.findall(r"\{([^{}]*)\}", m.group("opts") or ""):

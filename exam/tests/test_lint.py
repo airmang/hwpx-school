@@ -40,9 +40,11 @@ def test_E002_번호_연속():
 
 
 def test_E003_배점_표기():
-    assert "E003" in _codes(_md(_q(1, "[100점]")))
-    assert "E003" in _codes(_md(_q(1, "[100.00점]")))
+    assert "E003" in _codes(_md(_q(1, "[백점]")))
+    assert "E003" in _codes(_md(_q(1, "[배점]")))
     assert "W003" in _codes(_md(_q(1, "(100점)")))
+    for ok in ("[100점]", "[100.0점]", "[ 100 점 ]", "100점"):  # 선생님이 자연스럽게 쓰는 표기는 그대로 받는다
+        assert not {"E003", "W003"} & set(_codes(_md(_q(1, ok)))), ok
 
 
 def test_E004_배점_합():
@@ -153,7 +155,7 @@ def test_CLI(tmp_path, capsys):
     from exam_kit.lint import main
 
     bad = tmp_path / "bad.md"
-    bad.write_text(_md(_q(1, "[100점]")), encoding="utf-8")
+    bad.write_text(_md(_q(1, "[백점]")), encoding="utf-8")
     assert main([str(bad)]) == 1
     assert "E003" in capsys.readouterr().out
     good = tmp_path / "good.md"
