@@ -126,3 +126,15 @@ if __name__ == '__main__':
             n += 1
             print('ok', name)
     print(f'{n} passed')
+
+
+def test_front_matter_found_after_heading_or_fence():
+    import worker
+
+    for md in ("# 탐색\n\n---\ntitle: 탐색\ngrade: 2학년\n---\n## 소제목\n한 줄",
+               "```markdown\n---\ntitle: 탐색\ngrade: 2학년\n---\n## 소제목\n한 줄\n```"):
+        out, _ = worker.normalize_front_matter(md, 'worksheet', 'x')
+        assert out.startswith('---\nkit: standard\ntitle: 탐색\ngrade: 2학년\n---\n## 소제목'), out
+    # '---' 가 본문 가운데 있으면 머리말이 아니다
+    out, _ = worker.normalize_front_matter("## a\n---\nb\n---\nc", 'worksheet', 'x')
+    assert out.endswith("## a\n---\nb\n---\nc")
