@@ -5,7 +5,7 @@
   </p>
   <p align="center">
     <a href="https://github.com/airmang/hwpx-school/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
-    <a href="https://github.com/airmang/hwpx-school/releases"><img src="https://img.shields.io/badge/release-v0.1.1-green" alt="Release"></a>
+    <a href="https://github.com/airmang/hwpx-school/releases"><img src="https://img.shields.io/badge/release-v0.1.2-green" alt="Release"></a>
     · <a href="INSTALL.md">설치 안내</a>
     · <a href="docs/개인정보.md">개인정보 안내</a>
     · <a href="docs/개발자.md">개발자 안내</a>
