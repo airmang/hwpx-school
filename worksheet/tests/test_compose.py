@@ -296,3 +296,15 @@ def test_docx_zip_날짜의_경계(md파일, 킷_루트, tmp_path, monkeypatch, 
     compose(md파일, 킷_루트, tmp_path / "a.docx")
     with zipfile.ZipFile(tmp_path / "a.docx") as z:
         assert {i.date_time for i in z.infolist()} == {날짜}
+
+
+@pytest.mark.parametrize("값", ["-5", "abc", " "])
+def test_docx_고정_시각이_아닌_값이어도_저장하고_값은_되돌린다(md파일, 킷_루트, tmp_path, monkeypatch, 값):
+    """음수·숫자 아닌 값은 고정 시각이 아니다(실제 시각). Python 3.14 zipfile 이 이 값을 읽어 멈추지 않아야 한다."""
+    import os
+
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", 값)
+    compose(md파일, 킷_루트, tmp_path / "a.docx")
+    with zipfile.ZipFile(tmp_path / "a.docx") as z:
+        assert z.testzip() is None
+    assert os.environ["SOURCE_DATE_EPOCH"] == 값

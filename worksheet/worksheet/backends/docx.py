@@ -433,7 +433,7 @@ class DocxWriter:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         저장 = io.BytesIO()
-        with _zip_시각_환경_없이(때 is not None):
+        with _zip_시각_환경_없이():
             self.doc.save(저장)
         data = 저장.getvalue() if 때 is None else _zip_날짜_고정(저장.getvalue(), 때)
         # 끝난 바이트를 같은 폴더의 임시 파일에 다 쓴 뒤 바꿔치기한다 — 쓰다 멈춰도(디스크 가득 등) 있던 파일이 잘리지 않는다
@@ -472,11 +472,12 @@ def _zip_고정_시각() -> tuple[int, ...] | None:
 
 
 @contextmanager
-def _zip_시각_환경_없이(켜기: bool):
+def _zip_시각_환경_없이():
     """python-docx 가 저장하는 동안만 `SOURCE_DATE_EPOCH`를 치운다 — Python 3.14 의 zipfile 은 이 값을 직접 읽어
-    항목 날짜로 쓰는데(gh-91279), 1980년 이전 값(0 포함)이면 zip 날짜로 적지 못해 struct.error 로 멈춘다.
-    고정 시각은 어차피 `_zip_날짜_고정`이 다시 쓰므로 저장 중에는 실제 시각으로 두어도 결과 바이트는 같다."""
-    값 = os.environ.pop("SOURCE_DATE_EPOCH", None) if 켜기 else None
+    항목 날짜로 쓰는데(gh-91279), 1980년 이전 값(0·음수)이면 struct.error, 숫자가 아니면 ValueError 로 멈춘다.
+    고정 시각은 어차피 `_zip_날짜_고정`이 다시 쓰고, 고정 시각이 없는 값(음수·숫자 아님)은 3.13 까지처럼
+    실제 시각을 두므로 저장 중에 치워도 결과는 같다. 값이 무엇이든 치운다."""
+    값 = os.environ.pop("SOURCE_DATE_EPOCH", None)
     try:
         yield
     finally:
