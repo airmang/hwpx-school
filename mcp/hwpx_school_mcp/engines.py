@@ -109,6 +109,17 @@ def sync(engine: str) -> Run:
     return Run(p.returncode, p.stdout, p.stderr)
 
 
+_OFFLINE = ("dns error", "failed to fetch", "failed to download", "connection refused", "connection reset",
+            "timed out", "timeout", "network", "certificate", "tls", "proxy", "could not connect", "os error 10060",
+            "os error 11001", "no such host")
+
+
+def looks_offline(log: str) -> bool:
+    """받기 실패가 인터넷(접속·인증서·프록시) 때문인지 — 아니면 설치 자리 문제 등 다른 까닭이다."""
+    low = log.lower()
+    return any(k in low for k in _OFFLINE)
+
+
 HANCOM_PROBE = (
     "from exam_kit.render import _oracle\n"
     "try:\n"

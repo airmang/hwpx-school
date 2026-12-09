@@ -231,3 +231,15 @@ def test_rows_reads_follow_up_cell_of_last_minutes(tmp_path):
     assert got["ok"] and got["칸"]["후속조치"] == todo and got["칸"]["회의명"] == "3월 정보과 교과협의회"
     assert got["칸"]["장소"] == "" and got["명단"] == {}
     assert rows(tmp_path / "m.hwpx", kit)["까닭"] == "서식 이름을 모름"  # 회의록·조치대장 둘 중 하나를 고른다
+
+
+@pytest.mark.parametrize(("kit", "form", "names"), [
+    ("회의록", "회의록", ["제목", "부서", "작성일", "작성자", "확인자"]),
+    ("학교폭력", "사안접수보고서", ["학교명", "사안번호", "유형_폭행"]),
+    ("가정통신문", "가정통신문", ["제목", "본문", "학교명"]),
+])
+def test_kit_info_shows_text_slots(kit, form, names, capsys):
+    """칸 이름 안내에 글 속 자리(기본값)도 나온다 — 빠지면 AI가 못 채워 견본 글(20○○학년도 …)이 남는다."""
+    assert main(["kit", "--kit", str(KITS / kit)]) == 0
+    info = json.loads(capsys.readouterr().out)["서식"][form]
+    assert set(names) <= set(info["칸"]) | set(info.get("자리", {}))

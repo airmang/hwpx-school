@@ -5,6 +5,10 @@ rem stdout is the MCP channel: every message and installer log goes to stderr on
 rem Keep this file ASCII-only: cmd reads it in the OEM code page (949 on Korean Windows).
 setlocal
 set "HERE=%~dp0"
+rem Microsoft Store Claude app: writes under AppData go to a per-app virtual folder, so the junction uv
+rem makes for Python points at a path that does not exist ("Missing expected target directory").
+rem Keep Python outside AppData, next to uv (~\.local). The setup file uses the same folder.
+if not defined UV_PYTHON_INSTALL_DIR set "UV_PYTHON_INSTALL_DIR=%USERPROFILE%\.local\share\uv\python"
 set "UVEXE="
 if defined HWPX_SCHOOL_UV if exist "%HWPX_SCHOOL_UV%" set "UVEXE=%HWPX_SCHOOL_UV%"
 if not defined UVEXE for %%I in (uv.exe) do set "UVEXE=%%~$PATH:I"
