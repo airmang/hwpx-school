@@ -166,12 +166,16 @@ def _split_table(doc: HwpxDocument, label: str) -> None:
 
 명단 = {"사안접수보고서": {"관련학생": {"머리": ["학교명", "학번", "성명", "성별", "보호자 통보여부", "비고"]}}}
 
+# 따라 채우기(form_kit/derive.py) — 보기 글이 고등학교를 박아 두어(OO고등학교, OO고-2026-) 학교급·학교명만 주면 맞춘다.
+따라채움 = [{"자리": "학교명", "틀": "OO{학교급|학교급}"},
+        {"자리": "사안번호", "바꿈": {"OO고": "{학교명|약칭}"}}]
+
 
 def make(src_dir: Path, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     kit = {"이름": "학교폭력 사안처리(충청북도교육청 서식 기준)",
            "설명": "실제 교육청 빈 양식에 채울 자리만 표시한 견본. 다른 시·도는 자기 교육청 서식을 등록해 같은 칸 이름에 짝지어 쓴다.",
-           "출처": "출처.md", "서식": {}}
+           "출처": "출처.md", "따라채움": 따라채움, "서식": {}}
     for name, (file, pairs) in 원본.items():
         doc = HwpxDocument.open(str(src_dir / file))
         defaults: dict[str, str] = {}

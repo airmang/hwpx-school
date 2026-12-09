@@ -26,6 +26,8 @@ from hwpx.document import HwpxDocument
 from hwpx_automation.forms.labels import fill_by_path, find_cell_by_label, form_slots
 from hwpx_automation.mail_merge import inspect_mail_merge_placeholders
 
+from .derive import derive, inputs
+
 KIT_FILE = "kit.json"
 NEED_FORM = "학교 양식 필요"
 
@@ -252,6 +254,8 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     values: dict[str, Any] = {k: ("" if v is None else str(v)) for k, v in (data.get("값") or {}).items()}
     fields: dict[str, str] = spec.get("칸", {})
     holders = set(inspect_mail_merge_placeholders(doc)["keys"])
+    rules: list[dict[str, Any]] = kit.get("따라채움", [])
+    takes = set(inputs(rules))  # 따라 채우기가 읽는 값(학교급·학교명) — 이 서식에 그 자리가 없어도 받는다
 
     paths: dict[str, str] = {}
     path_names: dict[str, str] = {}
@@ -262,6 +266,8 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
         if key in holders:
             continue
         path = fields.get(key) or (key if ">" in key else None)
+        if path is None and key in takes:
+            continue
         if path is None:
             failed.append({"칸": key, "까닭": "서식에 없는 칸"})
             continue
@@ -278,11 +284,16 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     blank += [k for k in fields if k not in values]
 
     defaults: dict[str, str] = spec.get("기본값", {})  # 빈 값이면 서식에 원래 적힌 글(□, 'OO고등학교')을 되살린다
+    made = derive(rules, values, defaults)  # 빈 자리를 학교명·학교급에 맞춰(학교장 → 가 나 초 등 학 교 장)
+    derived: dict[str, str] = {}
     for key in sorted(holders):
         value = values.get(key, "")
+        if not value.strip() and key in made:
+            value = derived[key] = made[key]
         shown = value if value.strip() else defaults.get(key, value)
         doc.text.replace("{{" + key + "}}", shown, everywhere=True)
-        (filled if value.strip() else blank).append(key)
+        done = value.strip() and not (key in derived and re.search(r"○|OO", value))  # ○○초등학교는 아직 빈칸
+        (filled if done else blank).append(key)
 
     rosters: dict[str, Any] = {}
     for roster, people in (data.get("명단") or {}).items():
@@ -309,7 +320,7 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(out)
     return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
-            "실패": failed, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}
+            "실패": failed, "따라채움": derived, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}
 
 
 from .merge import merge  # noqa: E402 — 명단 일괄(상장·임명장): 한 사람 한 장
