@@ -118,6 +118,8 @@ def _run(a: argparse.Namespace) -> dict:
         kit = load_kit(a.kit)
         out = {"ok": True, "이름": kit.get("이름"), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()},
+                # 글 속 자리({{자리}}·체크 칸) — 값을 주지 않으면 견본 글(기본값)이 그대로 남는다
+                **({"자리": v["기본값"]} if v.get("기본값") else {}),
                 **({"양식필요": True, "자리표시": v.get("자리표시", [])} if not v.get("파일") else {}),
                 **({"일괄": True, "자리표시": slots(Path(a.kit) / v["파일"])["자리표시"]}
                    if "일괄" in v and v.get("파일") else {})}

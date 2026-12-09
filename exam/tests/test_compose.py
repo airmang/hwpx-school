@@ -53,6 +53,16 @@ def _para_pr(doc, pid):
     return _헤더(doc).find(f".//{q('hh', 'paraPr')}[@id='{pid}']")
 
 
+def _음영뺀(doc, cps) -> set:
+    """글자 모양 번호를 음영(shadeColor)만 다른 것끼리 한 번호로 — 답 표시본의 정답 칠은 음영만 더한 모양이다."""
+    from lxml import etree as ET
+
+    from exam_kit.build import _char_classes
+
+    _, ids, _ = _char_classes(ET.tostring(doc.parts.headers[0].element))
+    return {ids.get(c, c) for c in cps}
+
+
 def _char_pr(doc, cid):
     return _헤더(doc).find(f".//{q('hh', 'charPr')}[@id='{cid}']")
 
@@ -692,7 +702,7 @@ def test_답항표(표그림):
                 [cp] = cps
                 assert _char_pr(doc, cp).find(q("hh", "underline")).get("type") == "BOTTOM"
             else:
-                assert cps == {body_cp}
+                assert _음영뺀(doc, cps) == _음영뺀(doc, {body_cp})
     # 정답 형광펜은 첫 열 원문자에
     pens = list(tbl.iter(q("hp", "markpenBegin")))
     assert len(pens) == 1 and pens[0].tail == "③"
@@ -1012,7 +1022,8 @@ def test_배치형_자동_선택과_줄_구성(배치):
                 assert tab.getparent().tag == q("hp", "t")
                 assert (tab.get("leader"), tab.get("type")) == ("0", "1") and int(tab.get("width")) > 0
             # 글자 모양은 스타일 것, 탭 자리는 스타일 paraPr의 탭(tabPrIDRef가 같다) — 1행만 균등 칸 자체 탭(G2)
-            assert {r.get("charPrIDRef") for r in p.findall(q("hp", "run"))} == {ids[배치_스타일[kind]][2]}
+            assert (_음영뺀(doc, {r.get("charPrIDRef") for r in p.findall(q("hp", "run"))})
+                    == _음영뺀(doc, {ids[배치_스타일[kind]][2]}))
             pp = _para_pr(doc, p.get("paraPrIDRef"))
             same = pp.get("tabPrIDRef") == _para_pr(doc, ids[배치_스타일[kind]][1]).get("tabPrIDRef")
             assert same == (kind != "1행"), (qn.number, kind)

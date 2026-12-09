@@ -31,3 +31,32 @@ def test_답표시본은_문항지와_같은_순간(tmp_path, monkeypatch):
     save_stamped(doc, plain)
     write_key(plain, key, kit, res.answers)
     assert same_package(plain, key) == []
+
+
+def test_정답은_형광펜과_글자_음영을_함께_칠한다(tmp_path):
+    """형광펜은 한/글 인쇄 설정(형광펜 인쇄, 기본 꺼짐)을 따라 종이·PDF에서 빠진다 — 글자 음영은 늘 찍힌다."""
+    from exam_kit import q
+    from exam_kit.kit import open_seeded
+
+    kit = load_kit(킷)
+    s = scan_markdown(원고.read_text(encoding="utf-8"), kit.front_matter)
+    doc, prep = prepare_document(서식, kit)
+    fill_slots(doc, kit, s.front, question_count=len(s.questions), total_points=30.0)
+    prep = prep.refresh(doc)
+    res = compose(doc, s, kit, answer_key=False, image_root=원고.parent)
+    finalize_form(doc, kit, prep)
+    plain, key = tmp_path / "p.hwpx", tmp_path / "k.hwpx"
+    save_stamped(doc, plain)
+    write_key(plain, key, kit, res.answers)
+
+    def 음영(path) -> list[str]:
+        d = open_seeded(path)
+        hdr = d.parts.headers[0].element
+        shade = {c.get("id") for c in hdr.iter(q("hh", "charPr")) if c.get("shadeColor") == "#FFFF00"}
+        return ["".join(r.itertext()) for r in d.sections[0].element.iter(q("hp", "run"))
+                if r.get("charPrIDRef") in shade]
+
+    assert 음영(plain) == []
+    painted = 음영(key)
+    assert len(painted) == len(res.answers) and all(t in "①②③④⑤" for t in painted)
+    assert sorted(painted) == sorted(res.answers.values())

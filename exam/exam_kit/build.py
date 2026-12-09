@@ -105,20 +105,103 @@ def same_layout(a: list[PageLayout], b: list[PageLayout], *, tol: float = HEAD_T
     return out
 
 
-_형광펜_태그 = re.compile(rb"<hp:markpenBegin\b[^>]*/>|<hp:markpenEnd\s*/>")
+def _local(tag) -> str:
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def _drop(el) -> None:
+    """요소를 빼고 그 꼬리 글을 앞자리에 잇는다."""
+    parent, tail = el.getparent(), el.tail or ""
+    prev = el.getprevious()
+    if prev is not None:
+        prev.tail = (prev.tail or "") + tail
+    else:
+        parent.text = (parent.text or "") + tail
+    parent.remove(el)
+
+
+def _merge_into(a, b) -> None:
+    """b의 글과 자식을 a 끝에 옮긴다(b는 지운다)."""
+    if len(a):
+        a[-1].tail = (a[-1].tail or "") + (b.text or "")
+    else:
+        a.text = (a.text or "") + (b.text or "")
+    for c in list(b):
+        a.append(c)
+    b.getparent().remove(b)
+
+
+def _merge_neighbours(parent, name: str, same) -> None:
+    """parent 바로 아래 이웃한 name 요소 둘이 same이면(사이 글 없음) 하나로 잇는다."""
+    i = 0
+    while i + 1 < len(parent):
+        a, b = parent[i], parent[i + 1]
+        if _local(a.tag) == _local(b.tag) == name and not (a.tail or "").strip() and same(a, b):
+            b_tail = b.tail
+            _merge_into(a, b)
+            a.tail = b_tail
+        else:
+            i += 1
+
+
+def _char_classes(header: bytes) -> tuple[bytes, dict[str, str], set[bytes]]:
+    """글자 모양을 음영(shadeColor)·번호를 빼고 같은 것끼리 묶는다 — (charPr를 뺀 머리 XML, 번호 → 대표 번호, 모양 모음)."""
+    from lxml import etree
+
+    root = etree.fromstring(header)
+    canon: dict[bytes, str] = {}
+    ids: dict[str, str] = {}
+    for el in [e for e in root.iter() if _local(e.tag) == "charPr"]:
+        c = etree.fromstring(etree.tostring(el))
+        c.attrib.pop("id", None)
+        c.attrib.pop("shadeColor", None)
+        key = etree.tostring(c, method="c14n")
+        ids[el.get("id")] = canon.setdefault(key, el.get("id"))
+        el.getparent().remove(el)
+    for el in root.iter():
+        if _local(el.tag) == "charProperties":
+            el.attrib.pop("itemCnt", None)
+    return etree.tostring(root, method="c14n"), ids, set(canon)
+
+
+def _section_shape(xml: bytes, ids: dict[str, str]) -> bytes:
+    """절 XML에서 정답 칠이 바꾸는 것만 걷는다 — 형광펜 태그, 줄 캐시(linesegarray), 음영만 다른 글자 모양 번호,
+    그래서 나뉜 런(같은 모양의 이웃 런·이웃 글 조각은 잇는다)."""
+    from lxml import etree
+
+    root = etree.fromstring(xml)
+    for el in [e for e in root.iter() if _local(e.tag) in ("markpenBegin", "markpenEnd", "linesegarray")]:
+        _drop(el)
+    for el in root.iter():
+        if _local(el.tag) == "run" and el.get("charPrIDRef") in ids:
+            el.set("charPrIDRef", ids[el.get("charPrIDRef")])
+    for parent in [e for e in root.iter() if _local(e.tag) == "p"]:
+        _merge_neighbours(parent, "run", lambda a, b: dict(a.attrib) == dict(b.attrib))
+    for run in [e for e in root.iter() if _local(e.tag) == "run"]:
+        _merge_neighbours(run, "t", lambda a, b: dict(a.attrib) == dict(b.attrib))
+    return etree.tostring(root, method="c14n")
 
 
 def same_package(plain: Path, key: Path) -> list[str]:
-    """두 판 hwpx가 형광펜만 다른지 — 절 XML은 형광펜 태그를 뺀 바이트가 같고, 나머지 zip 부분은 바이트가 같다."""
+    """두 판 hwpx가 정답 칠(형광펜 + 글자 음영)만 다른지 — 머리 XML은 음영만 다른 글자 모양이 더해진 것 말고 같고,
+    절 XML은 형광펜·줄 캐시를 걷고 음영으로 나뉜 런을 이으면 같고, 나머지 zip 부분은 바이트가 같다."""
     out = []
     with zipfile.ZipFile(plain) as a, zipfile.ZipFile(key) as b:
         if a.namelist() != b.namelist():
             return [f"zip 부분 목록이 다르다: {sorted(set(a.namelist()) ^ set(b.namelist()))}"]
+        ha, ida, ca = _char_classes(a.read("Contents/header.xml"))
+        hb, idb, cb = _char_classes(b.read("Contents/header.xml"))
+        if ha != hb or ca != cb:
+            out.append("Contents/header.xml가 다르다(정답 음영을 빼고도)")
         for name in a.namelist():
             x, y = a.read(name), b.read(name)
+            if name == "Contents/header.xml":
+                continue
             if name.startswith("Contents/section"):
-                y = _형광펜_태그.sub(b"", y)
-            if x != y:
+                same = x == y or _section_shape(x, ida) == _section_shape(y, idb)
+            else:
+                same = x == y
+            if not same:
                 out.append(f"{name}가 다르다" + ("(형광펜을 빼고도)" if name.startswith("Contents/section") else ""))
     return out
 
@@ -411,8 +494,8 @@ def write_report(r: BuildResult, *, md_path: Path, gap: str = "distribute", comp
         warn = [f for f in fs if f.level != "E"]
         L.append(f"- {ed}: 기계 잔존 {r.residue(ed)}" + (f" · 경고 {len(warn)}" if warn else ""))
         L += [f"  - {f.code} [{f.level}] {f.msg}" for f in fs]
-    L += ["- 두 판 대조는 답표시본 줄의 M8에 든다: hwpx는 절 XML에서 형광펜 태그를 빼면 바이트가 같고 나머지 zip 부분도 "
-          "바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. Windows 한/글 PDF는 형광펜 줄이 "
+    L += ["- 두 판 대조는 답표시본 줄의 M8에 든다: hwpx는 정답 칠(형광펜·글자 음영)과 그 때문에 나뉜 런·줄 캐시를 걷으면 "
+          "절·머리 XML이 같고 나머지 zip 부분은 바이트가 같아야 하며, 렌더는 쪽 수와 문항 머리 자리(쪽·단·y ±0.5pt)가 같아야 한다. Windows 한/글 PDF는 형광펜 줄이 "
           "머리를 조금 밀어, 그 단에서 앞선 정답 줄마다 아래로 0.4pt씩 더 둔다.",
           "- 형광펜은 macOS 한컴 PDF에 그려지지 않는다(Windows는 그린다) — 답 표시본의 정답은 hwpx에서 뽑아 대조했다(M11).", ""]
 

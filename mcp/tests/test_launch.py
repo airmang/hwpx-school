@@ -74,3 +74,21 @@ def test_플러그인_zip에_시작_파일이_실행_권한으로_들어간다(t
         assert not any(n.startswith("install/") for n in names)
         mode = z.getinfo("mcp/launch").external_attr >> 16
         assert mode & stat.S_IXUSR
+
+
+def test_윈도_시작_파일은_파이썬을_AppData_밖에_둔다():
+    # Store판 Claude 앱은 AppData 쓰기를 앱 전용 가상 폴더로 돌려 uv의 파이썬 연결(junction)이 깨진다.
+    for f in (MCP / "launch.cmd", ROOT / "install" / "hwpx-school-setup-Windows.cmd"):
+        text = f.read_text(encoding="utf-8")
+        line = next(x for x in text.splitlines() if "UV_PYTHON_INSTALL_DIR=" in x)
+        assert "%USERPROFILE%\\.local\\share\\uv\\python" in line and "AppData" not in line, f
+        assert text.index("UV_PYTHON_INSTALL_DIR=") < text.index("python install" if "setup" in f.name else '" run ')
+
+
+def test_파이썬_연결이_깨진_것은_인터넷_탓으로_말하지_않는다():
+    from hwpx_school_mcp.engines import looks_offline
+
+    store = ("error: Missing expected target directory for Python minor version link at "
+             "C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.13.18-windows-x86_64-none")
+    assert not looks_offline(store)
+    assert looks_offline("error: Failed to fetch: https://pypi.org/simple/lxml/ dns error: no such host")

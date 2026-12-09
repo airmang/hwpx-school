@@ -27,6 +27,8 @@ exit /b 1
 echo  [1/3] 준비 프로그램 확인.
 
 rem ── 2. 파이썬을 미리 받아 둔다(첫 대화가 빨라진다) ──
+rem Store판 Claude 앱은 AppData를 앱 전용 가상 폴더로 돌린다 — 파이썬은 AppData 밖(플러그인 시작 파일과 같은 자리)에 둔다.
+if not defined UV_PYTHON_INSTALL_DIR set "UV_PYTHON_INSTALL_DIR=%USERPROFILE%\.local\share\uv\python"
 echo  [2/3] 필요한 프로그램을 미리 받는 중입니다...
 "%UVEXE%" python install 3.13 >nul 2>nul
 if errorlevel 1 (echo        미리 받지 못했습니다. 처음 쓸 때 다시 받습니다.) else (echo        완료.)

@@ -41,7 +41,7 @@ def body_bottom(kit: Kit) -> float:
     return (kit.page["height"] - m["bottom"] - m["footer"]) / 100.0
 
 
-_형광펜 = (1.0, 1.0, 0.0)  # 답 표시본 형광펜(compose.형광 #FFFF00) — Windows 한컴 PDF만 칠한 사각형으로 그린다
+_형광펜 = (1.0, 1.0, 0.0)  # 답 표시본 정답 칠(compose.형광 #FFFF00) — 형광펜(Windows 한컴 PDF, 형광펜 인쇄를 켰을 때)·글자 음영(늘)이 칠한 사각형
 
 
 def _hancom_windows_pdf(page) -> bool:
@@ -51,11 +51,10 @@ def _hancom_windows_pdf(page) -> bool:
 
 def glyphs(page) -> list:
     """곡선(글리프) 채움 도형 — 표 테두리(채움 없음)·큰 도형은 뺀다. Windows 한컴 PDF면 Type3 글자를 더하고(type3_glyphs)
-    형광펜 사각형은 뺀다(macOS 한컴 PDF에는 형광펜이 그려지지 않는다)."""
-    windows = _hancom_windows_pdf(page)
+    정답 칠(노란 사각형 — 형광펜·글자 음영)은 어느 한컴 PDF에서든 뺀다."""
     return [d["rect"] for d in page.get_drawings()
             if d.get("fill") is not None and 0.3 < d["rect"].width < 40 and d["rect"].height < 40
-            and not (windows and len(d["fill"]) == 3 and all(abs(a - b) < 0.01 for a, b in zip(d["fill"], _형광펜)))
+            and not (len(d["fill"]) == 3 and all(abs(a - b) < 0.01 for a, b in zip(d["fill"], _형광펜)))
             ] + type3_glyphs(page)
 
 

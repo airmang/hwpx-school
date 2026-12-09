@@ -180,10 +180,18 @@ def check_setup() -> Answer:
     엔진을 미리 받아 둔다(처음 한 번은 몇 분 걸린다)."""
     if engines.uv_path() is None:
         return stopped("UV_MISSING")
-    failed = [e for e in engines.ENGINES if engines.sync(e).code != 0]
+    runs = {e: engines.sync(e) for e in engines.ENGINES}
+    failed = {e: r for e, r in runs.items() if r.code != 0}
     if failed:
-        return Answer("멈춤", "프로그램 일부를 받지 못했습니다. 인터넷 연결을 확인해 주세요.",
-                      ["인터넷이 되는지 확인하신 뒤 '다시 준비해줘'라고 말씀해 주세요."], 기술_기록=", ".join(failed))
+        log = "\n".join(f"[{e}] {r.text[-1500:]}" for e, r in failed.items())
+        if engines.looks_offline(log):
+            return Answer("멈춤", "프로그램 일부를 받지 못했습니다. 인터넷 연결을 확인해 주세요.",
+                          ["인터넷이 되는지 확인하신 뒤 '다시 준비해줘'라고 말씀해 주세요.",
+                           "학교 인터넷이 막혀 있으면 정보 담당 선생님께 github.com·pypi.org·astral.sh 접속을 여쭤 주세요."],
+                          기술_기록=log)
+        return Answer("멈춤", "준비 프로그램을 설치하다가 문제가 생겼습니다. 인터넷 문제는 아닙니다.",
+                      ["Claude 앱을 완전히 껐다 켠 뒤 '다시 준비해줘'라고 말씀해 주세요. 그래도 같으면 이 안내를 그대로 알려 주세요."],
+                      기술_기록=log)
     ok, log = engines.hancom_available()
     forms = _my_kits()
     engines.output_dir().mkdir(parents=True, exist_ok=True)
@@ -393,7 +401,8 @@ def _json(text: str) -> dict | None:
 @_answer
 def form_kit_info(kit: str) -> Answer:
     """서식 설정(예: '학교폭력' — 우리 교육청 서식으로 등록했으면 그 이름)에 든 서식과 채울 칸 이름을 보여 준다.
-    form_fill에 넘길 값의 이름은 여기 나온 칸 이름을 쓴다."""
+    form_fill에 넘길 값의 이름은 기술_기록 서식마다의 '채울이름'(칸 + 글 속 자리: 제목·학교명·작성자·체크 칸 …)을 쓴다.
+    '자리'는 값을 주지 않으면 남는 견본 글이다 — 선생님이 말한 값은 빠짐없이 채우고, 모르는 것만 비운다."""
     k = _resolve_form_kit(kit)
     r = engines.run("form", ["form_kit", "kit", "--kit", str(k)])
     d = _json(r.stdout)
@@ -402,6 +411,9 @@ def form_kit_info(kit: str) -> Answer:
     names = ", ".join(d["서식"])
     need = [n for n, v in d["서식"].items() if v.get("양식필요")]
     msg = f"'{d.get('이름') or k.name}' 서식 설정에는 {names}이(가) 있습니다."
+    # 채울 이름 = 칸 + 글 속 자리(제목·학교명·체크 칸 …). 자리에 값을 주지 않으면 견본 글(○○·□)이 그대로 남는다.
+    for v in d["서식"].values():
+        v["채울이름"] = v["칸"] + [x for x in v.get("자리", {}) if x not in v["칸"]]
     todo = []
     if need:
         msg += f" 이 가운데 {', '.join(need)}은(는) 학교마다 모양이 달라 기본 양식이 없습니다."
