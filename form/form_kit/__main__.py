@@ -12,6 +12,7 @@ from .renew import renew, survey
 from .review import load_notation, load_rules, review
 from .check import check
 from .merge import merge
+from .derive import inputs
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -116,7 +117,10 @@ def _run(a: argparse.Namespace) -> dict:
         out = {"ok": True, **slots(a.form)}
     elif a.cmd == "kit":
         kit = load_kit(a.kit)
-        out = {"ok": True, "이름": kit.get("이름"), "서식": {
+        rules = kit.get("따라채움", [])
+        out = {"ok": True, "이름": kit.get("이름"),
+               # 따라 채우기 — 비워 둔 자리(학교장·사안번호)를 이 값(학교명·학교급)에 맞춰 만든다
+               **({"따라채움": rules, "따라채움이름": inputs(rules)} if rules else {}), "서식": {
             n: {"칸": list(v.get("칸", {})), "명단": {m: r["머리"] for m, r in v.get("명단", {}).items()},
                 # 글 속 자리({{자리}}·체크 칸) — 값을 주지 않으면 견본 글(기본값)이 그대로 남는다
                 **({"자리": v["기본값"]} if v.get("기본값") else {}),
