@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import zipfile
@@ -296,3 +297,19 @@ def test_docx_zip_날짜의_경계(md파일, 킷_루트, tmp_path, monkeypatch, 
     compose(md파일, 킷_루트, tmp_path / "a.docx")
     with zipfile.ZipFile(tmp_path / "a.docx") as z:
         assert {i.date_time for i in z.infolist()} == {날짜}
+
+
+@pytest.mark.parametrize("값", ["0", "-1", "abc"])
+def test_docx_저장_중에는_SOURCE_DATE_EPOCH를_치우고_끝나면_되돌린다(md파일, 킷_루트, tmp_path, monkeypatch, 값):
+    """Python 3.14 zipfile 은 SOURCE_DATE_EPOCH 를 직접 읽어 1980년 이전 값이면 멈춘다 — python-docx 저장 중에는 보이지 않게."""
+    from docx.document import Document as DocxDocument
+
+    본_값: list[str | None] = []
+    원래_save = DocxDocument.save
+    monkeypatch.setattr(DocxDocument, "save", lambda self, f: (본_값.append(os.environ.get("SOURCE_DATE_EPOCH")),
+                                                               원래_save(self, f))[1])
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", 값)
+    compose(md파일, 킷_루트, tmp_path / "a.docx")
+    assert 본_값 == [None]
+    assert os.environ["SOURCE_DATE_EPOCH"] == 값
+    assert (tmp_path / "a.docx").stat().st_size > 0
