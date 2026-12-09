@@ -11,7 +11,7 @@ from hwpx.document import HwpxDocument
 
 from form_kit.__main__ import main
 from form_kit.gian import check, compose, label, parse, read, won_words
-from form_kit.review import load_notation
+from form_kit.notation import load_notation
 
 DATA = {
     "제목": "2학년 현장체험학습 실시 계획",

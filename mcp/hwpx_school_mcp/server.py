@@ -30,9 +30,7 @@ hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가
 보고서의 활동 사진·로고·조직도도 report_build로 넣는다(사진은 선생님 컴퓨터의 파일 경로, 학생 얼굴이 나온 사진은 공개 동의를 먼저 여쭌다).
 학교폭력 사안 보고서·동의서, 가정통신문, 회의록처럼 정해진 서식의 빈칸을 채우는 문서는 form_* 도구(form_kit_info → form_fill), 교육청 서식 등록은 form_register.
 작년 문서를 올해로 고치는 일은 renew_survey(바꿀 목록 초안 — 표로 한 번 확인받는다) → renew_document(원본은 그대로 두고 제출본과 형광펜 확인본). 계획서면 기안 공문(gian_body)도 함께 드린다.
-받은 문서를 결재 전에 살펴보는 일은 review_document(읽기만, 고치지 않음).
 계획서↔결과보고서·공문↔붙임의 날짜·인원·금액·이름 맞춰 보기는 compare_documents(읽기만).
-받은 문서를 결재 전에 살펴보는 일(맞춤법·띄어쓰기·공문 표기 포함)은 review_document(읽기만, 고치지 않음).
 교과 평가 계획서는 학교 빈 양식과 계획 글(.md)로 evalplan_build.
 에듀파인 기안 공문은 gian_body로 만든다(직접 번호를 매기지 않는다). 결과는 파일이 아니라 기안기에 붙여 넣을 글 — 제목과 본문을 코드 블록 두 개로 그대로 보여 준다. 계획서·결과보고서를 만들면 기안 공문도 함께 만든다. 작년 공문을 주면 gian_read_last_year로 읽고, 선생님이 직접 쓴 본문은 gian_check로 검사한다.
 회의록의 할 일(무엇을·누가·언제까지)은 회의록 '후속조치' 칸에 적고, 다음 회의 때 form_read_rows로 지난 회의록을 읽어 '지난 조치 확인'으로 잇는다(학교 조치대장 양식이 있으면 등록해 '조치대장'으로).
@@ -770,46 +768,6 @@ def restore_real_names(source_file: str, map_file: str | None = None, out_file: 
     if checks:
         return Answer("확인할 곳 있음", msg, todo, 확인할_곳=checks, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
     return Answer("완성", msg, todo, 파일={"문서": d["output"]}, 기술_기록=r.stdout[-2000:])
-
-
-# ── 받은 문서 결재 전 검토 ───────────────────────────────────────────────────
-
-_REVIEW_KINDS = (("요일", "날짜와 요일"), ("공문꼴", "공문 쓰는 법"), ("표기", "맞춤법·표기"), ("숫자합", "표의 합계"),
-                 ("개인정보", "개인정보"))
-
-
-@mcp.tool(title="결재 전에 문서 살펴보기")
-@_answer
-def review_document(source_file: str) -> Answer:
-    """받은 한/글 문서(.hwp/.hwpx)를 읽기만 하고 날짜·요일, 공문 쓰는 법(항목 기호 차례·끝 표시·붙임·날짜·금액),
-    맞춤법·띄어쓰기·이중피동(되어지다)·공문 시각 표기·어려운 공문 말,
-    표의 계·합계·소계, 개인정보(주민등록번호·전화·실명 칸)를 확인해 알려 준다. 파일은 고치지 않는다.
-    개인정보 값은 가려서만 돌려준다. 자세한 결과는 기술_기록(JSON)에 있다."""
-    f = _file(source_file, "살펴볼 문서")
-    r = engines.run("form", ["form_kit", "review", str(f)])
-    d = _json(r.stdout)
-    if r.code != 0 or d is None or "센것" not in d:
-        return stopped(r.text)
-    checks: list[str] = []
-    for x in d["요일"]:
-        checks.append(f"[날짜와 요일] {x['글']} — {x['까닭']}")
-    for x in d["공문꼴"]:
-        checks.append(f"[공문 쓰는 법] {x['까닭']}" + (f": {x['글']}" if x["글"] else ""))
-    for x in d.get("표기", []):
-        more = f" ({x['곳']}곳)" if x["곳"] > 1 else ""
-        checks.append(f"[{x['묶음']}·{x['정도']}] '{x['글']}' → '{x['바르게']}': {x['까닭']}{more}")
-    for x in d["숫자합"]:
-        checks.append(f"[표의 합계] {x['표']}번째 표 {x['칸']}: 적힌 값 {x['적힌값']}, 더하면 {x['더한값']}")
-    for x in d["개인정보"]:
-        checks.append(f"[개인정보] {x['자리']}에 {x['종류']} {x['곳']}곳({x['가린값']})")
-    summary = ", ".join(f"{name} {d['센것'][k]}곳" for k, name in _REVIEW_KINDS if d["센것"][k])
-    tail = "파일은 고치지 않았습니다."
-    if not checks:
-        return Answer("완성", f"날짜와 요일, 공문 쓰는 법, 맞춤법·표기, 표의 합계, 개인정보를 살펴봤는데 눈에 띄는 곳이 없습니다. {tail}",
-                      ["내용이 맞는지는 선생님이 한 번 더 읽어 봐 주세요."], 기술_기록=r.stdout[-6000:])
-    return Answer("확인할 곳 있음", f"살펴볼 곳이 {len(checks)}군데 있습니다({summary}). {tail}",
-                  ["보내신 분께 고쳐 달라고 할 내용을 정리해 드릴까요?", "기계가 찾은 것이라 틀릴 수 있으니 한 번 더 봐 주세요."],
-                  확인할_곳=checks, 기술_기록=r.stdout[-6000:])
 
 
 # ── 두 문서 맞춰 보기 · 공문 읽기 ──────────────────────────────────────────

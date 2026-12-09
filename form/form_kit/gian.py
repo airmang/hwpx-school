@@ -339,7 +339,7 @@ def check(text: str, notation_rules: dict[str, Any] | None = None) -> dict[str, 
     probs.sort(key=lambda p: p["줄"])
     words: list[dict[str, Any]] = []
     if notation_rules is not None:
-        from .review import notation
+        from .notation import notation
 
         words = notation([ln.strip() for ln in lines], notation_rules, official=True)
     return {"ok": not probs, "형식": probs, "표기": words}

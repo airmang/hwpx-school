@@ -1,4 +1,4 @@
-"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,review,compare,check,merge,evalplan,gian,gian-check,gian-read,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
+"""uv run python -m form_kit {register,slots,kit,fill,rows,renew,survey,compare,check,merge,evalplan,gian,gian-check,gian-read,pseudonymize,restore} … — 결과는 JSON, 성공 0·실패 1."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import fill, load_kit, mark, register, rows, slots
 from .renew import renew, survey
-from .review import load_notation, load_rules, review
+from .notation import load_notation
 from .check import check
 from .merge import merge
 from .derive import inputs
@@ -46,15 +46,11 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("source")
     v.add_argument("--year", type=int, help="새 문서의 학년도(없으면 문서 학년도 + 1)")
     v.add_argument("--off", action="append", default=[], help="학교 쉬는 날 '2027-05-04:재량휴업일'(여러 번)")
-    w = sub.add_parser("review", help="받은 문서를 결재 전에 읽기만 하고 요일·공문 꼴·맞춤법과 표기·합계·개인정보를 확인한다")
-    w.add_argument("source")
-    w.add_argument("--rules", help="검토 규칙 JSON(기본: kits/결재검토/검토규칙.json)")
     cp = sub.add_parser("compare", help="두 문서(계획서↔결과보고서, 공문↔붙임)의 날짜·인원·금액·이름이 어긋난 곳을 찾는다(읽기만)")
     cp.add_argument("first")
     cp.add_argument("second")
     cp.add_argument("--rules", help="대조규칙.json(기본: kits/문서대조)")
     cp.add_argument("--show-names", action="store_true", help="이름을 가리지 않고 보인다(선생님 컴퓨터 안에서만)")
-    w.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
     c = sub.add_parser("check", help="등록한 서식의 칸 이름 짝짓기를 점검한다(읽기만)")
     c.add_argument("--kit", required=True)
     c.add_argument("--standard", help="표준 칸 이름을 가진 견본 킷(예: kits/학교폭력)")
@@ -87,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("--before", help="작년 공문 JSON(gian-read 결과) — 바뀐 곳을 낸다")
     jc = sub.add_parser("gian-check", help="다 쓴 기안 본문 글 검사(기호·들여쓰기·붙임·끝·날짜·요일·금액·표기)")
     jc.add_argument("text", help="본문 .txt 파일, '-'이면 표준 입력")
-    jc.add_argument("--notation", help="표기 규칙 JSON(기본: kits/결재검토/표기규칙.json)")
+    jc.add_argument("--notation", help="표기 규칙 JSON(기본: kits/기안/표기규칙.json)")
     jr = sub.add_parser("gian-read", help="작년 공문(복사한 글 .txt, PC저장 .hwp/.hwpx/.odt/.html)을 구조로 읽는다")
     jr.add_argument("source", help="파일, '-'이면 표준 입력(붙여 넣은 글)")
     e = sub.add_parser("evalplan", help="교과 평가 계획서: 학교 빈 양식 + 계획 글(.md) → 채움본")
@@ -135,8 +131,6 @@ def _run(a: argparse.Namespace) -> dict:
     elif a.cmd == "survey":
         off = dict(x.split(":", 1) if ":" in x else (x, "학교 쉬는 날") for x in a.off)
         out = survey(a.source, a.year, off)
-    elif a.cmd == "review":
-        out = review(a.source, load_rules(a.rules), load_notation(a.notation))
     elif a.cmd == "compare":
         from . import compare as cmp
 

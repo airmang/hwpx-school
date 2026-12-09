@@ -44,15 +44,14 @@
 | `worksheet/` | 학습지 조판(hwpx·docx) — 씨앗 킷 `kits/standard` | `skills/worksheet` |
 | `assessment/` | 수행평가 문제지 조판 — 씨앗 킷 `kits/standard` | `skills/assessment` |
 | `mcp/` | 엔진을 감싼 MCP 서버 — 쉬운 이름의 도구, 결과·오류를 선생님 말로 | `skills/hwpx-school` |
-| `form/` | 정해진 서식 엔진 `form_kit` — 채우기(이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표 행 늘림·쪽 넘김), 서식 등록·짝짓기 점검(`register`·`check`), 작년 문서 갱신(`renew`·`survey`), 결재 전 검토(`review`), 명단 일괄(`merge`), 교과 평가 계획서(`evalplan` — python-hwpx-automation 평가계획 엔진), 에듀파인 기안 공문(`gian`·`gian-check`·`gian-read` — 기안기에 붙여 넣을 글, 파일 아님) | `skills/form`, 기안은 `skills/gian` |
+| `form/` | 정해진 서식 엔진 `form_kit` — 채우기(이름표 옆·아래 빈칸·`{{자리표시}}`·명단 표 행 늘림·쪽 넘김), 서식 등록·짝짓기 점검(`register`·`check`), 작년 문서 갱신(`renew`·`survey`), 명단 일괄(`merge`), 교과 평가 계획서(`evalplan` — python-hwpx-automation 평가계획 엔진), 에듀파인 기안 공문(`gian`·`gian-check`·`gian-read` — 기안기에 붙여 넣을 글, 파일 아님) | `skills/form`, 기안은 `skills/gian` |
 | `form/kits/학교폭력`·`가정통신문`·`회의록` | 학교폭력 사안 서류, 가정통신문·회신서, 회의록 — 실제 한/글 서식(MIT)을 따른 견본(`출처.md`) | `skills/school-violence`, `skills/home-letter`, `skills/meeting-minutes` |
-| (작년 문서·결재 전) `form/kits/결재검토` | 작년 문서 갱신은 킷 없이, 결재 전 검토는 규칙 데이터 `검토규칙.json` | `skills/renew-document`, `skills/review-before-approval` |
+| (작년 문서) 킷 없음 · `form/kits/기안/표기규칙.json` | 작년 문서 갱신은 킷 없이, 기안 본문 검사(`gian-check`)의 맞춤법·공문 표기는 규칙 데이터 `표기규칙.json` | `skills/renew-document`, `skills/gian` |
 | `form/kits/출장`·`안전보건`·`현장체험학습` | 출장 복명서·여비 명세서, 안전·중대재해 서류, 현장체험학습 서류(셋 다 표준 칸 이름만 — 학교·교육청 양식 등록) | `skills/business-trip`, `skills/school-safety`, `skills/field-trip` |
 | `form/kits/교권보호`·`상담기록`·`방과후` | 교권 보호·상담 기록·방과후 서식 표준 칸 이름(견본 없음 — 학교 양식 등록) | `skills/teacher-rights`, `skills/counseling`, `skills/after-school` |
 | `form/form_kit/evalplan.py` | 교과 평가 계획서 — 학교 빈 양식 + 계획 글(.md) → 채움본(`form_kit evalplan`, 채우기는 python-hwpx-automation `office.evalplan`) | `skills/assessment-plan` |
 | `form/kits/상장` | 명단 일괄 — 한 줄마다 한 장(`merge`)·모아찍기·수상자 명단 | `skills/award-batch` |
 | `form/kits/회의록` 후속 조치 | 결정 사항 → '후속 조치' 할 일(무엇을·누가·언제까지), 다음 회의록 '지난 조치 확인'으로 잇기 — 다 쓴 문서의 칸·명단 표 읽기 `form_kit rows`, 조치대장은 견본 없음(학교 양식 등록) | `skills/meeting-minutes` |
-| `form/` | 받은 문서 결재 전 검토(읽기만) — 요일·공문 꼴·맞춤법과 공문 표기(`표기규칙.json`)·표 합계·개인정보, 규칙 데이터와 합성 견본 `kits/결재검토` | `skills/review-before-approval` |
 | `form/kits/명렬표` | 반 명단으로 명렬표(점검 칸)·책상 이름표(`form_kit merge`), 견본 `scripts/씨앗_명렬표.py` — 늘봄은 `방과후`, 연수 결과 보고서는 `출장`, 선택과목 상담은 `상담기록`, 민원 기록은 `교권보호`에 | `skills/class-roster` |
 | `form/kits/문서대조` | 두 문서 맞춰 보기(`form_kit compare`: 날짜·인원·금액·이름), 같은 뜻 이름표는 `대조규칙.json`, 견본 `scripts/씨앗_문서대조.py` | `skills/compare-documents` |
 | `form/kits/가명화` | 학생 개인정보 가명화 — 이름·주민번호·전화·주소를 학생A·전화1로 바꾼 새 파일 + 로컬 대응표, 되돌리기(`form_kit pseudonymize`/`restore`), 규칙 `가명규칙.json`, 견본 `scripts/씨앗_가명화.py` | `skills/pseudonymize` |
