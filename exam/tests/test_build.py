@@ -244,7 +244,7 @@ def test_게시가_도중에_실패하면_옛_것을_되돌린다(tmp_path, monk
 
 # ---- 규칙 검사 차단 --------------------------------------------------------------
 
-def _깨진_원고(tmp_path, old: str = "[8.5점]", new: str = "[8점]") -> Path:
+def _깨진_원고(tmp_path, old: str = "[8.5점]", new: str = "[여덟점]") -> Path:
     md = tmp_path / "시험.md"
     text = 견본.read_text(encoding="utf-8")
     assert old in text

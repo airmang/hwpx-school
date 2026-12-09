@@ -147,6 +147,12 @@ def _minutes(src: Path, out: Path) -> dict:
 
 ACTION = ["번호", "조치 사항", "담당", "기한", "조치 결과"]
 SOURCE = "출처.md"
+# 따라 채우기(form_kit/derive.py) — 견본 보기 글이 중학교를 박아 두어(○ ○ 중 학 교 장, ○○중학교 ○○부) 초등·고등학교 값만 주면
+# 중학교 글이 남는다. 비어 있는 자리를 학교급·학교명에 맞춰 만든다.
+LETTER_RULES = [{"자리": "학교명", "틀": "○○{학교급|학교급}"},
+                {"자리": "학교장", "틀": "{학교명}장", "띄움": True}]
+MINUTES_RULES = [{"자리": "학교명", "틀": "○○{학교급|학교급}"},
+                 {"자리": "부서", "틀": "{학교명} {담당부서}", "보기": {"학교명": "○○학교", "담당부서": "○○부"}}]
 
 
 def main(src: str, root: str = "kits") -> None:
@@ -156,6 +162,7 @@ def main(src: str, root: str = "kits") -> None:
     kit = {"이름": "가정통신문(학교 서식 견본)",
            "설명": "실제 학교 가정통신문 서식에 채울 자리만 표시한 견본. 학교 서식이 있으면 등록해 같은 칸 이름에 짝지어 쓴다.",
            "출처": SOURCE,
+           "따라채움": LETTER_RULES,
            "서식": {"가정통신문": _letter(src_dir / "가정통신문.hwpx", letter / "가정통신문.hwpx", reply=False),
                   "가정통신문_회신서": _letter(src_dir / "가정통신문.hwpx", letter / "가정통신문_회신서.hwpx", reply=True)}}
     (letter / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -165,6 +172,7 @@ def main(src: str, root: str = "kits") -> None:
     kit = {"이름": "회의록(학교 서식 견본)",
            "설명": "실제 학교 회의록 서식에 채울 자리만 표시한 견본. 학교 서식이 있으면 등록해 같은 칸 이름에 짝지어 쓴다.",
            "출처": SOURCE,
+           "따라채움": MINUTES_RULES,
            "서식": {"회의록": _minutes(src_dir / "회의록.hwpx", minutes / "회의록.hwpx"),
                   "조치대장": {"명단": {"조치": {"머리": ACTION}}}}}
     (minutes / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
