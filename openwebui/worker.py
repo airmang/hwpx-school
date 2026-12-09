@@ -57,7 +57,18 @@ FM_KEYS = {'worksheet': ('kit', 'title', 'grade', 'keywordPage'), 'assessment': 
 def normalize_front_matter(md: str, engine: str, stem: str) -> tuple[str, list[str]]:
     """머리말을 엔진이 받는 꼴로: kit 은 standard 로, 모르는 키는 뺀다, 수행평가 total 은 배점에서 계산."""
     notes = []
-    m = re.match(r'^\s*---\s*\n(.*?)\n---\s*\n', md, re.S)
+    md = md.replace('\r\n', '\n').strip('\n')
+    fence = re.match(r'^\s*```[\w-]*\s*\n(.*?)\n\s*```\s*$', md, re.S)  # 원고 전체를 코드 울타리로 감싼 경우
+    if fence:
+        md = fence.group(1)
+    # 머리말이 맨 앞이 아니어도(앞에 '# 제목'이나 빈 줄) 처음 몇 줄 안에 있으면 머리말로 읽는다
+    m = re.match(r'^((?:[ \t]*(?:#(?!#)[^\n]*)?\n){0,4})[ \t]*---[ \t]*\n(.*?)\n[ \t]*---[ \t]*(?:\n|$)', md, re.S)
+    if m:  # 앞의 '# 제목' 은 머리말 뒤 본문 첫머리로 옮겨, 아래에서 title 로 쓰이게 한다
+        lead = m.group(1).strip()
+        if re.search(r'^\s*title\s*:', m.group(2), re.M):
+            lead = ''  # 머리말에 title 이 있으면 앞의 '# 제목' 은 겹치는 제목이다
+        md = '---\n' + m.group(2) + '\n---\n' + (lead + '\n' if lead else '') + md[m.end():]
+    m = re.match(r'^---\s*\n(.*?)\n---\s*\n', md, re.S)
     fm, body = ({}, md) if not m else ({}, md[m.end():])
     if m:
         for ln in m.group(1).split('\n'):
