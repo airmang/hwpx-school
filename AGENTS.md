@@ -57,6 +57,7 @@
 | `form/kits/가명화` | 학생 개인정보 가명화 — 이름·주민번호·전화·주소를 학생A·전화1로 바꾼 새 파일 + 로컬 대응표, 되돌리기(`form_kit pseudonymize`/`restore`), 규칙 `가명규칙.json`, 견본 `scripts/씨앗_가명화.py` | `skills/pseudonymize` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 씨앗 킷 `kits/standard` | `skills/report` |
 | `report/` | 보고서·계획서 — 자리표시 견본의 서식(장 제목 띠·□ㅇ- 위계) 그대로 조립, 사진·로고(`{{역할.그림}}` 칸)·조직도(열 늘림), 씨앗 킷 `kits/standard` | `skills/report` |
+| `openwebui/` | 작은 로컬 모델(Open WebUI)용 연결 — 모델은 `doc_guide`→`make_doc` 두 번 부르고 원고(마크다운)만 쓴다. 외국어 섞임·요일은 코드가 고치고, 서식은 `mcp` 도구 함수가 입힌다. 작성 안내는 `guides.py`(스킬 규칙을 줄인 것), 칸 이름은 `catalog.json`(form 킷에서 생성). mcp 도구 함수의 이름·인자를 바꾸면 `openwebui/worker.py`도 고친다 | (스킬 대신 `openwebui/guides.py`) |
 
 각 폴더는 독립 uv 프로젝트다(자기 `pyproject.toml`·`uv.lock`). 엔진 폴더에서 `uv run`으로 돌린다.
 
@@ -71,5 +72,6 @@
   "학교 양식 필요"로 멈춰 선생님 양식 등록(`form_register` → 짝짓기 → 글 속 자리는 `form_mark`)으로 이어진다. 엔진 시험용 합성
   서식은 `form/tests/fixtures/kits/`에만 둔다(선생님께 보이지 않음). 지어 낸 모양을 견본으로 내놓지 않는다.
 - `mcp`: `uv run pytest -q`(엔진·한컴 없이). 플러그인 모양은 `claude plugin validate .`.
+- `openwebui`: `uv run pytest -q`(모델·엔진 없이). mcp 도구 함수 연결까지 보려면 `../mcp/.venv/bin/python -m pytest -q tests`. form 킷의 칸을 바꾸면 `cd form && uv run python ../openwebui/build_catalog.py`로 `catalog.json`을 다시 만든다.
 - `worksheet`·`assessment`: `uv run --python 3.13 pytest -q`. **`-m`을 주지 않는다** — addopts가 한컴·외부 렌더 테스트를 빼는데 `-m`이 그 기본을 덮는다.
 - 실제 한컴 렌더는 공용 자원이다: 한 번에 하나, 넣기 전 zip 검사, 다른 세션의 창·대화상자는 건드리지 않는다.
