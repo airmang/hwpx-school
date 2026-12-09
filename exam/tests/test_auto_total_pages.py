@@ -7,9 +7,7 @@ auto_total_pages는 그 숫자를 TOTAL_PAGE 자동 번호로 바꾼다 — 한/
 import dataclasses
 from pathlib import Path
 
-import pytest
 from hwpx.document import HwpxDocument
-from hwpx.oxml.paragraph import HwpxOxmlParagraph
 
 from exam_kit.compose import compose
 from exam_kit.kit import load_kit
@@ -17,9 +15,6 @@ from exam_kit.prepare import finalize_form, prepare_document
 from exam_kit.scan import scan_markdown
 from exam_kit.slots import _slot_paragraphs, auto_total_pages, fill_slots, fill_total_pages, pages_filled, read_total_pages
 from exam_kit.verify import verify_document
-
-pytestmark = pytest.mark.skipif(not hasattr(HwpxOxmlParagraph, "add_auto_number"),
-                                reason="python-hwpx paragraph.add_auto_number(7.3~)이 필요하다")
 
 킷 = Path(__file__).resolve().parents[1] / "kits" / "synthetic"
 서식 = 킷 / "synthetic_form.hwpx"
