@@ -62,3 +62,17 @@ def test_close_blocks():
                    '## 2번 {3점}\n:::서술칸 3줄\n:::정답\n답\n:::') and notes
     ok = '## 1\n:::비교표 cols="a|b"\n:::\n:::답칸 label="x" lines=2\n:::'
     assert worker.close_blocks(ok, 'worksheet') == (ok, [])
+
+
+def test_canvas_kinds_and_guides():
+    """브라우저(hwpx-web Canvas)는 돌릴 수 있는 엔진의 종류만 받고, 안내에는 도구 호출 줄이 없다."""
+    engines = {'form', 'report', 'exam', 'worksheet', 'assessment'}
+    ks = guides.kinds(engines)
+    names = [k['종류'] for k in ks]
+    assert '시험지' in names and '기안문' not in names
+    assert all(k['설명'] for k in ks)
+    for k in names:
+        g = guides.guide(k, host='canvas')
+        assert g['ok'] and 300 < len(g['guide']) < 2000 and 'make_doc' not in g['guide'], k
+        assert guides.doc_spec(k)[0] in engines
+    assert [k['종류'] for k in guides.kinds()] == list(guides.DOCS)   # Open WebUI 목록은 그대로
