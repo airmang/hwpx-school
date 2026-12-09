@@ -366,11 +366,53 @@ def read_total_pages(doc: HwpxDocument, kit: Kit) -> str | None:
     if slot is None:
         return None
     rx = re.compile(slot["read"])
-    for p in _slot_paragraphs(doc, kit, slot["where"]):
+    paras = _slot_paragraphs(doc, kit, slot["where"])
+    for p in paras:
         m = rx.search(p.text)
         if m:
             return m.group(1)
+    if any(_holds_total_page(p) for p in paras):  # auto_total_pages가 한/글 자동 '전체 쪽 수'로 바꿨다 — 견줄 숫자가 없다
+        return None
     return ""
+
+
+def _holds_total_page(p) -> bool:
+    """문단에 한/글 자동 번호 '전체 쪽 수'(hp:autoNum numType=TOTAL_PAGE)가 있나."""
+    return any(it.kind == "auto_number" and getattr(it.object, "kind", None) == "TOTAL_PAGE"
+               for run in p.runs for it in run.content)
+
+
+def auto_total_pages(doc: HwpxDocument, kit: Kit) -> list[str]:
+    """렌더 없이 조판할 때(브라우저 등) — 글자 자리 슬롯 '총쪽수'의 숫자를 한/글 자동 번호 '전체 쪽 수'(TOTAL_PAGE)로
+    바꾼다. 한/글이 열 때 스스로 세므로 '(1쪽 중 2쪽)'처럼 양식 숫자가 남지 않는다. 숫자를 지운 자리에 넣어 그 글자 모양을
+    따른다(python-hwpx `paragraph.add_auto_number`). 렌더 루프(layout.settle)가 숫자를 채우는 길에서는 부르지 않는다.
+
+    바꾸지 못한 것을 선생님께 알릴 말로 돌려준다(빈 목록 = 다 바꿨다): 앞쪽(kit.front_pages)이 쪽 번호에 들지 않는 양식
+    (자동 번호는 모든 쪽을 센다), 총쪽수가 누름틀인 양식, 쪽 수에 기대는 다른 글자 자리(유의 상자 '○장 ○면' 등)."""
+    notes: list[str] = []
+    slot = next((s for s in kit.text_slots if s["name"] == "총쪽수"), None)
+    if "총쪽수" in kit.slots:
+        notes.append("총쪽수가 누름틀인 양식이라 자동 번호로 바꾸지 않았다 — 한/글에서 쪽수를 확인해 채워야 한다")
+    elif slot is not None and kit.front_pages:
+        notes.append(f"앞쪽 {kit.front_pages}쪽이 쪽 번호에 들지 않는 양식이라 자동 '전체 쪽 수'를 쓸 수 없다"
+                     " — 한/글에서 쪽수를 확인해 채워야 한다")
+    elif slot is not None:
+        rx = re.compile(slot["read"])
+        바꿈 = 0
+        for p in _slot_paragraphs(doc, kit, slot["where"]):
+            m = rx.search(p.text)
+            if m is None:
+                continue
+            a, b = m.span(1)
+            _check_replaceable(p, a, b)
+            p.delete_range(a, b)
+            p.add_auto_number("TOTAL_PAGE", offset=a)
+            바꿈 += 1
+        if not 바꿈 and not any(_holds_total_page(p) for p in _slot_paragraphs(doc, kit, slot["where"])):
+            raise ValueError(f"양식이 바뀌었다: 글자 자리 슬롯 '총쪽수'의 {slot['read']!r}가 {slot['where']}에 없다")
+        doc.sections[0].mark_dirty()
+    notes += [f"'{s['name']}' 자리는 쪽수에 기대어 한/글에서 쪽수를 확인해 채워야 한다" for s in _page_slots(kit)]
+    return notes
 
 
 def fill_slots(doc: HwpxDocument, kit: Kit, fm: FrontMatter, *, question_count: int,
@@ -454,7 +496,8 @@ def fill_total_pages(doc: HwpxDocument, kit: Kit, pages: int) -> None:
     if "총쪽수" not in kit.slots:
         # 쪽 수에 기대는 글자 자리 전부 — '총쪽수' 슬롯과, 틀에 {총쪽수}·{양면장수}를 쓴 슬롯(유의 상자 '○장 ○면' 등)
         쪽값 = {"총쪽수": str(pages), "양면장수": str((pages + 1) // 2)}
-        for slot in [s for s in kit.text_slots if s["name"] == "총쪽수"] + _page_slots(kit):
+        자동 = read_total_pages(doc, kit) is None  # auto_total_pages로 한/글 자동 번호가 된 총쪽수는 채울 숫자가 없다
+        for slot in [s for s in kit.text_slots if s["name"] == "총쪽수" and not 자동] + _page_slots(kit):
             keys = set(re.findall(r"{(\w+)}", slot["fill"]))
             rx = re.compile(slot["find"])
             new = slot["fill"].format(**{k: 쪽값[k] for k in keys})

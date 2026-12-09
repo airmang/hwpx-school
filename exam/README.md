@@ -33,7 +33,7 @@ exam_kit/
   lint.py          학교 연수자료 규칙의 [기계] 검사(E·W 코드)
   kit.py           kit.json 로드·양식 sha 확인
   prepare.py       양식 hwpx를 조판 직전 상태로(안내물만 걷기, 꼬리 박스 고정, 조판 뒤 세척·검사)
-  slots.py         누름틀 20개·출제교사 셀 채움
+  slots.py         누름틀 20개·출제교사 셀 채움, 렌더 없이 조판할 때 꼬리말 총쪽수를 한/글 자동 번호로(auto_total_pages)
   compose.py       조판: 샘플 구역 → 문항(자동번호·답지 배치형·〈보기〉/자료 견본 복제·격자표·그림·코드·답항표), 형광펜
   equation.py      인라인 수식 `$…$`(LaTeX) → 한/글 수식: 나누기·가린 글·폭 어림·줄 캐시 글(수식 = 8글자 자리)
   render.py        실한컴 렌더(직렬) → pdf·쪽 png — 넣기 전 zip 검사(check_package)
