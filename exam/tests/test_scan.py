@@ -93,3 +93,9 @@ def test_코드_블록():
     assert jaryo.kind == "자료" and jaryo.lines == ("설명", "```", "a    1", "", "b    2", "```")
     assert len(s.questions[0].choices) == 5
     assert [e.reason for e in _scan("## 1. [4.0점]\n발문?\n```\nx\n").errors] == ["닫히지 않은 코드 블록"]
+
+
+def test_HTML_문자_표기를_푼다():
+    s = _scan("## 1. [5.0점]\n&lt;보기&gt;에서 A &amp; B는?\n```\nif a &lt; b:\n```\n① a\n*② b\n③ c\n④ d\n⑤ e\n")
+    assert s.questions[0].stem[0] == "<보기>에서 A & B는?"
+    assert s.questions[0].blocks[0].lines == ("if a &lt; b:",)  # 코드 안은 그대로
