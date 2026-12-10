@@ -32,6 +32,40 @@ KIT_FILE = "kit.json"
 NEED_FORM = "학교 양식 필요"
 
 
+_LOOSE = re.compile(r"[\s,.?!·…~]")  # 겹침을 볼 때 띄어쓰기·문장부호는 보지 않는다
+
+
+def _drop_repeat(value: str, above: str) -> str:
+    """서식이 자리 바로 위에 이미 찍어 둔 글(예: '학부모님 안녕하십니까?')로 값이 시작하면 그 앞부분을 뺀다.
+
+    에이전트가 인사말 칸에 인사를 또 쓰면 인쇄물에 같은 인사가 두 번 나온다. 서식 글은 그대로 두고 값만 다듬는다.
+    """
+    want = _LOOSE.sub("", above)
+    if len(want) < 4 or not _LOOSE.sub("", value).startswith(want):
+        return value
+    got = 0
+    for i, ch in enumerate(value):
+        if not _LOOSE.match(ch):
+            got += 1
+            if got == len(want):
+                return value[i + 1:].lstrip(" \t,.?!·…~\n")
+    return value
+
+
+def _line_above(plain: str, key: str) -> str:
+    """plain 글에서 {{key}} 바로 위(빈 줄은 건너뜀) 한 줄 — 다른 자리표시가 있는 줄이면 빈 글."""
+    at = plain.find("{{" + key + "}}")
+    if at < 0:
+        return ""
+    line_start = plain.rfind("\n", 0, at) + 1
+    if plain[line_start:at].strip():  # 같은 줄 앞에 글이 있으면 그 글이 '위'다
+        above = plain[line_start:at]
+    else:
+        lines = [ln for ln in plain[:line_start].split("\n") if ln.strip()]
+        above = lines[-1] if lines else ""
+    return "" if "{{" in above else above.strip()
+
+
 def need_form(kit_dir: str | Path, name: str) -> dict[str, Any]:
     """견본 서식이 없는 표준 킷(학교마다 양식이 다른 장르) — 선생님 학교 양식을 등록해야 채울 수 있다."""
     return {"ok": False, "까닭": NEED_FORM, "서식": name, "킷": Path(kit_dir).name}
@@ -286,8 +320,9 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
     defaults: dict[str, str] = spec.get("기본값", {})  # 빈 값이면 서식에 원래 적힌 글(□, 'OO고등학교')을 되살린다
     made = derive(rules, values, defaults)  # 빈 자리를 학교명·학교급에 맞춰(학교장 → 가 나 초 등 학 교 장)
     derived: dict[str, str] = {}
+    plain = doc.text.plain()
     for key in sorted(holders):
-        value = values.get(key, "")
+        value = _drop_repeat(values.get(key, ""), _line_above(plain, key))
         if not value.strip() and key in made:
             value = derived[key] = made[key]
         shown = value if value.strip() else defaults.get(key, value)
