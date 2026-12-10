@@ -33,7 +33,7 @@ fi
 echo ""
 echo " 준비가 끝났습니다."
 echo " Claude 앱에 플러그인을 아직 올리지 않았다면: Customize → Plugins → 업로드에서 hwpx-school-plugin.zip을 고르세요."
-echo " 그다음 새 대화에서 이렇게 말씀해 주세요:"
+echo " 그다음 Cowork나 Code 탭의 새 대화에서 이렇게 말씀해 주세요:"
 echo ""
 echo "     hwpx-school 준비 확인해줘"
 echo ""
