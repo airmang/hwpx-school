@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from pathlib import Path
@@ -178,9 +179,15 @@ def _finish(output: Path, grow: dict, spread: dict, pics: dict) -> list[str]:
         # 남은 표시가 있으면(행이 아닌 곳에 둔 칸) 비워서 내보낸다 — 표시 글자가 문서에 남지 않게.
         doc.text.replace(re.compile(f"{_MARK}[^{_MARK}]*{_MARK}"), "", everywhere=True)
         # 줄이 늘어 쪽보다 길어진 표는 한/글이 아래를 잘라 그린다 — 쪽을 넘어 흐르게 고친다(필요한 표만).
-        if doc.tables.fix_page_overflow():
+        fix = doc.tables.fix_page_overflow
+        if "scope" not in inspect.signature(fix).parameters:
+            if doc.tables.all:
+                warnings.append("새로 넘친 표를 구분할 수 없어 원래 배치를 유지했습니다. 마지막 행을 확인해 주세요.")
+        elif fix(scope="edited"):
             warnings.append("TABLE_FLOWS_OVER_PAGE: 쪽보다 긴 표를 쪽을 넘어 흐르게 고침")
-        doc.save(output)
+        receipt = doc.save(output)
+        if any("table-taller-than-page" in note for note in receipt.notices):
+            warnings.append("다시 열기 전에 이미 넘치던 표는 유지했습니다. 마지막 행을 확인해 주세요.")
     return warnings
 
 

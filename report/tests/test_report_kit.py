@@ -288,3 +288,16 @@ def test_jpeg_size_follows_exif_orientation() -> None:
     assert _sniff(jpeg(None)) == ("jpg", (400, 300))
     assert _sniff(jpeg(1)) == ("jpg", (400, 300))
     assert _sniff(jpeg(6)) == ("jpg", (300, 400))  # 휴대전화로 세워 찍은 사진
+
+
+def test_finish_keeps_a_preexisting_cut_table(tmp_path: Path) -> None:
+    from hwpx import HwpxDocument
+
+    output = tmp_path / "intermediate.hwpx"
+    with HwpxDocument.new() as doc:
+        table = doc.add_table(1, 1, treat_as_char=True)
+        table.set_row_height(0, 140000)
+        output.write_bytes(doc.to_bytes())
+    report_kit._finish(output, {}, {}, {})
+    with HwpxDocument.open(output) as reopened:
+        assert reopened.tables[0].treat_as_char

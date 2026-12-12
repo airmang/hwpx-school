@@ -243,3 +243,18 @@ def test_kit_info_shows_text_slots(kit, form, names, capsys):
     assert main(["kit", "--kit", str(KITS / kit)]) == 0
     info = json.loads(capsys.readouterr().out)["서식"][form]
     assert set(names) <= set(info["칸"]) | set(info.get("자리", {}))
+
+
+def test_form_keeps_a_preexisting_cut_table(tmp_path):
+    source = tmp_path / "form.hwpx"
+    (tmp_path / "kit.json").write_text(json.dumps({"이름": "검사", "서식": {"신청": {"파일": source.name}}}))
+    with HwpxDocument.new() as doc:
+        table = doc.add_table(1, 1, treat_as_char=True)
+        table.set_row_height(0, 140000)
+        table.cell(0, 0).text = "{{이름}}"
+        source.write_bytes(doc.to_bytes())
+    output = tmp_path / "out.hwpx"
+    result = fill({"서식": "신청", "값": {"이름": "확인"}}, tmp_path, output)
+    assert result["ok"] and result["쪽넘김표"] == 0
+    with HwpxDocument.open(output) as doc:
+        assert doc.tables[0].treat_as_char and doc.tables[0].cell(0, 0).text == "확인"

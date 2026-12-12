@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import shutil
@@ -314,12 +315,20 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
             blank.append(roster)
 
     # 서식 표는 대개 '글자처럼 취급'이라 한/글이 쪽에서 나누지 않고 아래를 잘라 버린다(명단이 길면 뒷사람이 인쇄되지 않음).
-    # 칸을 다 채운 뒤 쪽보다 길어진 표만 쪽을 넘어 흐르게 고친다(python-hwpx tables.fix_page_overflow).
-    flowed = doc.tables.fix_page_overflow()
+    fix = doc.tables.fix_page_overflow
+    notices = []
+    if "scope" in inspect.signature(fix).parameters:
+        flowed = fix(scope="edited")
+    else:
+        flowed = ()
+        if doc.tables.all:
+            notices.append("이 버전에서는 새로 넘친 표를 구분할 수 없어 원래 배치를 유지했습니다. 마지막 행을 확인해 주세요.")
     out = Path(output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc.save(out)
-    return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
+    receipt = doc.save(out)
+    if any("table-taller-than-page" in note for note in receipt.notices):
+        notices.append("원래부터 쪽을 넘는 표의 배치를 유지했습니다. 마지막 행을 확인해 주세요.")
+    return {"ok": not failed, **({"경고": notices} if notices else {}), "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
             "실패": failed, "따라채움": derived, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}
 
 
