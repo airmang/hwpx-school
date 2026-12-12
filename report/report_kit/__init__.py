@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from pathlib import Path
@@ -164,13 +165,43 @@ def _split_pictures(plan_blocks: list[dict[str, Any]], slots: dict[str, list[str
     return out
 
 
+def _cut_indices(data: Path | bytes) -> set[int]:
+    """본문 표 순서는 행·열 편집으로 바뀌지 않는다. 복사본에서만 전체 수리를 시험한다."""
+    with HwpxDocument.open(data) as probe:
+        cut = [t.element for t in probe.tables.fix_page_overflow()]
+        return {i for i, t in enumerate(probe.tables.all) if any(t.element is e for e in cut)}
+
+
+def _flow_new_tables(doc: HwpxDocument, original: set[int] | None) -> tuple[int, bool]:
+    """보정한 표 수와 구버전 저장 영수증에서 빠질 수 있는 기존 넘침 여부를 준다."""
+    fix = doc.tables.fix_page_overflow
+    if original is None:
+        return len(fix(scope="edited")), False
+    tables = doc.tables.all
+    if not original:
+        return len(fix()), False
+    current = _cut_indices(doc.to_bytes())
+    added = current - original
+    for index in added:
+        table = tables[index]
+        if table.treat_as_char:
+            table.treat_as_char = False
+        if table.page_split != "CELL":
+            table.page_split = "CELL"
+    return len(added), bool(current & original)
+
+
 def _finish(output: Path, grow: dict, spread: dict, pics: dict) -> list[str]:
     """조립된 문서를 다시 열어 줄·열을 늘리고 그림을 넣는다. 경고 목록을 돌려준다."""
 
     warnings: list[str] = []
     with HwpxDocument.open(output) as doc:
+        legacy = "scope" not in inspect.signature(doc.tables.fix_page_overflow).parameters
+        tables = doc.tables.all
+        original = _cut_indices(output) if (grow or legacy) and tables else set()
+        protected = [tables[i].element for i in original]
         for i, job in grow.items():
-            warnings += _grow_rows(doc, i, *job)
+            warnings += _grow_rows(doc, i, *job, protected=protected)
         for i, job in spread.items():
             warnings += _spread_columns(doc, i, *job)
         for i, job in pics.items():
@@ -178,9 +209,12 @@ def _finish(output: Path, grow: dict, spread: dict, pics: dict) -> list[str]:
         # 남은 표시가 있으면(행이 아닌 곳에 둔 칸) 비워서 내보낸다 — 표시 글자가 문서에 남지 않게.
         doc.text.replace(re.compile(f"{_MARK}[^{_MARK}]*{_MARK}"), "", everywhere=True)
         # 줄이 늘어 쪽보다 길어진 표는 한/글이 아래를 잘라 그린다 — 쪽을 넘어 흐르게 고친다(필요한 표만).
-        if doc.tables.fix_page_overflow():
+        flowed, still_cut = _flow_new_tables(doc, original if legacy else None)
+        if flowed:
             warnings.append("TABLE_FLOWS_OVER_PAGE: 쪽보다 긴 표를 쪽을 넘어 흐르게 고침")
-        doc.save(output)
+        receipt = doc.save(output)
+        if still_cut or any("table-taller-than-page" in note for note in receipt.notices):
+            warnings.append("다시 열기 전에 이미 넘치던 표는 유지했습니다. 마지막 행을 확인해 주세요.")
     return warnings
 
 
@@ -196,7 +230,7 @@ def _find(doc: HwpxDocument, tag: str) -> tuple[Any, int, int] | None:
 
 
 def _grow_rows(doc: HwpxDocument, i: int, role: str, row_slots: list[str], rows: list[dict[str, Any]],
-               values: dict[str, str]) -> list[str]:
+               values: dict[str, str], *, protected: list[Any]) -> list[str]:
     """표시된 행을 찾아 계획의 행 수만큼 늘리고 값을 넣는다. 경고 목록을 돌려준다."""
 
     tag = f"{_MARK}{i}."
@@ -208,10 +242,11 @@ def _grow_rows(doc: HwpxDocument, i: int, role: str, row_slots: list[str], rows:
     _keep_caption_with(doc, table)
     # 줄이 늘어나는 표는 쪽 끝에서 나뉘어야 한다. '글자처럼 취급' 표는 한/글이 나누지 않아 통째로 다음 쪽으로
     # 밀리고(앞 쪽에 띠·머리 글만 남음) 쪽보다 길면 아래가 잘린다 — 셀 단위로 나뉘는 표로 둔다.
-    if table.treat_as_char:
-        table.treat_as_char = False
-    if table.page_split != "CELL":
-        table.page_split = "CELL"
+    if not any(table.element is e for e in protected):
+        if table.treat_as_char:
+            table.treat_as_char = False
+        if table.page_split != "CELL":
+            table.page_split = "CELL"
     if not rows:
         table.delete_rows([r])
         return warnings
