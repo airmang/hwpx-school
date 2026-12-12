@@ -256,5 +256,33 @@ def test_form_keeps_a_preexisting_cut_table(tmp_path):
     output = tmp_path / "out.hwpx"
     result = fill({"서식": "신청", "값": {"이름": "확인"}}, tmp_path, output)
     assert result["ok"] and result["쪽넘김표"] == 0
+    assert any("마지막 행" in note for note in result["경고"])
     with HwpxDocument.open(output) as doc:
         assert doc.tables[0].treat_as_char and doc.tables[0].cell(0, 0).text == "확인"
+
+
+def test_only_new_overflow_changes_in_a_mixed_document(tmp_path: Path):
+    from form_kit import _cut_indices, _flow_new_tables
+    from hwpx import HwpxDocument
+
+    source = tmp_path / "mixed.hwpx"
+    with HwpxDocument.new() as doc:
+        old = doc.add_table(1, 1, treat_as_char=True)
+        old.page_split = "NONE"
+        old.cell(0, 0).add_table(1, 1).cell(0, 0).text = "안쪽 표"
+        old.set_row_height(0, 140000)
+        doc.add_table(1, 1, treat_as_char=True)
+        doc.add_table(1, 1, treat_as_char=True)
+        source.write_bytes(doc.to_bytes())
+    with HwpxDocument.open(source) as doc:
+        doc.tables[0].insert_rows(0, 1, copy_content=True)
+        assert len(doc.tables.all) == 3 and len(doc.tables.with_nested) == 5
+        doc.tables[0].set_row_height(0, 150000)
+        doc.tables[1].set_row_height(0, 140000)
+        assert _flow_new_tables(doc, _cut_indices(source)) == (1, True)
+        data = doc.to_bytes()
+    with HwpxDocument.open(data) as doc:
+        old, new, short = doc.tables.all
+        assert old.treat_as_char and old.page_split == "NONE"
+        assert not new.treat_as_char and new.page_split == "CELL"
+        assert short.treat_as_char
