@@ -229,7 +229,17 @@ def test_not_a_picture_is_reported(tmp_path: Path) -> None:
 def test_logo_fits_its_box(tmp_path: Path) -> None:
     out = tmp_path / "l.hwpx"
     result = report_kit.make({"blocks": [{"role": "로고", "picture": "로고.png"}]}, STANDARD, out, base_dir=PICS)
-    assert result["ok"] and not result["warnings"]
+    assert result["ok"]
+    if result["warnings"]:
+        # 기존 코어에서는 조립 단계의 표 보정 범위를 확인할 수 없다.
+        import inspect
+
+        from hwpx import HwpxDocument
+
+        with HwpxDocument.open(out) as doc:
+            assert "scope" not in inspect.signature(doc.tables.fix_page_overflow).parameters
+            assert doc.tables.all
+        assert result["warnings"] == ["Scoped table correction unavailable (table-page-overflow-unchecked)"]
     (w, h), = _pictures(out)
     assert w == h and h <= round(20 * 7200 / 25.4)
 
