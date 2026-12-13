@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import io
 import json
-import os
 import zipfile
 from pathlib import Path
 
@@ -288,3 +286,60 @@ def test_jpeg_size_follows_exif_orientation() -> None:
     assert _sniff(jpeg(None)) == ("jpg", (400, 300))
     assert _sniff(jpeg(1)) == ("jpg", (400, 300))
     assert _sniff(jpeg(6)) == ("jpg", (300, 400))  # 휴대전화로 세워 찍은 사진
+
+
+def test_finish_keeps_a_preexisting_cut_table(tmp_path: Path) -> None:
+    from hwpx import HwpxDocument
+
+    output = tmp_path / "intermediate.hwpx"
+    with HwpxDocument.new() as doc:
+        table = doc.add_table(1, 1, treat_as_char=True)
+        table.set_row_height(0, 140000)
+        output.write_bytes(doc.to_bytes())
+    report_kit._finish(output, {}, {}, {})
+    with HwpxDocument.open(output) as reopened:
+        assert reopened.tables[0].treat_as_char
+
+
+def test_only_new_overflow_changes_in_a_mixed_document(tmp_path: Path):
+    from report_kit import _cut_indices, _flow_new_tables
+    from hwpx import HwpxDocument
+
+    source = tmp_path / "mixed.hwpx"
+    with HwpxDocument.new() as doc:
+        old = doc.add_table(1, 1, treat_as_char=True)
+        old.page_split = "NONE"
+        old.cell(0, 0).add_table(1, 1).cell(0, 0).text = "안쪽 표"
+        old.set_row_height(0, 140000)
+        doc.add_table(1, 1, treat_as_char=True)
+        doc.add_table(1, 1, treat_as_char=True)
+        source.write_bytes(doc.to_bytes())
+    with HwpxDocument.open(source) as doc:
+        doc.tables[0].insert_rows(0, 1, copy_content=True)
+        assert len(doc.tables.all) == 3 and len(doc.tables.with_nested) == 5
+        doc.tables[0].set_row_height(0, 150000)
+        doc.tables[1].set_row_height(0, 140000)
+        assert _flow_new_tables(doc, _cut_indices(source)) == (1, True)
+        data = doc.to_bytes()
+    with HwpxDocument.open(data) as doc:
+        old, new, short = doc.tables.all
+        assert old.treat_as_char and old.page_split == "NONE"
+        assert not new.treat_as_char and new.page_split == "CELL"
+        assert short.treat_as_char
+
+
+def test_filling_a_row_keeps_an_already_oversized_table(tmp_path: Path):
+    from hwpx import HwpxDocument
+
+    output = tmp_path / "rows.hwpx"
+    with HwpxDocument.new() as doc:
+        old = doc.add_table(1, 1, treat_as_char=True)
+        old.set_row_height(0, 140000)
+        old.page_split = "NONE"
+        old.cell(0, 0).text = "\ue0001.값\ue000"
+        output.write_bytes(doc.to_bytes())
+    notices = report_kit._finish(output, {1: ("명단", ["값"], [{"값": "확인"}], {})}, {}, {})
+    assert any("마지막 행" in note for note in notices)
+    with HwpxDocument.open(output) as doc:
+        assert doc.tables[0].cell(0, 0).text == "확인"
+        assert doc.tables[0].treat_as_char and doc.tables[0].page_split == "NONE"

@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import shutil
@@ -235,6 +236,32 @@ def rows(document: str | Path, kit_dir: str | Path, name: str | None = None) -> 
             **({"까닭": "머리 행을 찾지 못함", "못찾은명단": missing} if missing else {})}
 
 
+def _cut_indices(data: Path | bytes) -> set[int]:
+    """본문 표 순서는 행·열 편집으로 바뀌지 않는다. 복사본에서만 전체 수리를 시험한다."""
+    with HwpxDocument.open(data) as probe:
+        cut = [t.element for t in probe.tables.fix_page_overflow()]
+        return {i for i, t in enumerate(probe.tables.all) if any(t.element is e for e in cut)}
+
+
+def _flow_new_tables(doc: HwpxDocument, original: set[int] | None) -> tuple[int, bool]:
+    """보정한 표 수와 구버전 저장 영수증에서 빠질 수 있는 기존 넘침 여부를 준다."""
+    fix = doc.tables.fix_page_overflow
+    if original is None:
+        return len(fix(scope="edited")), False
+    tables = doc.tables.all
+    if not original:
+        return len(fix()), False
+    current = _cut_indices(doc.to_bytes())
+    added = current - original
+    for index in added:
+        table = tables[index]
+        if table.treat_as_char:
+            table.treat_as_char = False
+        if table.page_split != "CELL":
+            table.page_split = "CELL"
+    return len(added), bool(current & original)
+
+
 def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[str, Any]:
     """채울 값(data)으로 킷의 서식 하나를 채워 output(.hwpx)에 쓴다.
 
@@ -314,13 +341,18 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
             blank.append(roster)
 
     # 서식 표는 대개 '글자처럼 취급'이라 한/글이 쪽에서 나누지 않고 아래를 잘라 버린다(명단이 길면 뒷사람이 인쇄되지 않음).
-    # 칸을 다 채운 뒤 쪽보다 길어진 표만 쪽을 넘어 흐르게 고친다(python-hwpx tables.fix_page_overflow).
-    flowed = doc.tables.fix_page_overflow()
+    original = None
+    if "scope" not in inspect.signature(doc.tables.fix_page_overflow).parameters:
+        original = _cut_indices(kit_dir / spec["파일"]) if doc.tables.all else set()
+    flowed, still_cut = _flow_new_tables(doc, original)
+    notices = []
     out = Path(output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc.save(out)
-    return {"ok": not failed, "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
-            "실패": failed, "따라채움": derived, "명단": rosters, "쪽넘김표": len(flowed), "visualComplete": None}
+    receipt = doc.save(out)
+    if still_cut or any("table-taller-than-page" in note for note in receipt.notices):
+        notices.append("원래부터 쪽을 넘는 표의 배치를 유지했습니다. 마지막 행을 확인해 주세요.")
+    return {"ok": not failed, **({"경고": notices} if notices else {}), "서식": name, "output": str(out), "채움": filled, "빈칸": blank,
+            "실패": failed, "따라채움": derived, "명단": rosters, "쪽넘김표": flowed, "visualComplete": None}
 
 
-from .merge import merge  # noqa: E402 — 명단 일괄(상장·임명장): 한 사람 한 장
+from .merge import merge as merge  # noqa: E402 — 명단 일괄(상장·임명장): 한 사람 한 장
