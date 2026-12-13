@@ -373,3 +373,21 @@ def test_filling_a_row_keeps_an_already_oversized_table(tmp_path: Path):
     with HwpxDocument.open(output) as doc:
         assert doc.tables[0].cell(0, 0).text == "확인"
         assert doc.tables[0].treat_as_char and doc.tables[0].page_split == "NONE"
+
+
+def test_logo_preserves_the_composers_warning_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 조립기 버전과 무관하게 경고가 한 번 주어지면 사진 배치 후에도 한 번 전달해야 한다.
+    warning = "Scoped table correction unavailable (table-page-overflow-unchecked)"
+    compose = report_kit.compose
+
+    def compose_with_warning(*args, **kwargs):
+        result = compose(*args, **kwargs)
+        result.warnings[:] = [warning]
+        return result
+
+    monkeypatch.setattr(report_kit, "compose", compose_with_warning)
+    result = report_kit.make(
+        {"blocks": [{"role": "로고", "picture": "로고.png"}]}, STANDARD, tmp_path / "logo.hwpx", base_dir=PICS
+    )
+    assert result["ok"]
+    assert result["warnings"] == [warning]
