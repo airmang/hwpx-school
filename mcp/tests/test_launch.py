@@ -55,9 +55,19 @@ def test_uv가_PATH에_없어도_홈의_uv를_찾아_서버를_띄운다(tmp_pat
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sh 시작 파일")
 def test_uv를_받지_못하면_표준_출력은_비우고_까닭을_남긴다(tmp_path):
-    # curl·wget이 없는 PATH — 받기가 실패하는 경우를 흉내 낸다.
+    # 실제 Mac에 설치된 uv는 PATH 밖의 절대 경로로도 발견된다.
+    # 시험 사본의 시스템 검색 위치만 빈 홈 아래로 돌린다.
+    import shutil
+
+    script = (MCP / "launch").read_text(encoding="utf-8")
+    for path in ("/opt/homebrew/bin/uv", "/usr/local/bin/uv"):
+        assert path in script
+        script = script.replace(path, '"$HOME' + path + '"')
+    launch = tmp_path / "launch"
+    launch.write_text(script, encoding="utf-8")
+    (tmp_path / "dirname").symlink_to(shutil.which("dirname"))
     env = {"HOME": str(tmp_path), "PATH": str(tmp_path)}
-    p = subprocess.run(["/bin/sh", str(MCP / "launch")], env=env, capture_output=True, text=True, timeout=60)
+    p = subprocess.run(["/bin/sh", str(launch)], env=env, capture_output=True, text=True, timeout=60)
     assert p.returncode != 0
     assert p.stdout == ""
     assert "UV_MISSING" in p.stderr
