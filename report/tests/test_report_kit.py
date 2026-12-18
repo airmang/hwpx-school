@@ -65,6 +65,24 @@ def test_rows_grow_the_marked_table_row(tmp_path: Path) -> None:
     assert "{{" not in section and "\ue000" not in section
 
 
+def test_columns_follow_the_text_they_hold(tmp_path: Path) -> None:
+    """견본의 열 너비는 글이 들어오기 전 것이다 — 긴 글이 든 열이 넓어지고, 표 폭은 그대로다."""
+    from hwpx import HwpxDocument
+
+    def widths(rows: list[dict[str, str]]) -> tuple[int, ...]:
+        out = tmp_path / f"w{len(list(tmp_path.iterdir()))}.hwpx"
+        assert report_kit.make({"blocks": [{"role": "일정표", "rows": rows}]}, STANDARD, out)["ok"]
+        with HwpxDocument.open(out) as doc:
+            assert doc.tables.all[0].width == sum(doc.tables.all[0].column_widths)
+            return doc.tables.all[0].column_widths
+
+    when, what, who = widths([{"시기": "3월", "내용": "교과 협의회별 공개 수업과 사후 협의회 운영", "담당": "교무"}])
+    assert what > when and what > who
+    long_who = widths([{"시기": "3월", "내용": "안내", "담당": "교무기획부 수업혁신 담당 교사와 각 교과 협의회장"}])
+    assert long_who[2] > long_who[1] and sum(long_who) == when + what + who
+    assert widths([]) == widths([])  # 줄이 없는 표는 견본 그대로
+
+
 def test_rows_report_blank_cells_and_wrong_total(tmp_path: Path) -> None:
     rows = [{"항목": "강사비", "금액": "300,000"}, {"항목": "인쇄비", "금액": ""}]
     result = report_kit.make(_budget(rows, "500,000"), STANDARD, tmp_path / "b.hwpx")
