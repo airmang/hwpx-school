@@ -9,7 +9,7 @@ description: 학교 양식 그대로의 지필형 수행평가 문제지(hwpx)�
 > hwpx-school MCP 도구(`check_setup`·`exam_build` 등)가 보이면 아래 `uv run` 명령 대신 도구를 쓴다(§2 표). 명령은 도구가 없는 개발 환경용이다.
 
 
-엔진·문법 정본: hwpx-school `assessment/`(README·문법). 작업 전에 문법을 읽는다.
+엔진 정본: hwpx-school `assessment/`. 원고 문법은 이 스킬 폴더의 `references/문법.md`다(파서 `assessment/assessment/md.py`와 같이 고친다). 작업 전에 문법을 읽는다.
 
 ## 킷 — 학교 킷은 저장소 밖
 
