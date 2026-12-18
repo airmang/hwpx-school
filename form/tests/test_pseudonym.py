@@ -123,5 +123,5 @@ def test_assigned_name_aliases_fit_the_one_alias_shape():
 
     rules = load_rules()
     for role in [rules["기본역할"], *(r["가명"] for r in rules["역할"])]:
-        assert is_alias(role + _letters(0)) and is_alias(role + _letters(27))
-    assert is_alias("[학생이름1]") and not is_alias("피해학생A") and not is_alias("[붙임]")
+        assert is_alias(role + _letters(0)) and is_alias(role + _letters(702))
+    assert is_alias("[학생이름1]") and not is_alias("피해학생A") and not is_alias("[붙임1]") and not is_alias("[홍길동1]")

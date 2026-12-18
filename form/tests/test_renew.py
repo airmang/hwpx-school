@@ -189,12 +189,16 @@ def test_aliases_survive_renewal(tmp_path):
     doc = HwpxDocument.new(seed=0)
     doc.add_paragraph("2026학년도 동아리 운영 계획")
     doc.add_paragraph("담임 [교사1]은 [학생1], [학생12], 학생A와 1회 모인다. 담당 홍길동")
+    doc.add_paragraph("[첨부 서식12] [학번12] 교사A와 교사AA")
     src = tmp_path / "작년.hwpx"
     doc.save(src)
     ask = {a["무엇"]: a for a in survey(src)["초안"]["물어볼것"]}
     assert ask["사람"]["글"] == ["담당 홍길동", "담임 [교사1]"]
-    out = renew(src, {"바꾸기": [{"찾기": "1", "바꿀글": "2"}, {"찾기": "12", "바꿀글": "13"}], "확인본": False},
+    out = renew(src, {"바꾸기": [{"찾기": "1", "바꿀글": "2"}, {"찾기": "12", "바꿀글": "13"},
+                                {"찾기": "교사A", "바꿀글": "교사B"}], "확인본": False},
                 tmp_path / "올해.hwpx")
     text = HwpxDocument.open(out["output"]).text.plain()
     assert "담임 [교사1]은 [학생1], [학생12], 학생A와 2회 모인다." in text
-    assert _calc("[학생1] 4,000원 × 2회") == 8000
+    assert "[첨부 서식13] [학번12] 교사B와 교사AA" in text
+    assert _calc("[학생1] 4,000원 × 2회") == 8000 and _calc("4,000원 × 2회([학생1])") == 8000
+    assert _calc("학생X 4,000원") is None

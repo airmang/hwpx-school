@@ -335,11 +335,11 @@ _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, as
 
 def _calc(basis: str) -> int | None:
     """'4,000원 × 150명 × 2회' → 1200000. 곱셈·덧셈 기호가 없거나 숫자가 아닌 것이 섞이면(○○원) None."""
+    basis = without(re.sub(r"\([^)]*[가-힣][^)]*\)", "", basis))  # (식비) 같은 풀이 괄호와 가명(번호·글자를 셈에 넣지 않게)
     if "○" in basis or not re.search(r"[×xX*✕]|\+", basis):
         return None
-    s = re.sub(r"(?<=\d),(?=\d{3})", "", without(basis))
+    s = re.sub(r"(?<=\d),(?=\d{3})", "", basis)
     s = re.sub(r"[×xX✕]", "*", s)
-    s = re.sub(r"\([^)]*[가-힣][^)]*\)", "", s)  # (식비) 같은 풀이 괄호
     s = re.sub(r"[^\d.+\-*/()]", " ", s)
     s = re.sub(r"(?<=\d)\s+(?=\d)", "*", s.strip())
     try:
@@ -504,8 +504,9 @@ def _apply(doc: Any, rules: list[dict[str, Any]]) -> tuple[list[dict[str, Any]],
                 n = doc.text.replace(find, repl, regex=True, everywhere=True)
             else:
                 # 숫자로 시작·끝나는 말은 더 긴 숫자의 한 조각을 바꾸지 않는다('3. 8.(월)'이 '13. 8.'에 걸리지 않게).
-                # 가명의 번호([학생1]의 1)도 바꾸지 않는다.
-                pat = (r"(?<![\d.])" + NOT_ALIAS_NO if find[0].isdigit() else "") + re.escape(find) + (r"(?!\d)" if find[-1].isdigit() else "")
+                # 가명의 번호([학생1]의 1)와 더 긴 글자 가명(교사A가 교사AA에)도 바꾸지 않는다.
+                end = r"(?!\d)" if find[-1].isdigit() else r"(?![A-Za-z])" if find[-1].isascii() and find[-1].isalpha() else ""
+                pat = (r"(?<![\d.])" + NOT_ALIAS_NO if find[0].isdigit() else "") + re.escape(find) + end
                 n = doc.text.replace(pat, mark, regex=True, everywhere=True)
                 if n:
                     marks.append((mark, repl))

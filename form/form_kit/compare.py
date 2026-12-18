@@ -21,7 +21,7 @@ from typing import Any
 
 
 from . import open_form
-from .alias import ALIAS, NAME, NAME_END, is_alias, without
+from .alias import BRACKET, NAME, NAME_END, is_alias, without
 
 RULES_FILE = Path(__file__).resolve().parents[1] / "kits" / "문서대조" / "대조규칙.json"
 WEEKDAYS = "월화수목금토일"
@@ -37,7 +37,7 @@ _MONEY_PART = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|만|천)?")
 _MULT = {"": 1, "천": 1_000, "만": 10_000, "백만": 1_000_000, "천만": 10_000_000, "억": 100_000_000}
 _BARE = re.compile(r"\s*(\d[\d,]*(?:\.\d+)?)\s*")
 _MARK = re.compile(r"^[\s□■ㅇ○◦●∘·\-–※▶►◎◇◆❍]*(?:\(?\d+[.)]|\(?[가-하][.)]|\(\d+\)|\([가-하]\))?\s*")
-_PAREN = re.compile(rf"\([^)]*\)|(?!{ALIAS})\[[^]]*\]|<[^>]*>")  # 풀이 괄호 — 가명 [학생1]은 이름표라 둔다
+_PAREN = re.compile(rf"\([^)]*\)|(?!{BRACKET})\[[^]]*\]|<[^>]*>")  # 풀이 괄호 — 가명 [학생1]은 이름표라 둔다
 KINDS = ("날짜", "인원", "금액")
 
 
@@ -153,7 +153,7 @@ def read_facts(doc, rules: dict[str, Any]) -> tuple[list[Fact], list[dict[str, s
     names: list[dict[str, str]] = []
     money_head, count_head = re.compile(rules["금액머리"]), re.compile(rules["인원머리"])
     name_head, masked = re.compile(rules["이름칸머리"]), re.compile(rules["가린이름"])
-    title_pat = re.compile(rf"(?<![가-힣])({NAME})\s?(?:{rules['직함']})(?![가-힣])|(?:{rules['직함']})\s+({NAME_END})")
+    title_pat = re.compile(rf"(?<![가-힣])({NAME})\s?(?:{rules['직함']})(?![가-힣A-Z])|(?:{rules['직함']})\s+({NAME_END})")
     titles = set(rules["직함"].split("|"))
     year: int | None = None
     thousand = False
