@@ -180,3 +180,21 @@ def test_calc_basis():
     assert _calc("3,000원 × 20명 × 2회") == 120000
     assert _calc("10,000원×5명 + 20,000원") == 70000
     assert _calc("○○원 × ○○회") is None and _calc("일시불 50,000원") is None
+
+
+def test_aliases_survive_renewal(tmp_path):
+    """가명([교사1])도 사람으로 묻고, 숫자를 바꿀 때 가명의 번호는 건드리지 않는다."""
+    from form_kit.renew import _calc
+
+    doc = HwpxDocument.new(seed=0)
+    doc.add_paragraph("2026학년도 동아리 운영 계획")
+    doc.add_paragraph("담임 [교사1]은 [학생1], [학생12], 학생A와 1회 모인다. 담당 홍길동")
+    src = tmp_path / "작년.hwpx"
+    doc.save(src)
+    ask = {a["무엇"]: a for a in survey(src)["초안"]["물어볼것"]}
+    assert ask["사람"]["글"] == ["담당 홍길동", "담임 [교사1]"]
+    out = renew(src, {"바꾸기": [{"찾기": "1", "바꿀글": "2"}, {"찾기": "12", "바꿀글": "13"}], "확인본": False},
+                tmp_path / "올해.hwpx")
+    text = HwpxDocument.open(out["output"]).text.plain()
+    assert "담임 [교사1]은 [학생1], [학생12], 학생A와 2회 모인다." in text
+    assert _calc("[학생1] 4,000원 × 2회") == 8000

@@ -77,3 +77,29 @@ def test_cli(capsys):
     assert main(["compare", str(PLAN), str(RESULT)]) == 0
     assert json.loads(capsys.readouterr().out)["센것"]["어긋남"] == 5
     assert main(["compare", "없는.hwpx", str(RESULT)]) == 1
+
+
+def _people(path, names, teacher, fee):
+    doc = HwpxDocument.new(seed=0)
+    doc.add_paragraph(f"인솔: {teacher} 교사")
+    t = doc.add_table(len(names) + 1, 2)
+    for c, v in enumerate(["성명", "금액"]):
+        t.set_cell_text(0, c, v)
+    for r, n in enumerate(names, 1):
+        t.set_cell_text(r, 0, n)
+        t.set_cell_text(r, 1, fee.get(n, "5,000"))
+    doc.save(path)
+    return path
+
+
+def test_aliases_are_read_as_names(tmp_path):
+    """가명([학생1]·학생A)도 이름으로 맞춰 본다 — 가리지 않고 그대로 보이고, 번호만 다른 것을 오타로 보지 않는다."""
+    a = _people(tmp_path / "가.hwpx", ["[학생1]", "[학생2]", "학생A", "학생O"], "[교사1]", {})
+    b = _people(tmp_path / "나.hwpx", ["[학생1]", "[학생3]", "학생A", "학생O"], "[교사2]", {"[학생1]": "7,000"})
+    out = compare(a, b)
+    assert {(n.get("가"), n.get("나"), n["까닭"]) for n in out["이름"]} == {
+        ("[학생2]", None, "다른 문서에 없는 이름"), (None, "[학생3]", "다른 문서에 없는 이름"),
+        ("[교사1]", None, "다른 문서에 없는 이름"), (None, "[교사2]", "다른 문서에 없는 이름")}
+    # 가명이 행 이름표로 남아 누구의 금액이 다른지 짚는다. 가명의 번호는 숫자로 세지 않는다.
+    assert [(m["이름표"], m["가"], m["나"]) for m in out["어긋남"]] == [("[학생1] · 금액", ["5,000원"], ["7,000원"])]
+    assert out["한쪽에만"] == []
