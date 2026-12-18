@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from hwpx import HwpxDocument
+from hwpx.table_patch import apply_table_ops, table_summary
 from hwpx_automation.office.authoring.design import Profile, compose
 from hwpx_automation.office.authoring.design.marked import harvest_marked_profile
 
@@ -98,9 +99,17 @@ def make(plan: dict[str, Any], kit_dir: str | Path, output: str | Path,
     result = compose({"profile": profile.id, "blocks": blocks}, profile=profile, output_path=output)
     out = result.to_dict() | {"visualComplete": None}
     if out.get("ok"):
-        post = _finish(Path(output), grow, spread, pics) if (grow or spread or pics) else []
+        post = _finish(Path(output), grow, spread, pics, fit=_kit_option(kit_dir, "표열맞춤")) if (grow or spread or pics) else []
         out["warnings"] = list(out.get("warnings") or []) + pre_warnings + post
     return out
+
+
+def _kit_option(kit_dir: str | Path, name: str) -> bool:
+    """킷 폴더의 ``options.json``(없어도 된다)에 적은 선택. 견본을 수확해 만드는 profile.json과 따로 둔다."""
+    try:
+        return json.loads((Path(kit_dir) / "options.json").read_text(encoding="utf-8")).get(name) is True
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 _UNUSED = object()  # 사진이 그림 자리보다 적은 마지막 묶음의 남는 자리
@@ -191,7 +200,46 @@ def _flow_new_tables(doc: HwpxDocument, original: set[int] | None) -> tuple[int,
     return len(added), bool(current & original)
 
 
-def _finish(output: Path, grow: dict, spread: dict, pics: dict) -> list[str]:
+def _fit_columns(doc: HwpxDocument, grown: list[Any]) -> None:
+    """줄을 채운 표의 열 너비를 칸에 든 글 길이에 맞춘다. 표 폭은 그대로 두고 열끼리 나눠 갖는다.
+
+    견본의 열 너비는 글이 들어오기 전에 정한 것이라, 긴 글이 든 열이 좁으면 그 열만 줄이 많이 바뀐다.
+    킷이 ``options.json`` 에 ``"표열맞춤": true`` 로 밝힐 때만 한다 — 학교가 견본에서 정한 열 너비는 그대로 둔다.
+    나누는 셈은 python-hwpx의 ``autofit_columns``(가장 긴 칸 글의 폭, 한 열이 다 차지하지 않게 누그러뜨림)에
+    맡긴다 — 사본에서 셈한 너비를 읽어 이 문서의 표에 옮긴다.
+
+    보기 좋게 하는 손질일 뿐이라, 확실하지 않으면 하지 않고 견본 너비로 둔다(선생님이 할 일이 없어 알리지 않는다):
+    사본에서 옮겨 보아 표 폭이나 열 너비 합이 달라지는 표(좁은 표, 줄마다 열 경계가 다른 표), 상류가 맞추지
+    못하는 표(가로로 합친 칸뿐인 표), 사본의 표 번호가 본문 표 순서와 같다고 볼 수 없는 문서(머리말 안의 표,
+    표 안의 표, 표가 여러 구역에 나뉜 문서), 사본을 만들다 오류가 난 문서."""
+
+    body = doc.tables.all
+    spots = [i for i, t in enumerate(body) if t in grown]
+    if not spots:
+        return
+    try:
+        data = doc.to_bytes()
+        found = table_summary(data)
+        if not found or [(s["sectionPath"], s["tableIndex"]) for s in found] != [(found[0]["sectionPath"], i) for i in range(len(body))]:
+            return
+        ops = [{"op": "autofit_columns", "section_path": found[0]["sectionPath"], "table_index": i} for i in spots]
+        plan: list[tuple[Any, tuple[int, ...]]] = []
+        with HwpxDocument.open(apply_table_ops(data, ops, partial=True).data) as fitted:
+            for i in spots:
+                table, probe = body[i], fitted.tables.all[i]
+                old, new = table.column_widths, probe.column_widths
+                if len(new) != len(old) or new == old or sum(new) != sum(old):
+                    continue
+                probe.set_column_widths(new)  # 같은 일을 사본에서 먼저 해 본다 — 열이 너무 좁으면 표 폭이 늘어난다
+                if probe.width == table.width and probe.column_widths == new:
+                    plan.append((table, new))
+    except Exception:  # 사본에서 난 오류로 문서 만들기를 멈추지 않는다 — 이 문서는 아직 건드리지 않았다
+        return
+    for table, new in plan:
+        table.set_column_widths(new)
+
+
+def _finish(output: Path, grow: dict, spread: dict, pics: dict, *, fit: bool = False) -> list[str]:
     """조립된 문서를 다시 열어 줄·열을 늘리고 그림을 넣는다. 경고 목록을 돌려준다."""
 
     warnings: list[str] = []
@@ -200,14 +248,17 @@ def _finish(output: Path, grow: dict, spread: dict, pics: dict) -> list[str]:
         tables = doc.tables.all
         original = _cut_indices(output) if (grow or legacy) and tables else set()
         protected = [tables[i].element for i in original]
+        grown: list[Any] = []
         for i, job in grow.items():
-            warnings += _grow_rows(doc, i, *job, protected=protected)
+            warnings += _grow_rows(doc, i, *job, protected=protected, grown=grown)
         for i, job in spread.items():
             warnings += _spread_columns(doc, i, *job)
         for i, job in pics.items():
             warnings += _place_pictures(doc, i, *job)
         # 남은 표시가 있으면(행이 아닌 곳에 둔 칸) 비워서 내보낸다 — 표시 글자가 문서에 남지 않게.
         doc.text.replace(re.compile(f"{_MARK}[^{_MARK}]*{_MARK}"), "", everywhere=True)
+        if fit:
+            _fit_columns(doc, grown)  # 쪽 넘침을 보기 전에 맞춘다 — 열 너비가 줄 수를 바꾼다
         # 줄이 늘어 쪽보다 길어진 표는 한/글이 아래를 잘라 그린다 — 쪽을 넘어 흐르게 고친다(필요한 표만).
         flowed, still_cut = _flow_new_tables(doc, original if legacy else None)
         if flowed:
@@ -230,8 +281,8 @@ def _find(doc: HwpxDocument, tag: str) -> tuple[Any, int, int] | None:
 
 
 def _grow_rows(doc: HwpxDocument, i: int, role: str, row_slots: list[str], rows: list[dict[str, Any]],
-               values: dict[str, str], *, protected: list[Any]) -> list[str]:
-    """표시된 행을 찾아 계획의 행 수만큼 늘리고 값을 넣는다. 경고 목록을 돌려준다."""
+               values: dict[str, str], *, protected: list[Any], grown: list[Any]) -> list[str]:
+    """표시된 행을 찾아 계획의 행 수만큼 늘리고 값을 넣는다. 경고 목록을 돌려준다. 값을 넣은 표는 *grown* 에 적는다."""
 
     tag = f"{_MARK}{i}."
     hit = _find(doc, tag)
@@ -250,6 +301,7 @@ def _grow_rows(doc: HwpxDocument, i: int, role: str, row_slots: list[str], rows:
     if not rows:
         table.delete_rows([r])
         return warnings
+    grown.append(table)
     if len(rows) > 1:
         table.insert_rows(r, len(rows) - 1, copy_content=True)
     for k, row in enumerate(rows):

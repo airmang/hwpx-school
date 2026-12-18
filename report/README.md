@@ -19,5 +19,6 @@
   표 폭은 그대로다.
 - `kits/standard` — 합성 씨앗 킷. `견본.hwpx`는 `scripts/씨앗_견본.py`가 python-hwpx 기본 템플릿에서
   만든다. 다시 만든 뒤 `uv run python -m report_kit register kits/standard/견본.hwpx kits/standard`.
+- 킷 폴더에 `options.json`을 두고 `{"표열맞춤": true}`라고 적으면 줄을 채운 표의 열을 글 길이에 맞춰 다시 나눈다. 표 폭이 달라지거나 맞출 수 없는 표는 견본 너비 그대로 둔다. 씨앗 킷은 켜 두었고, 적지 않은 킷은 견본의 열 너비를 지킨다.
 - 학교·교육청 견본은 사용자 로컬 킷 폴더에 둔다. 절차는 `skills/report/SKILL.md`.
 - 테스트: `uv run pytest -q` (한컴 렌더는 `-m hancom`). 씨앗 견본은 다시 만들면 바이트가 같아야 한다.
