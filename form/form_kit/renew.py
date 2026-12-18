@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from . import open_form
+from .alias import ALIAS, NOT_ALIAS_NO, without
 
 WEEKDAYS = "월화수목금토일"
 # 2027. 3. 15.(월) · 2027.3.15(월) · 2027년 3월 15일(월요일) · 해 없는 3. 25.(목) · 3월 25일(목)
@@ -44,7 +45,7 @@ SCHOOL_YEAR = re.compile(r"(?<!\d)(?P<y>(?:19|20)\d{2})\s*학년도")
 DOC_NO = re.compile(r"(?P<who>[가-힣A-Za-z]{2,}(?:과|부|팀|실|교|원|청|센터)?)-(?P<no>\d{2,6})")
 ROUND = re.compile(r"제\s*(?P<n>\d{1,3})\s*회")
 NTH_YEAR = re.compile(r"(?P<n>\d{1,2})\s*년\s*차")
-PERSON = re.compile(r"(?P<role>교장|교감|행정실장|(?:\d학년)?[가-힣]{0,4}부장|담당|담임|팀장)\s+(?P<name>[가-힣○]{2,4})(?![가-힣])")
+PERSON = re.compile(r"(?P<role>교장|교감|행정실장|(?:\d학년)?[가-힣]{0,4}부장|담당|담임|팀장)\s+(?P<name>" + ALIAS + r"|[가-힣○]{2,4}(?![가-힣]))")
 ROLE_WORDS = {"교장", "교감", "부장", "담당", "담임", "교사", "위원", "위원장", "부위원장", "팀장", "실장", "주무관"}
 ADD = ""  # 바꾸는 동안 잠시 쓰는 표(글에 나올 일이 없는 사용자 영역 글자)
 END = ""
@@ -334,11 +335,11 @@ _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, as
 
 def _calc(basis: str) -> int | None:
     """'4,000원 × 150명 × 2회' → 1200000. 곱셈·덧셈 기호가 없거나 숫자가 아닌 것이 섞이면(○○원) None."""
+    basis = without(re.sub(r"\([^)]*[가-힣][^)]*\)", "", basis))  # (식비) 같은 풀이 괄호와 가명(번호·글자를 셈에 넣지 않게)
     if "○" in basis or not re.search(r"[×xX*✕]|\+", basis):
         return None
     s = re.sub(r"(?<=\d),(?=\d{3})", "", basis)
     s = re.sub(r"[×xX✕]", "*", s)
-    s = re.sub(r"\([^)]*[가-힣][^)]*\)", "", s)  # (식비) 같은 풀이 괄호
     s = re.sub(r"[^\d.+\-*/()]", " ", s)
     s = re.sub(r"(?<=\d)\s+(?=\d)", "*", s.strip())
     try:
@@ -503,7 +504,9 @@ def _apply(doc: Any, rules: list[dict[str, Any]]) -> tuple[list[dict[str, Any]],
                 n = doc.text.replace(find, repl, regex=True, everywhere=True)
             else:
                 # 숫자로 시작·끝나는 말은 더 긴 숫자의 한 조각을 바꾸지 않는다('3. 8.(월)'이 '13. 8.'에 걸리지 않게).
-                pat = (r"(?<![\d.])" if find[0].isdigit() else "") + re.escape(find) + (r"(?!\d)" if find[-1].isdigit() else "")
+                # 가명의 번호([학생1]의 1)와 더 긴 글자 가명(교사A가 교사AA에)도 바꾸지 않는다.
+                end = r"(?!\d)" if find[-1].isdigit() else r"(?![A-Za-z])" if find[-1].isascii() and find[-1].isalpha() else ""
+                pat = (r"(?<![\d.])" + NOT_ALIAS_NO if find[0].isdigit() else "") + re.escape(find) + end
                 n = doc.text.replace(pat, mark, regex=True, everywhere=True)
                 if n:
                     marks.append((mark, repl))

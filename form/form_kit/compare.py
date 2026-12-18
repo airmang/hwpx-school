@@ -21,6 +21,7 @@ from typing import Any
 
 
 from . import open_form
+from .alias import BRACKET, NAME, NAME_END, is_alias, without
 
 RULES_FILE = Path(__file__).resolve().parents[1] / "kits" / "문서대조" / "대조규칙.json"
 WEEKDAYS = "월화수목금토일"
@@ -36,7 +37,7 @@ _MONEY_PART = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|만|천)?")
 _MULT = {"": 1, "천": 1_000, "만": 10_000, "백만": 1_000_000, "천만": 10_000_000, "억": 100_000_000}
 _BARE = re.compile(r"\s*(\d[\d,]*(?:\.\d+)?)\s*")
 _MARK = re.compile(r"^[\s□■ㅇ○◦●∘·\-–※▶►◎◇◆❍]*(?:\(?\d+[.)]|\(?[가-하][.)]|\(\d+\)|\([가-하]\))?\s*")
-_PAREN = re.compile(r"\([^)]*\)|\[[^]]*\]|<[^>]*>")
+_PAREN = re.compile(rf"\([^)]*\)|(?!{BRACKET})\[[^]]*\]|<[^>]*>")  # 풀이 괄호 — 가명 [학생1]은 이름표라 둔다
 KINDS = ("날짜", "인원", "금액")
 
 
@@ -143,7 +144,7 @@ def _snip(text: str, a: int, b: int, pad: int = 16) -> str:
 
 
 def _has_digit(s: str) -> bool:
-    return bool(re.search(r"\d", s))
+    return bool(re.search(r"\d", without(s)))
 
 
 def read_facts(doc, rules: dict[str, Any]) -> tuple[list[Fact], list[dict[str, str]]]:
@@ -152,7 +153,7 @@ def read_facts(doc, rules: dict[str, Any]) -> tuple[list[Fact], list[dict[str, s
     names: list[dict[str, str]] = []
     money_head, count_head = re.compile(rules["금액머리"]), re.compile(rules["인원머리"])
     name_head, masked = re.compile(rules["이름칸머리"]), re.compile(rules["가린이름"])
-    title_pat = re.compile(rf"(?<![가-힣])([가-힣]{{2,4}})\s?(?:{rules['직함']})(?![가-힣])|(?:{rules['직함']})\s+([가-힣]{{2,4}})(?![가-힣])")
+    title_pat = re.compile(rf"(?<![가-힣])({NAME})\s?(?:{rules['직함']})(?![가-힣A-Z])|(?:{rules['직함']})\s+({NAME_END})")
     titles = set(rules["직함"].split("|"))
     year: int | None = None
     thousand = False
@@ -175,7 +176,7 @@ def read_facts(doc, rules: dict[str, Any]) -> tuple[list[Fact], list[dict[str, s
                 facts.append(Fact(kind, v, canon, shown, "본문", _snip(text, a, b)))
             for m in title_pat.finditer(text):
                 n = m.group(1) or m.group(2)
-                if n and n not in titles and not masked.search(n):
+                if n and n not in titles and (is_alias(n) or not masked.search(n)):
                     names.append({"이름": n, "자리": "본문", "앞뒤": m.group(0)})
         for table in place.paragraph.tables:
             ti += 1
@@ -202,7 +203,7 @@ def read_facts(doc, rules: dict[str, Any]) -> tuple[list[Fact], list[dict[str, s
                     where = f"{ti}번째 표 {r + 1}행"
                     for kind, v, a, b in found:
                         facts.append(Fact(kind, v, canon, shown, where, _snip(cell, a, b)))
-                    if header and name_head.search(sq) and re.fullmatch(r"[가-힣]{2,4}", cell) and not masked.search(cell):
+                    if header and name_head.search(sq) and re.fullmatch(NAME, cell) and (is_alias(cell) or not masked.search(cell)):
                         names.append({"이름": cell, "자리": f"{ti}번째 표 '{head}' 칸 {r + 1}행", "앞뒤": ""})
             thousand = False
     return facts, names
@@ -223,6 +224,8 @@ def show(kind: str, v: Any) -> str:
 
 
 def _mask(name: str) -> str:
+    if is_alias(name):  # 가명은 실명이 아니라 그대로 보인다
+        return name
     return name[0] + "○" * (len(name) - 1)
 
 
@@ -281,7 +284,7 @@ def compare_names(na: list[dict[str, str]], nb: list[dict[str, str]], show_names
         x = n["이름"]
         for m in nb:
             y = m["이름"]
-            if x in sb or y in sa or (x, y) in paired or len(x) != len(y):
+            if x in sb or y in sa or (x, y) in paired or len(x) != len(y) or is_alias(x) or is_alias(y):
                 continue
             diff = [i for i, (p, q) in enumerate(zip(x, y)) if p != q]
             if len(diff) == 1:

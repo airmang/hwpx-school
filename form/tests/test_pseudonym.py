@@ -114,3 +114,14 @@ def test_output_folder_gets_safe_name(tmp_path):
     (tmp_path / "out").mkdir()
     out = pseudonymize(src, tmp_path / "out")
     assert Path(out["output"]) == tmp_path / "out" / "학생A_가명.hwpx"
+
+
+def test_assigned_name_aliases_fit_the_one_alias_shape():
+    """pseudonymize가 이름에 붙이는 가명(역할 + A…)은 alias.py가 정한 꼴이어야 compare·renew가 이름으로 읽는다."""
+    from form_kit.alias import is_alias
+    from form_kit.pseudonym import _letters, load_rules
+
+    rules = load_rules()
+    for role in [rules["기본역할"], *(r["가명"] for r in rules["역할"])]:
+        assert is_alias(role + _letters(0)) and is_alias(role + _letters(702))
+    assert is_alias("[학생이름1]") and not is_alias("피해학생A") and not is_alias("[붙임1]") and not is_alias("[홍길동1]")
