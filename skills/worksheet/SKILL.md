@@ -9,7 +9,7 @@ description: 학교 양식 그대로의 학습지(hwpx·docx)를 마크다운 �
 > hwpx-school MCP 도구(`check_setup`·`exam_build` 등)가 보이면 아래 `uv run` 명령 대신 도구를 쓴다(§2 표). 명령은 도구가 없는 개발 환경용이다.
 
 
-엔진과 문법의 정본은 hwpx-school `worksheet/`다. **작업 전에 그 안의 `SKILL.md`와 `references/블록-문법.md`를 읽는다.**
+엔진과 문법의 정본은 hwpx-school `worksheet/`다. **작업 전에 그 안의 `SKILL.md`와 `references/블록-문법.md`를 읽는다.** 엔진 폴더를 읽을 수 없는 환경(도구만 보이는 앱)이면 이 스킬 폴더의 `references/블록-문법.md`를 읽는다(앱이 넣어 준다).
 
 ## 킷 — 학교 킷은 저장소 밖
 
