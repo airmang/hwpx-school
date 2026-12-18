@@ -66,21 +66,28 @@ def test_rows_grow_the_marked_table_row(tmp_path: Path) -> None:
 
 
 def test_columns_follow_the_text_they_hold(tmp_path: Path) -> None:
-    """견본의 열 너비는 글이 들어오기 전 것이다 — 긴 글이 든 열이 넓어지고, 표 폭은 그대로다."""
+    """견본의 열 너비는 글이 들어오기 전 것이다 — 킷이 밝히면 긴 글이 든 열이 넓어지고, 표 폭은 그대로다."""
+    import shutil
+
     from hwpx import HwpxDocument
 
-    def widths(rows: list[dict[str, str]]) -> tuple[int, ...]:
+    def widths(rows: list[dict[str, str]], kit: Path = STANDARD) -> tuple[int, tuple[int, ...]]:
         out = tmp_path / f"w{len(list(tmp_path.iterdir()))}.hwpx"
-        assert report_kit.make({"blocks": [{"role": "일정표", "rows": rows}]}, STANDARD, out)["ok"]
+        assert report_kit.make({"blocks": [{"role": "일정표", "rows": rows}]}, kit, out)["ok"]
         with HwpxDocument.open(out) as doc:
-            assert doc.tables.all[0].width == sum(doc.tables.all[0].column_widths)
-            return doc.tables.all[0].column_widths
+            return doc.tables.all[0].width, doc.tables.all[0].column_widths
 
-    when, what, who = widths([{"시기": "3월", "내용": "교과 협의회별 공개 수업과 사후 협의회 운영", "담당": "교무"}])
-    assert what > when and what > who
-    long_who = widths([{"시기": "3월", "내용": "안내", "담당": "교무기획부 수업혁신 담당 교사와 각 교과 협의회장"}])
-    assert long_who[2] > long_who[1] and sum(long_who) == when + what + who
-    assert widths([]) == widths([])  # 줄이 없는 표는 견본 그대로
+    width, seed = widths([])  # 줄이 없는 표는 견본 그대로(3:10:3)
+    assert seed[1] > 3 * seed[0] and abs(seed[0] - seed[2]) <= 1
+    long_who = [{"시기": "3월", "내용": "안내", "담당": "교무기획부 수업혁신 담당 교사와 각 교과 협의회장"}]
+    fitted_width, fitted = widths(long_who)
+    assert fitted[2] > fitted[1] and fitted[2] > seed[2]  # 긴 글이 든 담당 열이 가장 넓다
+    assert fitted_width == width and sum(fitted) == sum(seed)
+
+    plain = tmp_path / "학교견본"  # 밝히지 않은 킷(학교가 등록한 견본)은 열 너비를 지킨다
+    shutil.copytree(STANDARD, plain)
+    (plain / "options.json").unlink()
+    assert widths(long_who, plain) == (width, seed)
 
 
 def test_rows_report_blank_cells_and_wrong_total(tmp_path: Path) -> None:
