@@ -6,7 +6,7 @@
 (`hwpx-school-plugin.zip`). [Releases](https://github.com/airmang/hwpx-school/releases) 페이지 맨 위에서도 받을 수 있습니다.
 
 1. Claude 앱 왼쪽 메뉴의 **Customize → Plugins**에서 **업로드**를 누르고 `hwpx-school-plugin.zip`을 고릅니다. **설치**를 누릅니다.
-2. 새 대화를 열고 이렇게 적습니다: **hwpx-school 준비 확인해줘**
+2. **Cowork**나 **Code** 탭에서 새 대화를 열고 이렇게 적습니다: **hwpx-school 준비 확인해줘**
    처음 한 번은 필요한 프로그램을 스스로 받느라 몇 분 걸립니다. "준비가 끝났습니다"라고 답하면 끝입니다.
 
 따로 설치할 프로그램은 없습니다. 플러그인이 처음 켜질 때 필요한 준비 프로그램(uv)을 알아서 받습니다.
@@ -47,7 +47,7 @@ Claude 앱의 **Customize → Plugins → Add marketplace**에 `airmang/hwpx-sch
    - `claude` 명령이 없을 때(Claude 앱 안의 Code 탭·Cowork는 `claude`가 PATH에 없다): 명령으로 등록하지 않는다.
      선생님께 한 동작만 부탁한다 — "Claude 앱 왼쪽 메뉴 **Customize → Plugins → Add marketplace**를 누르고
      `airmang/hwpx-school`을 적은 뒤, 목록에 나온 hwpx-school의 **설치**를 눌러 주세요."
-     (zip 파일이 있으면 같은 화면의 **업로드**로 올려도 된다.) 그다음 새 대화에서 "hwpx-school 준비 확인해줘".
+     (zip 파일이 있으면 같은 화면의 **업로드**로 올려도 된다.) 그다음 Cowork나 Code 탭의 새 대화에서 "hwpx-school 준비 확인해줘".
    - Codex·Antigravity 등 MCP와 스킬을 읽는 다른 에이전트: 저장소를 사용자 홈의 `hwpx-school-app/`에 받고
      (`git clone https://github.com/airmang/hwpx-school ~/hwpx-school-app`), MCP 서버를 등록한다 —
      명령 `<받은 자리>/mcp/launch`(Windows는 `<받은 자리>\mcp\launch.cmd`, 인자 없음, uv가 없으면 스스로 받는다),

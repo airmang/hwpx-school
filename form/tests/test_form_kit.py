@@ -124,6 +124,18 @@ def test_letter_body_keeps_line_breaks_and_school_name_everywhere(tmp_path):
     assert "자 르 는 선" not in plain and "문항" not in plain
 
 
+@pytest.mark.parametrize("greeting", ["학부모님 안녕하십니까? 봄을 맞아 체험학습을 안내드립니다.",
+                                      "학부모님, 안녕하십니까. 봄을 맞아 체험학습을 안내드립니다.",
+                                      "봄을 맞아 체험학습을 안내드립니다."])
+def test_letter_greeting_is_printed_once(greeting, tmp_path):
+    """서식에 '학부모님 안녕하십니까?'가 이미 있다 — 인사말 값이 같은 인사로 시작해도 인쇄물에는 한 번만 나온다."""
+    out = fill({"서식": "가정통신문", "값": {"제목": "현장체험학습 안내", "인사말": greeting}},
+               KITS / "가정통신문", tmp_path / "g.hwpx")
+    text = HwpxDocument.open(str(tmp_path / "g.hwpx")).text.plain()
+    assert "인사말" in out["채움"]
+    assert text.count("안녕하십니까") == 1 and "학부모님 안녕하십니까?\n봄을 맞아 체험학습을 안내드립니다." in text
+
+
 def test_real_minutes_fills_item_table_and_asks_for_ledger_form(tmp_path):
     """실제 학교 회의록 서식 — 항목 표 오른쪽 칸을 채우고, 조치대장은 견본이 없어 학교 양식을 달라고 한다."""
     kit = KITS / "회의록"
