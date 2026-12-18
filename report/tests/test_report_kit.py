@@ -65,7 +65,7 @@ def test_rows_grow_the_marked_table_row(tmp_path: Path) -> None:
     assert "{{" not in section and "\ue000" not in section
 
 
-def test_columns_follow_the_text_they_hold(tmp_path: Path) -> None:
+def test_columns_follow_the_text_they_hold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """견본의 열 너비는 글이 들어오기 전 것이다 — 킷이 밝히면 긴 글이 든 열이 넓어지고, 표 폭은 그대로다."""
     import shutil
 
@@ -83,6 +83,13 @@ def test_columns_follow_the_text_they_hold(tmp_path: Path) -> None:
     fitted_width, fitted = widths(long_who)
     assert fitted[2] > fitted[1] and fitted[2] > seed[2]  # 긴 글이 든 담당 열이 가장 넓다
     assert fitted_width == width and sum(fitted) == sum(seed)
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("사본에서 난 오류")
+
+    monkeypatch.setattr(report_kit, "apply_table_ops", broken)  # 맞추다 오류가 나도 문서는 견본 너비로 만들어진다
+    assert widths(long_who) == (width, seed)
+    monkeypatch.undo()
 
     plain = tmp_path / "학교견본"  # 밝히지 않은 킷(학교가 등록한 견본)은 열 너비를 지킨다
     shutil.copytree(STANDARD, plain)
