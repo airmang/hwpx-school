@@ -9,14 +9,17 @@ from pathlib import Path
 
 from hwpx_automation.office.compact import LocalChat, LocalTask
 
+if __package__:
+    from .endpoint import endpoint
+else:
+    from endpoint import endpoint
+
 ROOT = Path(__file__).resolve().parent
 DEMO = ROOT / "examples"
 OFF = "모델 없이 직접 입력"
 MODEL_KEYS = {
-    OFF: None, "자동 설정  ·  로컬 모델": "auto", "Mistral 5 Nano Ultra": "mistral",
-    "Mistral  ·  추가 추론": "mistral-low",
+    OFF: None, "자동 설정  ·  로컬 모델": "auto",
     "Gemma 4 E2B  ·  CPU": "e2b", "Gemma 4 E4B  ·  CPU": "e4b",
-    "Qwen4  ·  이전 설정": "qwen4",
 }
 EVENT = "음악회 진행표"
 REVISE = "기존 진행표의 장소 변경"
@@ -147,9 +150,7 @@ def inputs(mode, memo, sheets, *, include_rows=False, selected=()):
 def evaluate(job, mode, memo, sheets, *, include_rows=False, selected=(), mapping=None):
     data, tables = inputs(mode, memo, sheets, include_rows=include_rows, selected=selected)
     if mode == "auto":
-        model = LocalChat.auto()
-    elif mode == "mistral-low":
-        model = LocalChat.preset("mistral", reasoning_effort="low")
+        model = LocalChat.auto(**endpoint())
     else:
         model = LocalChat.preset(mode) if mode else None
     return job.propose(data, model=model,
@@ -609,7 +610,7 @@ class Writer:
         if self.changes and not self.ask("오른쪽에서 수정한 내용을 지우고 왼쪽 입력으로 새 초안을 만들까요?"):
             return
         if MODEL_KEYS[self.mode.get()] == "auto" and not self.ask(
-            "실행 중인 Strata 또는 설치된 Ollama 모델을 자동 선택합니다. 처음에는 연습 문서로 "
+            "실행 중인 OpenAI 호환 서버 또는 설치된 Ollama 모델을 자동 선택합니다. 처음에는 연습 문서로 "
             "시험하며 잠시 걸립니다. 선택된 로컬 모델에 메모와 열 이름을 보내시겠습니까?"
         ):
             return

@@ -41,7 +41,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--school", action="store_true", help="가정통신문 예제를 선택합니다.")
     parser.add_argument(
-        "--model", choices=("mistral", "e2b", "e4b"), help="생략하면 확인한 값을 직접 넣습니다."
+        "--model", choices=("e2b", "e4b"), help="생략하면 확인한 값을 직접 넣습니다."
     )
     parser.add_argument("--output", type=Path, help="검토를 마친 뒤 새로 만들 HWPX 경로입니다.")
     args = parser.parse_args()

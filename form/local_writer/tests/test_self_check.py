@@ -50,9 +50,9 @@ def test_absent_model_is_not_reported_as_a_correct_hold(tmp_path, capsys, monkey
         raise Stop("MODEL_UNAVAILABLE", "없음")
 
     monkeypatch.setattr(cli.LocalChat, "__call__", unavailable)
-    assert cli.main(["check", "--model", "strata", "--json"]) == 2
+    assert cli.main(["check", "--model", "e4b", "--json"]) == 2
     report = json.loads(capsys.readouterr().out)
-    assert report["error"] == "없음" and not report["passed"] and not report["cpuOnly"]
+    assert report["error"] == "없음" and not report["passed"] and report["cpuOnly"] is True
     assert len(report["cases"]) == 3
     assert list(tmp_path.iterdir()) == [tmp_path / "keep.hwpx"]
 

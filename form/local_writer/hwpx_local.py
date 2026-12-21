@@ -14,10 +14,14 @@ if __name__ == "__main__":
 
 from hwpx_automation.office.compact import LocalChat, LocalTask, read_outline
 
+if __package__:
+    from .endpoint import endpoint
+else:
+    from endpoint import endpoint
+
 ROOT = Path(__file__).resolve().parent
 DEMO = ROOT / "examples"
 PRESETS = {key: LocalChat.preset(key) for key in LocalChat.presets()}
-PRESETS["strata"] = PRESETS["mistral"]
 MEMOS = {key: model.profiles[0] for key, model in PRESETS.items()}
 HEADERS = {key: model.profiles[1] for key, model in PRESETS.items()}
 MODELS = {key: (model.model, model.api) for key, model in PRESETS.items()}
@@ -227,7 +231,7 @@ def choose_headers(job, data, tables, confirm):
 def main(argv=None, *, confirm=input):
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--list-models"]:
-        show([{"model": m.model, "api": m.api} for m in LocalChat.discover()])
+        show([{"model": m.model, "api": m.api} for m in LocalChat.discover(**endpoint())])
         return 0
     if "--window" in argv and "--" not in argv and argv[:1] != ["check"]:
         window = argparse.ArgumentParser(prog="hwpx-local --window")
@@ -247,7 +251,7 @@ def main(argv=None, *, confirm=input):
             from runpy import run_path
             run = run_path(str(ROOT / "check_local.py"))["run"]
         return run(argv[1:], MODELS, MEMOS, HEADERS)
-    parser = argparse.ArgumentParser(description=__doc__, epilog="이 PC의 Mistral은 --model mistral, 문서 작성 창은 hwpx-local --window, 기기 점검은 hwpx-local check --help")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="문서 작성 창은 hwpx-local --window, 기기 점검은 hwpx-local check --help")
     parser.add_argument("--task", type=Path, help="양식·칸·표 정의 JSON")
     parser.add_argument("--schema", action="store_true", help="이 양식에서 쓸 수 있는 칸과 필수 열 확인")
     parser.add_argument("--outline", type=Path, help="기존 HWPX의 문단·셀 ID를 로컬에서 확인")
@@ -258,11 +262,10 @@ def main(argv=None, *, confirm=input):
     group.add_argument("--data", type=Path, help="values와 tables가 들어 있는 JSON")
     parser.add_argument("--select", action="append", metavar="일반칸", help="메모에서 채울 일반 칸 이름만 하나씩 지정합니다. 지정한 칸은 모두 필수입니다")
     parser.add_argument("--rows", action="append", default=[], metavar="표이름=파일.csv", help="구조화한 명단")
-    parser.add_argument("--model", choices=("off", "auto", *MODELS), default="off", help="직접 선택할 때만 모델을 호출합니다. strata는 mistral의 별칭입니다")
+    parser.add_argument("--model", choices=("off", "auto", *MODELS), default="off", help="직접 선택할 때만 모델을 호출합니다. auto는 실행 중인 로컬 서버에서 모델을 찾습니다")
     parser.add_argument("--model-id", help="--model auto에서 사용할 정확한 이름. --list-models로 확인")
     parser.add_argument("--refresh", action="store_true", help="자동 설정을 다시 측정합니다")
     parser.add_argument("--profile", choices=["lite", "standard", "compare"])
-    parser.add_argument("--effort", choices=["low"], help="Mistral의 짧은 추가 추론을 켭니다")
     parser.add_argument("--thinking", action="store_true", help="지원하는 로컬 모델에서 답변 전 연산을 허용합니다. 대기 시간이 늘어날 수 있습니다.")
     parser.add_argument("--pair-columns", action="store_true", help="모르는 열을 직접 연결합니다. 모델 사용 안 함")
     parser.add_argument("--mapping", type=Path, help="검토했던 헤더 연결 JSON")
@@ -278,8 +281,6 @@ def main(argv=None, *, confirm=input):
             raise ValueError("--model-id와 --refresh는 --model auto에서만 사용합니다.")
         if args.model == "auto" and args.thinking:
             raise ValueError("자동 설정에서는 --thinking을 사용하지 않습니다.")
-        if args.effort and args.model not in ("mistral", "strata"):
-            raise ValueError("--effort low는 --model mistral과 함께 지정하세요.")
         if args.save_columns:
             path = args.save_columns
             if (path.suffix.lower() != ".html" or path.exists() or path.is_symlink() or not path.parent.is_dir()):
@@ -311,18 +312,17 @@ def main(argv=None, *, confirm=input):
             raise ValueError("--thinking에는 --model로 로컬 모델을 선택해야 합니다.")
         model = None
         if args.model == "auto":
-            model = LocalChat.auto(args.model_id, refresh=args.refresh)
+            model = LocalChat.auto(args.model_id, refresh=args.refresh, **endpoint())
             print("선택한 모델", model.model, "메모", model.profiles[0], "열", model.profiles[1],
                   model.calibration, file=sys.stderr)
         elif args.model != "off":
-            key = "mistral" if args.model == "strata" else args.model
-            model = LocalChat.preset(key, thinking=args.thinking, reasoning_effort=args.effort)
+            model = LocalChat.preset(args.model, thinking=args.thinking)
         memo_profile, header = model.profiles if model else ("standard", "standard")
         profile = args.profile or (memo_profile if args.memo is not None or args.memo_file is not None else header)
         tables = None
         if args.memo is not None or args.memo_file is not None:
             if model is None:
-                raise ValueError("자유 문장을 해석하려면 --model mistral, e2b, e4b 또는 qwen4를 지정하세요.")
+                raise ValueError("자유 문장을 해석하려면 --model auto, e2b 또는 e4b를 지정하세요.")
             data = args.memo if args.memo is not None else args.memo_file.read_text(encoding="utf-8-sig")
         elif args.fields:
             parser_for_fields = job.tsv_fields if args.fields.suffix.lower() == ".tsv" else job.read_fields
