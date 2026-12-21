@@ -226,6 +226,9 @@ def choose_headers(job, data, tables, confirm):
 
 def main(argv=None, *, confirm=input):
     argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--list-models"]:
+        show([{"model": m.model, "api": m.api} for m in LocalChat.discover()])
+        return 0
     if "--window" in argv and "--" not in argv and argv[:1] != ["check"]:
         window = argparse.ArgumentParser(prog="hwpx-local --window")
         window.add_argument("--window", action="store_true")
@@ -255,7 +258,9 @@ def main(argv=None, *, confirm=input):
     group.add_argument("--data", type=Path, help="values와 tables가 들어 있는 JSON")
     parser.add_argument("--select", action="append", metavar="일반칸", help="메모에서 채울 일반 칸 이름만 하나씩 지정합니다. 지정한 칸은 모두 필수입니다")
     parser.add_argument("--rows", action="append", default=[], metavar="표이름=파일.csv", help="구조화한 명단")
-    parser.add_argument("--model", choices=("off", *MODELS), default="off", help="직접 선택할 때만 모델을 호출합니다. strata는 mistral의 별칭입니다")
+    parser.add_argument("--model", choices=("off", "auto", *MODELS), default="off", help="직접 선택할 때만 모델을 호출합니다. strata는 mistral의 별칭입니다")
+    parser.add_argument("--model-id", help="--model auto에서 사용할 정확한 이름. --list-models로 확인")
+    parser.add_argument("--refresh", action="store_true", help="자동 설정을 다시 측정합니다")
     parser.add_argument("--profile", choices=["lite", "standard", "compare"])
     parser.add_argument("--effort", choices=["low"], help="Mistral의 짧은 추가 추론을 켭니다")
     parser.add_argument("--thinking", action="store_true", help="지원하는 로컬 모델에서 답변 전 연산을 허용합니다. 대기 시간이 늘어날 수 있습니다.")
@@ -269,6 +274,10 @@ def main(argv=None, *, confirm=input):
     args = parser.parse_args(argv)
     os.environ.setdefault("HWPX_AUTOMATION_WORKSPACE_ROOTS", os.pathsep.join([str(Path.cwd()), str(ROOT)]))
     try:
+        if (args.model_id is not None or args.refresh) and args.model != "auto":
+            raise ValueError("--model-id와 --refresh는 --model auto에서만 사용합니다.")
+        if args.model == "auto" and args.thinking:
+            raise ValueError("자동 설정에서는 --thinking을 사용하지 않습니다.")
         if args.effort and args.model not in ("mistral", "strata"):
             raise ValueError("--effort low는 --model mistral과 함께 지정하세요.")
         if args.save_columns:
@@ -301,11 +310,15 @@ def main(argv=None, *, confirm=input):
         if args.thinking and args.model == "off":
             raise ValueError("--thinking에는 --model로 로컬 모델을 선택해야 합니다.")
         model = None
-        if args.model != "off":
+        if args.model == "auto":
+            model = LocalChat.auto(args.model_id, refresh=args.refresh)
+            print("선택한 모델", model.model, "메모", model.profiles[0], "열", model.profiles[1],
+                  model.calibration, file=sys.stderr)
+        elif args.model != "off":
             key = "mistral" if args.model == "strata" else args.model
             model = LocalChat.preset(key, thinking=args.thinking, reasoning_effort=args.effort)
-        defaults = MEMOS if args.memo is not None or args.memo_file is not None else HEADERS
-        profile = args.profile or defaults.get(args.model, "standard")
+        memo_profile, header = model.profiles if model else ("standard", "standard")
+        profile = args.profile or (memo_profile if args.memo is not None or args.memo_file is not None else header)
         tables = None
         if args.memo is not None or args.memo_file is not None:
             if model is None:
@@ -344,7 +357,7 @@ def main(argv=None, *, confirm=input):
             mapping = choose_headers(job, data, tables, confirm)
         plan = job.propose(
             data, tables=tables, model=model, profile=profile, mapping=mapping,
-            header_profile=args.profile or HEADERS.get(args.model, "standard"), selected_fields=args.select,
+            header_profile=args.profile or header, selected_fields=args.select,
         )
         view = plan.preview()
         if args.save_columns:
@@ -357,6 +370,8 @@ def main(argv=None, *, confirm=input):
             print("연결 화면을 브라우저에서 여세요. 확인 후 받은 JSON을 같은 자료에 --mapping으로 적용하세요.")
             return 0
         show(view)
+        if view.get("autoWarning"):
+            print(view["autoWarning"], file=sys.stderr)
         if not plan.ok:
             if not args.pair_columns and isinstance(data, dict) and view["error"]["code"] in (
                     "INVALID_TARGET", "UNRESOLVED", "COLLISION", "UNVERIFIED", "MAPPING_CHANGED"):

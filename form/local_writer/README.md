@@ -37,3 +37,18 @@ python local_writer/hwpx_local.py --model e4b --memo-file local_writer/examples/
 ```
 
 메모 전문과 열 이름은 모델에 전달될 수 있습니다. 민감한 자료는 넣지 마세요. 명단을 별도로 주면 셀 값은 프로그램이 직접 복사합니다. 열 이름이 다르면 **열 연결**에서 사람이 대응 관계를 지정할 수 있습니다. 사람이 확인한 연결표를 재사용하더라도 자료의 단위와 의미가 그대로인지 확인하세요.
+
+## 설치된 모델을 자동으로 설정하려면
+
+창에서 **자동 설정 · 로컬 모델**을 선택하거나 아래 명령을 실행하세요. 기본값은 모델 없이 직접 입력입니다.
+
+```bash
+python local_writer/hwpx_local.py --list-models
+python local_writer/hwpx_local.py check --model auto --json
+python local_writer/hwpx_local.py --model auto --memo-file local_writer/examples/memo.txt --rows 순서=local_writer/examples/program.csv
+python local_writer/hwpx_local.py check --model auto --model-id gemma4:e4b --refresh --json
+```
+
+자동 선택은 실행 중인 Strata를 우선하고 그다음 Ollama의 작은 로컬 대화 모델부터 찾습니다. 특정 모델을 원하면 목록에 나온 정확한 이름을 `--model-id`로 지정하세요. 선택된 모델의 합성 문서 시험이 실패하면 중지합니다. 첫 시험에는 수십 초 이상 걸릴 수 있습니다. 메모와 열 처리 설정을 최대 7일간 재사용하며 `--refresh`로 다시 측정합니다.
+
+시험 메모를 하나만 맞힌 경우 경고가 표시됩니다. 자동 설정은 실제 문서 정확도를 보장하지 않습니다. 확인한 값과 명단을 직접 넣거나 초안의 항목과 순서를 검토하세요.

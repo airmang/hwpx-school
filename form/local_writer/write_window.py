@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 DEMO = ROOT / "examples"
 OFF = "모델 없이 직접 입력"
 MODEL_KEYS = {
-    OFF: None, "Mistral 5 Nano Ultra": "mistral",
+    OFF: None, "자동 설정  ·  로컬 모델": "auto", "Mistral 5 Nano Ultra": "mistral",
     "Mistral  ·  추가 추론": "mistral-low",
     "Gemma 4 E2B  ·  CPU": "e2b", "Gemma 4 E4B  ·  CPU": "e4b",
     "Qwen4  ·  이전 설정": "qwen4",
@@ -146,7 +146,9 @@ def inputs(mode, memo, sheets, *, include_rows=False, selected=()):
 
 def evaluate(job, mode, memo, sheets, *, include_rows=False, selected=(), mapping=None):
     data, tables = inputs(mode, memo, sheets, include_rows=include_rows, selected=selected)
-    if mode == "mistral-low":
+    if mode == "auto":
+        model = LocalChat.auto()
+    elif mode == "mistral-low":
         model = LocalChat.preset("mistral", reasoning_effort="low")
     else:
         model = LocalChat.preset(mode) if mode else None
@@ -606,6 +608,11 @@ class Writer:
             return
         if self.changes and not self.ask("오른쪽에서 수정한 내용을 지우고 왼쪽 입력으로 새 초안을 만들까요?"):
             return
+        if MODEL_KEYS[self.mode.get()] == "auto" and not self.ask(
+            "실행 중인 Strata 또는 설치된 Ollama 모델을 자동 선택합니다. 처음에는 연습 문서로 "
+            "시험하며 잠시 걸립니다. 선택된 로컬 모델에 메모와 열 이름을 보내시겠습니까?"
+        ):
+            return
         self.no_draft()
         stamp = self.fingerprint()
         _, choice, note, rows, infer, selected, binding = stamp
@@ -641,7 +648,12 @@ class Writer:
             self.show(explain(view), True)
             return
         self.adopt(draft)
-        self.show(f"초안을 만들었습니다.    {seconds:.1f}초    ·    내용을 확인하고 원하는 칸을 두 번 눌러 수정하세요.")
+        if view.get("autoModel"):
+            info = view["autoModel"]
+            status = f'{info["model"]} · 메모 {info["memoProfile"]} · 열 {info["headerProfile"]}'
+            self.show(status + "   " + view.get("autoWarning", "저장 전에 값을 확인하세요."), bool(view.get("autoWarning")))
+        else:
+            self.show(f"초안을 만들었습니다.    {seconds:.1f}초    ·    내용을 확인하고 원하는 칸을 두 번 눌러 수정하세요.")
 
     def tab(self):
         if not self.preview.tabs():
@@ -755,6 +767,7 @@ class Writer:
     def adopt(self, draft, *, changed=False, active=None):
         self.clear_matches()
         if not changed:
+            self.auto_warning = draft.preview().get("autoWarning")
             self.flags = discrepancy_set(draft.preview())
             self.unused = draft.preview().get("unassigned") or []
             self.differences = draft.preview().get("reviewDifferences") or []
@@ -798,8 +811,8 @@ class Writer:
             self.preview.select(list(self.trees).index(active))
         flags = self.flags or self.implicit or any(self.links.values())
         self.attention.configure(state="normal" if flags or self.unused else "disabled")
-        if flags or self.unused:
-            reasons = []
+        if flags or self.unused or self.auto_warning:
+            reasons = [self.auto_warning] if self.auto_warning else []
             if flags:
                 reasons.append("처음 제안한 값이 서로 다르거나 다른 열 이름을 연결했습니다.")
             if self.unused:

@@ -113,7 +113,9 @@ def exercise(folder, client, memo_profile, header_profile):
 
 def run(argv, models, memos, headers):
     parser = argparse.ArgumentParser(prog="hwpx-local check", description=__doc__)
-    parser.add_argument("--model", choices=["off", *models], default="off")
+    parser.add_argument("--model", choices=["off", "auto", *models], default="off")
+    parser.add_argument("--model-id", help="자동 설정 대상 모델 이름")
+    parser.add_argument("--refresh", action="store_true", help="자동 설정 다시 측정")
     parser.add_argument("--effort", choices=["low"], help="Mistral의 짧은 추가 추론을 켭니다")
     parser.add_argument("--profile", choices=["lite", "standard", "compare"], help="이 실행에서만 두 기본값을 교체")
     parser.add_argument("--json", action="store_true", help="점검표를 JSON으로 출력")
@@ -123,11 +125,23 @@ def run(argv, models, memos, headers):
         message = "--effort low는 --model mistral과 함께 지정하세요."
         print(json.dumps({"passed": False, "error": message}, ensure_ascii=False) if args.json else message)
         return 2
-    if args.model != "off":
+    if args.model != "auto" and (args.model_id is not None or args.refresh):
+        parser.error("--model-id와 --refresh는 --model auto에서만 사용합니다.")
+    if args.model == "auto":
+        try:
+            client = LocalChat.auto(args.model_id, refresh=args.refresh)
+        except (ValueError, OSError, RuntimeError) as exc:
+            print(json.dumps({"passed": False, "error": str(exc)}, ensure_ascii=False) if args.json else str(exc))
+            return 2
+        memos = {"auto": client.profiles[0]}
+        headers = {"auto": client.profiles[1]}
+    elif args.model != "off":
         client = LocalChat.preset("mistral" if args.model == "strata" else args.model, reasoning_effort=args.effort)
     summary = {"model": client.model if client else None, "cpuOnly": client.cpu_only if client else None,
                "reasoningEffort": client.reasoning_effort if client else None,
                    "os": platform.system(), "machine": platform.machine(), "python": platform.python_version(), "cases": []}
+    if args.model == "auto":
+        summary.update(calibration=client.calibration, profiles=list(client.profiles), memoMatches=client.memo_matches)
     try:
         with tempfile.TemporaryDirectory(prefix="hwpx-check-", dir=Path.cwd()) as root:
             for record in exercise(Path(root), client, args.profile or memos.get(args.model, "standard"),
