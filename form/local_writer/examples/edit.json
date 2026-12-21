@@ -1,0 +1,12 @@
+{
+  "source": "../samples/event.hwpx",
+  "blocks": {
+    "s0p2": "장소"
+  },
+  "prefixes": {
+    "s0p2": "장소   "
+  },
+  "required": [
+    "장소"
+  ]
+}

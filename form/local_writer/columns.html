@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>열 이름 확인과 연결 · HWPX</title>
+<style>
+:root{color-scheme:light;--ink:#182d3a;--teal:#00635c;--muted:#506473;--line:#d2dee2;--paper:#fff;--bg:#f3f6f6;--warn:#8e410b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main,header>div{max-width:1020px;margin:auto;padding:26px 28px}
+header{background:#133946;color:#fff}
+header>div{padding-top:28px;padding-bottom:27px}
+h1,h2,p{margin:0}
+h1{font-size:29px;letter-spacing:-.04em;margin:6px 0}
+header p{color:#d3e7ec;max-width:760px}
+.kicker{font-size:13px;letter-spacing:.06em;font-weight:bold;color:#99e1cd}
+#top{display:flex;align-items:center;justify-content:space-between;gap:18px}
+#counter{font-size:15px;display:inline-block;white-space:nowrap;font-weight:bold}
+#guide{color:var(--muted);font-size:15px}
+#guide strong{color:var(--ink)}
+progress{width:100%;height:8px;accent-color:var(--teal);display:block;margin:13px 0 21px}
+section,.finish{background:var(--paper);border:1px solid var(--line);border-radius:13px;overflow:hidden;margin-bottom:19px}
+.intro{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:#f9fbfc}
+h2{font-size:19px;letter-spacing:-.025em}
+.intro p{color:var(--muted);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1.15fr) 132px;align-items:center;gap:17px;padding:15px 20px}
+.row+.row{border-top:1px solid #e0e7e9}
+.row small{font-size:13px;display:block;color:var(--muted);margin-bottom:4px}
+.arrow{color:#668088;text-align:center}
+.source, .fixedName{font-weight:600;white-space:pre-wrap}
+select,button,input{font:inherit;accent-color:var(--teal)}
+select,button{border-radius:8px;min-height:44px;padding:8px 12px}
+select{color:var(--ink);background:#fff;width:100%;border:1px solid #849ba8;text-overflow:ellipsis}
+label{cursor:pointer;display:flex;align-items:center;gap:8px}
+label.checked{color:var(--teal)}
+input{width:19px;height:19px;flex:none;margin:0}
+input:disabled{cursor:not-allowed}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.fixedTag{background:#edf2f4;color:var(--muted);border-radius:5px;padding:3px 9px;font-size:14px;width:fit-content}
+.row.bad{background:#fff4e9}
+.row.bad select{border-color:var(--warn)}
+.hint{font-size:14px;color:var(--teal);margin-top:5px;white-space:pre-wrap}
+.note{padding:12px 20px;border-top:1px dashed var(--line);color:var(--warn);font-size:14px}
+.finish{padding:20px}
+.actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;align-items:center}
+button{font-weight:700;cursor:pointer}
+#export{border:1px solid var(--teal);background:var(--teal);color:#fff;padding-left:20px;padding-right:20px}
+#reset{background:#fff;color:var(--ink);border:1px solid var(--line)}
+#export:disabled{background:#d8e1e4;border-color:#d8e1e4;color:#506471;cursor:not-allowed}
+:focus-visible{outline:3px solid #0874c4;outline-offset:3px}
+#feedback{font-size:14px;color:var(--muted);margin-top:11px}
+footer{font-size:14px;line-height:1.8;color:var(--muted);margin:0 0 38px}
+code{background:#e2ebef;color:#1d424e;border-radius:4px;padding:2px 5px;font-size:14px}
+[hidden]{display:none!important}
+@media (max-width:700px){
+ main,header>div{padding:19px 16px}h1{font-size:24px}.intro{padding:12px 14px;gap:3px;align-items:start;flex-direction:column}
+ #top{display:block}#counter{margin-top:10px}.row{grid-template-columns:minmax(0,1fr);gap:10px;padding:14px}
+ .row .arrow{display:none}.row .status{min-height:36px;justify-content:flex-end}.fixedTag{justify-self:end}
+ .note{padding:10px 14px}.finish{padding:15px}.actions button{width:100%}.actions{gap:9px}.actions #export{order:-1}
+}
+</style>
+</head>
+<body>
+<header><div>
+<div class="kicker">HWPX &nbsp; / &nbsp; 서식 입력</div>
+<h1>열 이름을 양식에 연결하기</h1>
+<p>학생과 보호자의 이름, 정원과 신청 인원을 구별하세요. 대상·시점·범위·단위가 모두 맞을 때만 연결을 확인하세요. 맞는 칸이 없으면 중단하세요.</p>
+</div></header>
+<main>
+<noscript>열을 연결하려면 브라우저에서 자바스크립트가 필요합니다. 터미널의 --pair-columns로도 연결할 수 있습니다.</noscript>
+<div id="top">
+ <p id="guide">같은 이름과 등록된 별칭은 <strong>고정</strong>됩니다. 같은 표 안에서는 각 칸을 한 번만 쓸 수 있습니다.</p>
+ <span id="counter" role="status">열 이름을 읽고 있습니다</span>
+</div>
+<progress id="progress" aria-label="연결한 열 수" value="0" max="1"></progress>
+<div id="groups"></div>
+<div class="finish" hidden>
+ <label><input type="checkbox" id="accept" disabled>고정된 이름을 포함해 원본 열과 양식 칸의 연결을 모두 확인했습니다.</label>
+ <div class="actions"><button type="button" id="reset">다시 선택</button><button id="export" type="button" disabled>연결표 받기</button></div>
+ <div role="status" id="feedback"></div>
+</div>
+<footer>
+ 받은 <b>열연결.json</b>에는 열 이름과 양식 확인용 정보만 있습니다. 파일을 작업 폴더로 옮겨 같은 입력 명령에 <code>--mapping 열연결.json</code>을 사용하세요. <code>--save-columns</code>와 모델 옵션은 빼세요.
+ 입력값과 각 행의 대상자는 새 문서를 저장하기 전에 따로 확인하세요.
+</footer>
+</main>
+<script id="columns" type="application/json">null</script>
+<script>
+"use strict";
+(() => {
+  const el=id=>document.getElementById(id);
+  const preset=JSON.parse(el("columns").textContent);
+  const accept=el("accept"),save=el("export"),counter=el("counter"),feedback=el("feedback");
+  if(!preset){counter.textContent="명령에서 생성한 열 연결 화면을 여세요.";el("progress").hidden=true;return;}
+  const make=(parent,kind,style,text)=>{
+    const node=document.createElement(kind);
+    if(style)node.className=style;
+    if(text!==undefined)node.textContent=text;
+    parent.append(node);
+    return node;
+  };
+  const choice=row=>row.input ? row.input.value : row.item.fixed;
+  const groups=preset.groups.map((group,i)=>{
+    const section=make(el("groups"),"section");
+    const intro=make(section,"div","intro");
+    const title=group.name===null?"일반 칸":"표 · "+group.name;
+    make(intro,"h2","",title);
+    if(group.required.length)make(intro,"p","","필수  "+group.required.join(", "));
+    const rows=group.entries.map((item,j)=>{
+      const node=make(section,"div","row");
+      const from=make(node,"div","from");
+      make(from,"small","","원본 열");
+      make(from,"div","source",item.label);
+      make(node,"span","arrow","→").setAttribute("aria-hidden","true");
+      const to=make(node,"div","to");
+      make(to,"small","","양식 칸");
+      if(item.fixed){
+        make(to,"div","fixedName",item.fixed);make(node,"span","fixedTag","고정");
+        return {item,node};
+      }
+      const input=make(to,"select");
+      input.setAttribute("aria-label",title+" · "+item.label+"의 대상");
+      input.id="choice-"+i+"-"+j;
+      input.add(new Option("칸을 선택하세요",""));
+      group.choices.forEach(k=>input.add(new Option(k,k)));
+      if(item.suggested){
+        input.value=item.suggested;
+        make(to,"div","hint","처음 제안  "+item.suggested);
+      }
+      const state=make(node,"label","status");
+      const tick=make(state,"input");
+      tick.type="checkbox";
+      tick.setAttribute("aria-label",title+" · "+item.label+" 연결 확인");
+      make(state,"span","","연결 확인");
+      input.addEventListener("change",()=>{tick.checked=false;changed();});
+      tick.addEventListener("change",changed);
+      return {item,node,state,input,tick};
+    });
+    const note=make(section,"div","note");
+    return {group,rows,note};
+  });
+  const total=groups.reduce((n,g)=>n+g.rows.length,0);
+  el("progress").max=total;
+  function refresh(){
+    let done=0,ready=true;
+    groups.forEach(({group,rows,note})=>{
+      const counts=new Map();
+      rows.forEach(row=>{const v=choice(row);if(v)counts.set(v,(counts.get(v)||0)+1);});
+      const problems=[];
+      rows.forEach(row=>{
+        const value=choice(row);
+        const bad=counts.get(value)>1;
+        row.node.classList.toggle("bad",bad);
+        if(row.tick){
+          row.input.setAttribute("aria-invalid",String(bad));
+          row.tick.disabled=!value||bad;
+          if(row.tick.disabled)row.tick.checked=false;
+          row.state.classList.toggle("checked",row.tick.checked);
+        }
+        if(value&&!bad&&(!row.tick||row.tick.checked))done++;
+        else ready=false;
+      });
+      const duplicates=Array.from(counts).filter(([,count])=>count>1).map(([k])=>k);
+      const missing=group.required.filter(k=>!counts.has(k));
+      if(duplicates.length)problems.push("여러 열이 같은 칸에 연결됐습니다. "+duplicates.join(", "));
+      if(missing.length)problems.push("필수 칸을 연결하세요. "+missing.join(", "));
+      note.hidden=!problems.length;
+      if(problems.length)ready=false;
+      note.textContent=problems.join("  ");
+    });
+    counter.textContent=String(done)+" / "+total+"개 확인";
+    el("progress").value=done;
+    accept.disabled=!ready;
+    if(!ready)accept.checked=false;
+    save.disabled=!ready||!accept.checked;
+    feedback.textContent=!ready?"각 열의 연결을 고르고 확인해 주세요.":accept.checked?"연결표만 저장됩니다.":"모든 연결을 확인한 뒤 위에 표시해 주세요.";
+    return ready&&accept.checked;
+  }
+  function changed(){accept.checked=false;refresh();}
+  accept.addEventListener("change",refresh);
+  el("reset").addEventListener("click",()=>{
+    groups.forEach(g=>g.rows.forEach(row=>{
+      if(!row.input)return;
+      row.input.value=row.item.suggested||"";
+      row.tick.checked=false;
+    }));
+    changed();
+  });
+  save.addEventListener("click",()=>{
+    if(!refresh())return;
+    const fields=Object.create(null),tables=Object.create(null);
+    for(const {group,rows} of groups){
+      const map=group.name===null?fields:(tables[group.name]=Object.create(null));
+      rows.forEach(row=>map[row.item.label]=choice(row));
+    }
+    const a=document.createElement("a");
+    const data=JSON.stringify({fields,tables,schema:preset.schema},null,2);
+    const url=URL.createObjectURL(new Blob([data+"\n"],{type:"application/json;charset=utf-8"}));
+    a.download="열연결.json";a.href=url;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    feedback.textContent="내려받은 열연결.json을 작업 폴더에 옮기고 --mapping으로 적용하세요.";
+  });
+  document.querySelector(".finish").hidden=false;
+  changed();
+})();
+</script>
+</body>
+</html>
