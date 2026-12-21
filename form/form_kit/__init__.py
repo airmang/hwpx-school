@@ -231,41 +231,54 @@ def _fill_roster(doc: HwpxDocument, header: list[str], people: list[dict[str, An
     return {"ok": True, "사람": filled, "늘린행": max(0, len(people) - room)}
 
 
-def rows(document: str | Path, kit_dir: str | Path, name: str | None = None) -> dict[str, Any]:
+def rows(
+    document: str | Path, kit_dir: str | Path, name: str | None = None, *,
+    preserve_whitespace: bool = False, preserve_blank_rows: bool = False,
+) -> dict[str, Any]:
     """다 쓴 문서에서 킷 서식의 명단 표와 칸을 읽어 낸다 — 읽기만 한다.
 
+    preserve_whitespace는 앞뒤 공백을, preserve_blank_rows는 비어 있는 행도 보존한다.
+    저장 후 원본 값과 실제 행 위치를 대조할 때 쓴다.
     지난 회의 조치대장(선생님이 한/글에서 '조치 결과'를 손으로 적은 파일)이나 지난 회의록의 '후속 조치' 칸을 다음
-    회의록으로 이어 쓸 때처럼, 채운 값을 다시 돌려받는 데 쓴다. 칸이 모두 빈 행은 건너뛴다. 칸은 이름표 한 걸음
+    회의록으로 이어 쓸 때처럼, 채운 값을 다시 돌려받는 데 쓴다. 기본적으로 칸이 모두 빈 행은 건너뛴다. 칸은 이름표 한 걸음
     (`이름표 > right|down`)으로 된 것만 읽고, 이름표가 문서에 하나뿐일 때만 돌려준다.
     """
+    def displayed(value: str) -> str:
+        return value if preserve_whitespace else value.strip()
+
     kit_dir = Path(kit_dir)
     forms = {n: v for n, v in load_kit(kit_dir).get("서식", {}).items() if v.get("명단") or v.get("칸")}
     name = name or (next(iter(forms)) if len(forms) == 1 else None)
     if name not in forms:
         return {"ok": False, "까닭": "서식 이름을 모름", "서식": name, "있는서식": list(forms)}
-    doc = open_form(document)
-    fields: dict[str, str] = {}
-    for key, path in forms[name].get("칸", {}).items():
-        m = re.fullmatch(r"(.+?) > (right|down)", path, flags=re.S)
-        if m and not re.search(r"\[\d+\]$", m.group(1)):
-            hit = find_cell_by_label(doc, m.group(1), m.group(2))
-            if hit["count"] == 1:
-                fields[key] = hit["matches"][0]["target_cell"]["text"].strip()
-    found: dict[str, list[dict[str, str]]] = {}
-    missing: list[str] = []
-    for roster, rspec in forms[name].get("명단", {}).items():
-        header = rspec["머리"]
-        hit = _find_roster_table(doc, header)
-        if hit is None:
-            missing.append(roster)
-            continue
-        table, head_row, cols = hit
-        people = []
-        for r in range(head_row + 1, table.row_count):
-            row = {h: _cell_text(table, r, c).strip() for h, c in zip(header, cols)}
-            if any(row.values()):
-                people.append(row)
-        found[roster] = people
+    with open_form(document) as doc:
+        fields: dict[str, str] = {}
+        for key, path in forms[name].get("칸", {}).items():
+            m = re.fullmatch(r"(.+?) > (right|down)", path, flags=re.S)
+            if m and not re.search(r"\[\d+\]$", m.group(1)):
+                hit = find_cell_by_label(doc, m.group(1), m.group(2))
+                if hit["count"] == 1:
+                    fields[key] = displayed(hit["matches"][0]["target_cell"]["text"])
+        found: dict[str, list[dict[str, str]]] = {}
+        missing: list[str] = []
+        for roster, rspec in forms[name].get("명단", {}).items():
+            header = rspec["머리"]
+            hit = _find_roster_table(doc, header)
+            if hit is None:
+                missing.append(roster)
+                continue
+            table, head_row, cols = hit
+            people = []
+            # 읽는 동안 표의 구조는 변하지 않는다. 각 칸마다 전체 격자를 다시 만들지 않는다.
+            grid = table.cell_map
+            for r in range(head_row + 1, table.row_count):
+                row = {
+                    h: displayed(grid[r][c].cell.text) if grid[r][c].is_anchor else ""
+                    for h, c in zip(header, cols)
+                }
+                if preserve_blank_rows or any(row.values()):
+                    people.append(row)
+            found[roster] = people
     return {"ok": not missing, "서식": name, "명단": found, "칸": fields,
             **({"까닭": "머리 행을 찾지 못함", "못찾은명단": missing} if missing else {})}
 
