@@ -29,10 +29,10 @@ python -m pytest -q local_writer/tests
 
 ## 모델을 연결할 때
 
-실행 중인 로컬 서버가 있어야 합니다. Ollama의 `gemma4:e2b`와 `gemma4:e4b`는 각각 `--model e2b`, `--model e4b`로 선택합니다. Strata의 `nemochonk-ultra`는 `--model mistral`로 선택하고 추가 추론이 필요하면 `--effort low`를 지정합니다.
+실행 중인 로컬 서버가 있어야 합니다. Ollama의 `gemma4:e2b`와 `gemma4:e4b`는 각각 `--model e2b`, `--model e4b`로 선택합니다. 그 밖의 모델은 아래의 `--model auto`로 고릅니다.
 
 ```bash
-python local_writer/hwpx_local.py check --model mistral --json
+python local_writer/hwpx_local.py check --model e2b --json
 python local_writer/hwpx_local.py --model e4b --memo-file local_writer/examples/memo.txt --rows 순서=local_writer/examples/program.csv
 ```
 
@@ -49,6 +49,6 @@ python local_writer/hwpx_local.py --model auto --memo-file local_writer/examples
 python local_writer/hwpx_local.py check --model auto --model-id gemma4:e4b --refresh --json
 ```
 
-자동 선택은 실행 중인 Strata를 우선하고 그다음 Ollama의 작은 로컬 대화 모델부터 찾습니다. 특정 모델을 원하면 목록에 나온 정확한 이름을 `--model-id`로 지정하세요. 선택된 모델의 합성 문서 시험이 실패하면 중지합니다. 첫 시험에는 수십 초 이상 걸릴 수 있습니다. 메모와 열 처리 설정을 최대 7일간 재사용하며 `--refresh`로 다시 측정합니다.
+자동 선택은 127.0.0.1의 OpenAI 호환 서버(포트 8080)에 올라와 있는 모델을 우선하고 그다음 Ollama(포트 11434)의 작은 로컬 대화 모델부터 찾습니다. 서버가 다른 포트에 있으면 실행 전에 환경 변수 `HWPX_LOCAL_API=openai`와 `HWPX_LOCAL_PORT=포트번호`를 함께 지정하세요. 창과 명령줄, 점검에 똑같이 적용됩니다. 특정 모델을 원하면 목록에 나온 정확한 이름을 `--model-id`로 지정하세요. 선택된 모델의 합성 문서 시험이 실패하면 중지합니다. 첫 시험에는 수십 초 이상 걸릴 수 있습니다. 메모와 열 처리 설정을 최대 7일간 재사용하며 `--refresh`로 다시 측정합니다.
 
 시험 메모를 하나만 맞힌 경우 경고가 표시됩니다. 자동 설정은 실제 문서 정확도를 보장하지 않습니다. 확인한 값과 명단을 직접 넣거나 초안의 항목과 순서를 검토하세요.

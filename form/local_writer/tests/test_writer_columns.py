@@ -95,14 +95,14 @@ def test_header_mismatch_does_not_trigger_model_or_apply_stale_names(monkeypatch
     job, _, _ = event()
     approved = job.bind_headers({}, tables=TABLES)
     memo = "바람길 공연을 새숲홀에서 합니다."
-    plan = columns.plan_for(job, *ui.inputs("mistral", memo, ROWS))
+    plan = columns.plan_for(job, *ui.inputs("e4b", memo, ROWS))
     assert columns.checked(job, plan, approved) == approved
     assert memo not in str(plan)
     monkeypatch.setattr(
         ui.LocalChat, "__call__", lambda *args: pytest.fail("unexpected model request")
     )
     changed = {"순서": ROWS["순서"].replace("순번", "등급")}
-    draft = ui.evaluate(job, "mistral", memo, changed, mapping=approved)
+    draft = ui.evaluate(job, "e4b", memo, changed, mapping=approved)
     assert draft.preview()["error"]["code"] == "MAPPING_CHANGED"
     with pytest.raises(ValueError):
         columns.plan_for(job, memo, {})

@@ -49,7 +49,7 @@ def test_entry_window_uses_review_flow(title, tmp_path, monkeypatch):
     assert sha256((ui.ROOT / "samples/event.hwpx").read_bytes()).hexdigest() == before
 
 
-@pytest.mark.parametrize("model", ["mistral", "strata", "e2b", "e4b", "qwen4"])
+@pytest.mark.parametrize("model", ["e2b", "e4b"])
 def test_config_and_command_line_use_automation_presets(model, monkeypatch, capsys):
     seen = []
 
@@ -59,7 +59,7 @@ def test_config_and_command_line_use_automation_presets(model, monkeypatch, caps
 
     monkeypatch.setattr(ui.LocalChat, "__call__", record)
     assert cli.main(["--model", model, "--memo", "행사명만 전달합니다."]) != 0
-    expected = ui.LocalChat.preset("mistral" if model == "strata" else model)
+    expected = ui.LocalChat.preset(model)
     assert seen == [(expected.model, expected.api, True, expected.cpu_only)]
     assert not any(Path.cwd().iterdir())
 
@@ -95,12 +95,12 @@ def test_table_values_are_not_in_prompt_and_stay_in_order(monkeypatch):
         {"번호":"004","곡명":"보관값1"}, {"번호":"002","곡명":"보관값2"}
     ]
     with pytest.raises(ValueError):
-        ui.evaluate(job, "mistral", note, csv, include_rows=True)
+        ui.evaluate(job, "e2b", note, csv, include_rows=True)
     assert len(seen) == 1
 
 
 @pytest.mark.parametrize("mode,memo,rows", [
-    (None, "메모만 입력", {}), (None, "", {}), ("mistral"," ", {}),
+    (None, "메모만 입력", {}), (None, "", {}), ("e2b"," ", {}),
     (None, "장소=가람실", {"순서":"번호,곡명\n00"}), (None,"제목=1\n제목=2",{}),
 ])
 def test_no_recorded_answer_on_invalid_desktop_input(mode, memo, rows, monkeypatch):
@@ -112,8 +112,8 @@ def test_no_recorded_answer_on_invalid_desktop_input(mode, memo, rows, monkeypat
 
 def test_no_automatic_model_selection_when_form_names_already_match(monkeypatch):
     monkeypatch.setattr(ui.LocalChat, "__call__", lambda *_: pytest.fail("unexpected inference"))
-    assert cli.main(["--model","mistral","--data",str(ui.DEMO/"known.json")]) == 0
-    assert cli.main(["--model","strata","--data",str(ui.DEMO/"known.json")]) == 0
+    assert cli.main(["--model","e2b","--data",str(ui.DEMO/"known.json")]) == 0
+    assert cli.main(["--model","e4b","--data",str(ui.DEMO/"known.json")]) == 0
 
 
 def test_marks_differing_rows_without_confusing_ordinary_fields():
@@ -148,26 +148,35 @@ def test_find_source_skips_ambiguous_or_invalid_csv(bad):
     assert ui.source_rows(bad, {"열": "값"}, {}) == []
 
 
-def test_mistral_effort_is_identical_in_desktop_and_console(monkeypatch, capsys):
-    called = []
-
-    def stop(self, prompt, schema):
-        called.append(self._body(prompt, schema))
-        return "{}"
-
-    monkeypatch.setattr(ui.LocalChat, "__call__", stop)
+def test_removed_machine_specific_choices_are_refused_before_any_model_call(monkeypatch, capsys):
+    monkeypatch.setattr(ui.LocalChat, "__call__", lambda *_: pytest.fail("unexpected inference"))
     memo = "연습 자료입니다."
-    assert cli.main(["--model", "mistral", "--effort", "low", "--memo", memo]) == 2
+    for args in (["--model", "mistral", "--memo", memo], ["--model", "strata", "--memo", memo],
+                 ["--model", "qwen4", "--memo", memo], ["--model", "e4b", "--effort", "low", "--memo", memo],
+                 ["check", "--model", "mistral", "--json"]):
+        with pytest.raises(SystemExit):
+            cli.main(args)
     capsys.readouterr()
-    assert called and called[0]["reasoning_effort"] == "low"
-    first = called.copy()
-    called.clear()
-    no_draft = ui.evaluate(
-        cli.task(ui.SHEETS[ui.EVENT]), ui.MODEL_KEYS["Mistral  ·  추가 추론"], memo, {}, include_rows=True
-    )
-    assert not no_draft.ok
-    assert first == called
-    called.clear()
-    assert cli.main(["--model", "e4b", "--effort", "low", "--memo", memo]) == 2
-    assert cli.main(["check", "--model", "off", "--effort", "low", "--json"]) == 2
-    assert not called
+    assert set(ui.MODEL_KEYS.values()) == {None, "auto", "e2b", "e4b"}
+
+
+def test_auto_reads_a_nondefault_local_port_from_the_environment(monkeypatch):
+    from local_writer.endpoint import endpoint
+
+    monkeypatch.delenv("HWPX_LOCAL_API", raising=False)
+    monkeypatch.delenv("HWPX_LOCAL_PORT", raising=False)
+    assert endpoint() == {}
+    monkeypatch.setenv("HWPX_LOCAL_PORT", "9001")
+    with pytest.raises(ValueError):
+        endpoint()
+    monkeypatch.setenv("HWPX_LOCAL_API", "openai")
+    assert endpoint() == {"api": "openai", "port": 9001}
+    seen = []
+    chat = ui.LocalChat("served", api="openai", port=9001, _selected=("lite", "standard"), calibration="cached")
+    monkeypatch.setattr(ui.LocalChat, "auto", staticmethod(lambda name=None, **kw: seen.append((name, kw)) or chat))
+    monkeypatch.setattr(ui.LocalChat, "__call__", lambda *_: "{}")
+    assert cli.main(["--model", "auto", "--memo", "연습 자료입니다."]) == 2
+    assert seen == [(None, {"refresh": False, "api": "openai", "port": 9001})]
+    monkeypatch.setenv("HWPX_LOCAL_API", "elsewhere")
+    assert cli.main(["--model", "auto", "--memo", "연습 자료입니다."]) == 2
+    assert len(seen) == 1

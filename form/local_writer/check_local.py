@@ -15,6 +15,11 @@ from hwpx import HwpxDocument
 from hwpx.tools.package_validator import validate_editor_open_safety
 from hwpx_automation.office.compact import LocalChat, LocalTask
 
+if __package__:
+    from .endpoint import endpoint
+else:
+    from endpoint import endpoint
+
 LABEL = {
     "match": "일치", "wrong": "오답 초안", "stop": "중단", "held": "보류",
     "unexpected": "잘못된 제안", "error": "검사 실패",
@@ -116,29 +121,23 @@ def run(argv, models, memos, headers):
     parser.add_argument("--model", choices=["off", "auto", *models], default="off")
     parser.add_argument("--model-id", help="자동 설정 대상 모델 이름")
     parser.add_argument("--refresh", action="store_true", help="자동 설정 다시 측정")
-    parser.add_argument("--effort", choices=["low"], help="Mistral의 짧은 추가 추론을 켭니다")
     parser.add_argument("--profile", choices=["lite", "standard", "compare"], help="이 실행에서만 두 기본값을 교체")
     parser.add_argument("--json", action="store_true", help="점검표를 JSON으로 출력")
     args = parser.parse_args(argv)
     client = None
-    if args.effort and args.model not in ("mistral", "strata"):
-        message = "--effort low는 --model mistral과 함께 지정하세요."
-        print(json.dumps({"passed": False, "error": message}, ensure_ascii=False) if args.json else message)
-        return 2
     if args.model != "auto" and (args.model_id is not None or args.refresh):
         parser.error("--model-id와 --refresh는 --model auto에서만 사용합니다.")
     if args.model == "auto":
         try:
-            client = LocalChat.auto(args.model_id, refresh=args.refresh)
+            client = LocalChat.auto(args.model_id, refresh=args.refresh, **endpoint())
         except (ValueError, OSError, RuntimeError) as exc:
             print(json.dumps({"passed": False, "error": str(exc)}, ensure_ascii=False) if args.json else str(exc))
             return 2
         memos = {"auto": client.profiles[0]}
         headers = {"auto": client.profiles[1]}
     elif args.model != "off":
-        client = LocalChat.preset("mistral" if args.model == "strata" else args.model, reasoning_effort=args.effort)
+        client = LocalChat.preset(args.model)
     summary = {"model": client.model if client else None, "cpuOnly": client.cpu_only if client else None,
-               "reasoningEffort": client.reasoning_effort if client else None,
                    "os": platform.system(), "machine": platform.machine(), "python": platform.python_version(), "cases": []}
     if args.model == "auto":
         summary.update(calibration=client.calibration, profiles=list(client.profiles), memoMatches=client.memo_matches)
