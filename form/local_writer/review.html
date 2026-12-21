@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>한글 초안 검토</title>
+<style>
+:root{color-scheme:light;--bg:#f1f2ed;--ink:#192e2a;--muted:#556460;--line:#d4dcd5;--deep:#09594e;--light:#e3f3ed;--warn:#98471c;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 "Pretendard","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}
+h1{font-size:29px;letter-spacing:-.05em;line-height:1.28}
+h2{font-size:19px;letter-spacing:-.03em}
+h3{font-size:15px}
+code{font:13px/1.5 ui-monospace,monospace;color:#25413b;white-space:nowrap}
+main{max-width:1220px;padding:32px clamp(14px,4vw,58px);margin:auto}
+header,.line,.tools,.foot,.add{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,.line,.foot{justify-content:space-between}
+header{margin-bottom:24px}
+.logo{display:flex;gap:14px;align-items:center}
+.mark{background:var(--deep);width:46px;height:49px;color:white;display:grid;place-items:center;border-radius:10px 1px 10px 10px;font:700 27px/1 serif}
+.kicker{font-size:12px;letter-spacing:.09em;color:var(--deep);font-weight:700}
+small,.note{color:var(--muted);font-size:13px}
+button,.upload{appearance:none;background:white;cursor:pointer;padding:9px 15px;color:var(--ink);border:1px solid #becac1;border-radius:7px;font:inherit;font-weight:600;font-size:14px;line-height:1.5;min-height:39px}
+button:hover,.upload:hover{background:#f1f7f5}
+:focus-visible,.upload:focus-within{outline:3px solid #c78216;outline-offset:3px}
+.primary{background:var(--deep);border-color:var(--deep);color:white}
+.primary:hover{background:#054438}
+button:disabled{opacity:.38;cursor:default}
+.sheet,.panel{background:white;border-radius:13px;border:1px solid var(--line)}
+.panel{padding:24px 21px;display:flex;flex-direction:column;gap:13px}
+.sheet{padding:clamp(14px,2.4vw,28px);min-width:0}
+.frame{display:grid;grid-template-columns:258px minmax(0,1fr);gap:20px;align-items:start}
+aside{display:grid;gap:16px;min-width:0}
+.upload{display:block;text-align:center;position:relative;overflow:hidden}
+.upload input{position:absolute;width:1px;height:1px;opacity:0;left:0;top:0}
+.tag{border-radius:5px;padding:3px 9px;display:inline-block;font-weight:600;font-size:13px;background:var(--light);color:var(--deep)}
+hr{margin:4px 0;border:0;border-top:1px solid var(--line)}
+#notice{color:var(--warn);font-size:14px;font-weight:600}
+#notice:empty,[hidden]{display:none!important}
+.need{color:var(--warn);font-size:12px;font-weight:600;margin-left:6px}
+#guide{padding:12px 14px;background:#f2f7f4;border-radius:7px;font-size:14px;line-height:1.75;margin-bottom:18px}
+#guide p{margin:0;overflow-wrap:anywhere}
+textarea.disputed{border-left:4px solid var(--warn)}
+.flag{display:inline-block;font-size:12px;color:var(--warn);font-weight:650;margin-left:5px}
+#guide p+p{margin-top:5px;color:var(--warn)}
+#progress{font-weight:600;color:var(--deep)}
+#compare{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:17px}
+#compare summary{cursor:pointer;color:var(--deep);font-size:14px;font-weight:600}
+#compare summary small{font-weight:400;padding-left:8px}
+#compare[open] summary{margin-bottom:10px}
+#compare .line{margin:10px 0 0}
+#sourceMemo{min-height:5em}
+.context{color:var(--muted);font-size:13px;font-weight:400;line-height:1.65;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.context:empty{display:none}
+.context strong{font-weight:600;color:var(--warn)}
+.context mark{background:#ffe394;color:var(--ink);font-weight:600;padding:1px 0}
+td .context{grid-column:2;min-width:0}
+.empty-table{margin:12px 0;font-size:14px;color:var(--muted)}
+#fields{margin:14px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px}
+.entry{display:flex;flex-direction:column;gap:6px}
+.expanded{grid-column:1/-1}
+.entry label{font-weight:600}
+textarea,input[type=text]{display:block;width:100%;background:#f9fbfa;color:var(--ink);border:1px solid #cbd5ce;border-radius:6px;padding:10px 12px;font:inherit;line-height:1.52;min-width:0}
+textarea{resize:vertical;overflow-wrap:anywhere}
+textarea.edited{background:#fff8e0;border-color:#d0a13e}
+textarea:focus{background:#fff;border-color:var(--deep)}
+.slab{margin-top:25px;padding-top:20px;border-top:1px solid var(--line)}
+.scroll{max-width:100%;overflow:auto;margin:11px 0 8px;max-height:540px;border:1px solid var(--line);border-radius:7px}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;line-height:1.25;white-space:normal}
+td,th{padding:6px;border-bottom:1px solid #e2e7e2;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+thead th{position:sticky;top:0;background:#ecf3ed;color:var(--deep);z-index:1;padding:12px;font-size:13px}
+td textarea{font-size:14px;min-width:115px;padding:8px}
+td.short textarea{min-width:70px}
+.index{text-align:center;font-size:13px;width:44px;color:var(--muted)}
+.ctrl{white-space:nowrap;width:114px}
+.ctrl button,.tiny{padding:5px 9px;margin:1px;min-height:32px;border-color:transparent;color:var(--deep);font-weight:600;background:#f2f6f1;font-size:14px}
+.ctrl button.cut,.cut{background:transparent;color:var(--warn);font-size:13px}
+.ctrl button:hover,.tiny:hover{background:#e6eee7}
+.add{margin-top:14px}
+.add input{max-width:212px;padding:8px 10px;font-size:14px}
+.foot{margin-top:24px;padding-top:17px;border-top:1px solid var(--line)}
+#status{font-weight:600;color:var(--deep)}
+#status.changed{color:var(--warn)}
+.legend{color:var(--muted);margin-top:16px;font-size:13px;max-width:74ch}
+#filename{font-weight:600;font-size:14px;color:var(--deep)}
+#filename.demo{color:var(--warn)}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ main{padding:19px 16px}
+ .frame{grid-template-columns:minmax(0,1fr);gap:13px}
+ .panel{padding:15px;gap:10px}
+ .panel .tools{display:grid;grid-template-columns:1fr 1fr}
+ aside{gap:0}
+ header{margin-bottom:16px}
+ h1{font-size:24px}
+ .wide{display:none}
+ .mark{height:44px;width:41px}
+ .foot>button{flex-grow:1}
+}
+@media(max-width:600px){
+ #fields{grid-template-columns:minmax(0,1fr)}
+ .add input{max-width:none;flex:1}
+ .note{font-size:13px}
+ header>.note{display:none}
+ .tools button{padding:9px}
+ .scroll{max-height:none;border:0}
+ .scroll table,.scroll tbody,.scroll tr{display:block}
+ .scroll thead{clip-path:inset(50%);position:absolute;width:1px;height:1px;overflow:hidden}
+ .scroll tbody tr{border:1px solid var(--line);border-radius:8px;margin-top:10px;overflow:hidden;padding-bottom:2px}
+ .scroll tbody td{display:block;border:0;min-width:0}
+ .scroll tbody td.index{padding:8px 12px;display:block;background:#ecf3ed;width:auto;text-align:left;color:var(--deep);font-weight:bold}
+ .scroll tbody td.index::after{content:"행"}
+ .scroll tbody td[data-label]{display:grid;grid-template-columns:28% minmax(0,1fr);gap:7px;align-items:center;padding:6px 10px 0}
+ .scroll tbody td[data-label]::before{content:attr(data-label);font-size:13px;color:var(--muted)}
+ .scroll td textarea{min-width:0}
+ .ctrl{width:auto;text-align:right}
+ .ctrl button{padding:7px 15px}
+}
+@supports(field-sizing:content){
+ textarea{field-sizing:content;min-height:3.1em;max-height:24em}
+ td textarea{min-height:2.9em}
+}
+
+#pasteDialog{width:min(730px,94vw);max-height:90dvh;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:15px;padding:clamp(16px,3vw,28px);box-shadow:0 18px 60px #162e2836}
+#pasteDialog::backdrop{background:rgba(19,39,34,.45)}
+#pasteDialog h2{margin:0 0 8px}
+#pasteHeaders{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0 15px}
+#pasteInput{min-height:7.5em;max-height:22vh;tab-size:8;white-space:pre;overflow:auto;font:14px/1.55 ui-monospace,monospace}
+#pastePreview{max-height:30vh;margin:13px 0;overflow:auto;border:1px solid var(--line);border-radius:8px}
+#pastePreview:empty{display:none}
+#pastePreview td{padding:9px 12px;font-size:14px;white-space:pre;vertical-align:top}
+#pastePreview th{white-space:nowrap}
+#pasteError{font-size:14px;color:var(--warn);margin-top:9px}
+#pasteCount{font-size:14px;color:var(--deep);font-weight:600;margin-top:8px}
+#pasteDialog .foot{margin-top:14px;padding-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="logo"><span class="mark" aria-hidden="true">한</span><div><div class="kicker">HWPX · 입력 자료</div><h1>한글 초안 검토</h1></div></div>
+<span class="note">이 화면에서 모델 호출과 파일 전송은 없습니다.</span>
+</header>
+<div class="frame">
+<aside>
+<section class="panel">
+<h2>검토할 자료</h2>
+<p id="howto" class="note"><code>--save-data</code>로 만든 JSON 파일을 여세요. 처음에는 가상의 예시가 보입니다.</p>
+<label class="upload primary">자료 열기<input type="file" id="upload" accept=".json,application/json" aria-label="검토 자료 JSON 파일 열기"></label>
+<div class="line"><span id="filename"></span><button class="tiny" id="sample">예시 열기</button></div>
+<div role="alert" id="notice"></div>
+<div class="wide">
+<hr>
+<h3>검토 순서</h3>
+<p class="note">원문과 비교해 숫자, 이름, 날짜와 단위를 확인하세요. 명단은 같은 사람의 정보가 한 행에 있는지 살펴보세요.</p>
+<br>
+<h3>다시 한글 파일로</h3>
+<p class="note">검토 자료를 내려받고 실행 도구에서 <code>--data</code> 뒤에 이 파일을 지정하세요. 같은 양식을 선택한 뒤 새 HWPX 파일 이름으로 저장하세요.</p>
+</div>
+</section>
+</aside>
+<section class="sheet" aria-label="내용 확인 및 수정">
+<div id="guide" hidden><p id="progress" aria-live="polite"></p><p id="caution" hidden></p></div>
+<details id="compare">
+<summary>메모와 값 대조<small>선택</small></summary>
+<textarea id="sourceMemo" autocomplete="off" rows="3" spellcheck="false" aria-label="대조할 원본 메모" maxlength="30000" placeholder="내용을 확인할 메모를 여기에 붙여 넣으세요."></textarea>
+<div class="line"><p class="note">각 값이 처음 등장한 곳을 표시합니다. 같은 글자가 있어도 뜻과 대상이 맞는지 확인하세요. 메모는 내려받는 JSON에 들어가지 않습니다.</p><button class="tiny" id="clearMemo">메모 비우기</button></div>
+</details>
+<div class="line" id="general"><h2>일반 칸</h2><span class="tag" id="count"></span></div>
+<div id="fields"></div>
+<div id="more" class="add"><input id="extra" type="text" placeholder="추가할 칸 이름" aria-label="추가할 칸 이름" autocomplete="off"><button id="append">칸 추가</button></div>
+<p class="note" id="morehint">칸을 추가할 때는 양식에 있는 정확한 이름을 쓰세요.</p>
+<div id="tables"></div>
+<p id="legend" class="legend">숫자도 글자 그대로 저장합니다. 비어 있는 표 칸은 제외합니다. 일반 칸을 비우거나 행 전체가 비면 저장 전에 알립니다. 칸을 빼는 것만으로 기존 문서의 값이 지워지지는 않습니다.</p>
+<div class="foot"><div><div id="status" aria-live="polite"></div><small>파일에는 실제 값이 포함됩니다.</small></div>
+<div class="tools"><button id="reset">처음 값으로</button><button class="primary" id="download">검토 자료 받기</button></div></div>
+<p class="note" id="saved" role="status"></p>
+</section>
+</div>
+</main>
+
+<dialog id="pasteDialog" aria-labelledby="pasteTitle" aria-describedby="pasteHelp">
+<h2 id="pasteTitle">표 붙여넣기</h2>
+<p id="pasteHelp" class="note">스프레드시트에서 첫 줄에 열 이름을 넣어 복사하세요. 아래 이름과 같으면 열 순서가 달라도 됩니다. 기존 행은 유지합니다.</p>
+<div id="pasteHeaders"></div>
+<label for="pasteInput"><strong>탭으로 나눈 표</strong></label>
+<textarea id="pasteInput" spellcheck="false" autocomplete="off" autocapitalize="off" rows="4" wrap="off" autofocus placeholder="열 이름과 함께 표를 여기에 붙여 넣으세요."></textarea>
+<p class="note">복사할 때 사라진 앞자리 0은 복원할 수 없습니다. 큰따옴표로 감싼 칸은 표 형식에 맞춰 읽습니다.</p>
+<div role="alert" id="pasteError"></div>
+<div id="pasteCount" role="status"></div>
+<div tabindex="0" id="pastePreview" aria-label="추가할 행 미리보기"></div>
+<div class="foot"><button id="discardPaste">취소</button><div class="tools">
+<button id="showPaste" class="primary">미리 보기</button>
+<button id="applyPaste" class="primary" hidden>확인 후 추가</button></div></div>
+</dialog>
+<script id="preset" type="application/json">null</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const preset=JSON.parse($("preset").textContent),form=preset?.schema,has=(x,k)=>Object.hasOwn(x,k);
+const active=()=>({values:preset.values,tables:preset.tables});
+const must=(k)=>!!form?.required.includes(k);
+const rowMust=(name,k)=>form&&has(form.required_columns,name)&&form.required_columns[name].includes(k);
+const demo={"values":{"공연명":"바람과 현","장소":"느티홀","시작 시각":"6월 3일 16:30","담당자":"오여름"},"tables":{"순서":[{"번호":"01","곡명":"저녁 산책","연주자":"윤구름"},{"번호":"02","곡명":"세 갈래 길","연주자":"나봄"},{"번호":"03","곡명":"바다는 어디에","연주자":"전원"}]}};
+let source,work,cols,dirty=false,seq=0,exported=false;
+const clone=obj=>JSON.parse(JSON.stringify(obj));
+const isObj=x=>x!==null && typeof x==="object" && !Array.isArray(x);
+function node(kind,text="",className=""){
+ const x=document.createElement(kind);x.className=className;
+ if(text!=="")x.textContent=text;return x;
+}
+function button(text,run,cls="",name=""){
+ const b=node("button",text,cls);b.type="button";b.onclick=run;
+ if(name){b.setAttribute("aria-label",name);b.title=name}return b;
+}
+function message(text){$("notice").textContent=text;if(text)$("notice").scrollIntoView({block:"nearest"})}
+function guard(fn){try{message("");fn()}catch(e){message(e.message)}}
+function nameOK(x){return typeof x==="string" && x.length>0 && x===x.trim() && !/[\u0000-\u001f\u007f\u0085\u2028\u2029]/.test(x)}
+function record(x){
+ return isObj(x)&&Object.keys(x).length>0&&Object.entries(x).every(([k,v])=>
+  nameOK(k)&&typeof v==="string"&&v.trim()!==""&&!/[\u0000-\u0008\u000b-\u000d\u000e-\u001f]/.test(v));
+}
+function valid(x){
+ return isObj(x)&&Object.keys(x).length===2&&isObj(x.values)&&isObj(x.tables)
+ &&(!Object.keys(x.values).length||record(x.values))
+ &&Object.entries(x.tables).every(([k,rows])=>nameOK(k)&&Array.isArray(rows)&&rows.length&&rows.every(record))
+ &&(Object.keys(x.values).length+Object.keys(x.tables).length)>0;
+}
+function parse(text){
+ let obj;
+ try{obj=JSON.parse(text)}catch{throw Error("파일을 읽을 수 없습니다. UTF-8 JSON 파일을 골라 주세요.")}
+ // JSON.parse alone accepts duplicate object members. Refuse them even when escaped.
+ const stack=[];
+ for(const t of text.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}]/g)){
+  const token=t[0];
+  if(token==="{")stack.push(new Set());
+  else if(token==="}")stack.pop();
+  else if(token.endsWith(":")){
+   const key=JSON.parse(token.slice(0,-1)),seen=stack[stack.length-1];
+   if(seen.has(key))throw Error("같은 칸 이름이 두 번 있습니다. 먼저 원본 JSON을 확인하세요.");
+   seen.add(key);
+  }
+ }
+ if(isObj(obj)&&Object.keys(obj).length===1){
+  if(has(obj,"values"))obj.tables={};
+  else if(has(obj,"tables"))obj.values={};
+ }
+ if(!valid(obj))throw Error("값과 표가 들어 있는 검토용 JSON이 필요합니다. 연결표나 HWPX는 열 수 없습니다.");
+ return obj;
+}
+function checkForm(data){
+ for(const k of Object.keys(data.values)){
+  if(!form.fields.includes(k))throw Error(k+" 칸이 이 양식에 없습니다. 양식을 확인하세요.");
+ }
+ for(const [name,rows] of Object.entries(data.tables)){
+  if(!has(form.tables,name))throw Error(name+" 표가 이 양식에 없습니다.");
+  for(const r of rows)for(const k of Object.keys(r)){
+   if(!form.tables[name].includes(k))throw Error(name+" 표에 없는 열입니다. "+k);
+  }
+ }
+}
+function missing(){
+ if(!form)return [];
+ const errors=[];
+ for(const k of form.required){
+  if(has(form.tables,k)){
+   if(!has(work.tables,k)||!work.tables[k].length)errors.push(k+" 표에 한 행 이상 넣어 주세요.");
+  }else if(!has(work.values,k)||!work.values[k].trim())errors.push(k+" 필수 칸에 값을 입력하세요.");
+ }
+ for(const [name,rows] of Object.entries(work.tables)){
+  if(!has(form.required_columns,name))continue;
+  rows.forEach((r,i)=>{
+   for(const k of form.required_columns[name])if(!has(r,k)||!r[k].trim())errors.push(name+" "+(i+1)+"행의 "+k+" 열에 값을 입력하세요.");
+  });
+ }
+ return errors;
+}
+let flags=new WeakMap();
+function identify(){
+ flags=new WeakMap();
+ const note=$("caution"),signals=[];
+ note.hidden=true;note.textContent="";
+ if(!form||JSON.stringify(source)!==JSON.stringify(active()))return;
+ if(preset.disagreed)signals.push("두 해석이 달랐습니다. 표시한 칸을 포함해 전체를 검토하세요.");
+ const labels=[];
+ for(const loc of preset.differences||[]){
+  const row=loc.table?(has(work.tables,loc.table)?work.tables[loc.table][loc.row-1]:null):work.values;
+  if(row){
+   if(!flags.has(row))flags.set(row,new Set());
+   flags.get(row).add(loc.field);
+  }
+  labels.push((loc.table?loc.table+" "+loc.row+"행 ":"")+loc.field);
+ }
+ if(labels.length)signals.push("처음 위치 기준 "+labels.slice(0,8).join(", ")+(labels.length>8?" 외 "+(labels.length-8)+"칸":"")+".");
+ if(preset.unassigned)signals.push("반영되지 않은 숫자나 인용문 후보가 "+preset.unassigned+"개 있습니다. 메모와 비교하세요.");
+ if(signals.length){note.hidden=false;note.textContent=signals.join(" ")}
+}
+function dispute(row,key,field,host){
+ if(!flags.get(row)?.has(key))return;
+ field.classList.add("disputed");
+ field.title="모델의 두 해석이 달랐던 칸";
+ host.append(node("span","대조 필요","flag"));
+}
+function load(data,file,example=false){
+ if(form)checkForm(data);
+ $("sourceMemo").value="";$("compare").open=false;
+ source=clone(data);work=clone(data);cols=new Map();identify();
+ if(form)cols=new Map(Object.entries(form.tables));
+ else for(const [group,rows] of Object.entries(work.tables))cols.set(group,[...new Set(rows.flatMap(Object.keys))]);
+ $("filename").textContent=file;$("filename").classList.toggle("demo",example);
+ $("extra").value="";exported=false;draw();
+}
+function refresh(){
+ dirty=JSON.stringify(work)!==JSON.stringify(source);
+ $("status").textContent=dirty?"수정한 내용이 있습니다":"처음 불러온 값입니다";
+ $("status").classList.toggle("changed",dirty);
+ $("reset").disabled=!dirty;$("saved").textContent="";
+ if(form){
+  const remaining=missing(),n=remaining.length;
+  $("progress").textContent=n?"필수 입력 "+n+"개가 남았습니다. "+(n===1?remaining[0]:"필수로 표시된 칸을 채우세요."):
+   (form.required.length||Object.keys(form.required_columns).length?"필수 항목을 채웠습니다. 값과 순서를 확인하세요.":"옮길 칸에만 입력하세요. 빈 항목은 제외합니다.");
+ }
+ $("count").textContent="일반 "+Object.keys(work.values).length+"칸 · 표 "+Object.keys(work.tables).length+"개";
+}
+function markValue(el){
+ const memo=$("sourceMemo").value,value=el.value;
+ let tip=el.nextElementSibling;
+ if(!tip||!tip.classList.contains("context")){
+  tip=node("div","","context");tip.id=el.id+"Tip";el.after(tip);
+  el.setAttribute("aria-describedby",tip.id);
+ }
+ tip.replaceChildren();
+ if(!memo||!value.trim()||!$("compare").open)return;
+ const i=memo.indexOf(value);
+ if(i<0){tip.append(node("strong","메모에서 똑같은 글자를 찾지 못했습니다."));return}
+ const end=i+value.length,more=memo.indexOf(value,i+1)!==-1;
+ if(more)tip.append(node("strong","여러 곳 중 첫 위치 · "));
+ const before=Array.from(memo.slice(Math.max(0,i-30),i)).slice(-14).join("");
+ const after=Array.from(memo.slice(end,end+30)).slice(0,14).join("");
+ const middle=Array.from(value);
+ tip.append((i>before.length?"…":"")+before,
+  node("mark",middle.length>50?middle.slice(0,25).join("")+"…"+middle.slice(-25).join(""):value),
+  after+(end+after.length<memo.length?"…":""));
+}
+function markAll(){document.querySelectorAll("#fields textarea,#tables textarea").forEach(markValue)}
+$("compare").ontoggle=markAll;
+$("sourceMemo").oninput=markAll;
+$("clearMemo").onclick=()=>{$("sourceMemo").value="";markAll();$("sourceMemo").focus()};
+function textBox(value,name,update,big=false){
+ const el=node("textarea");el.value=value;el.rows=big?Math.min(14,Math.max(3,value.split("\n").length+1)):1;
+ el.id="entry"+(++seq);el.setAttribute("aria-label",name);el.spellcheck=false;el.setAttribute("autocomplete","off");
+ el.oninput=()=>{update(el.value);markValue(el);el.classList.toggle("edited",el.value!==value);exported=false;refresh()};
+ return el;
+}
+function put(row,key,value){
+ Object.defineProperty(row,key,{value,configurable:true,writable:true,enumerable:true});
+}
+function change(fn){message("");fn();exported=false;draw()}
+function move(rows,i,step){
+ if(i+step<0||i+step>=rows.length)return;
+ change(()=>{[rows[i],rows[i+step]]=[rows[i+step],rows[i]]});
+}
+
+// Read tab-delimited spreadsheet text. Quoted cells can contain tabs, LF or escaped quotes.
+function splitSheet(text){
+ const lines=[];
+ let line=[],word="",quoted=false,closed=false;
+ const end=()=>{line.push(word);word="";closed=false};
+ const source=text.replace(/^\ufeff/,"").replace(/\r\n?/g,"\n");
+ for(let i=0;i<source.length;i++){
+  const c=source[i];
+  if(quoted){
+   if(c!=='"')word+=c;
+   else if(source[i+1]==='"'){word+='"';i++}
+   else{quoted=false;closed=true}
+  }else if(c==="\t")end();
+  else if(c==="\n"){end();lines.push(line);line=[]}
+  else if(closed)throw Error((lines.length+1)+"행의 닫는 큰따옴표 뒤 문자를 확인하세요.");
+  else if(!word&&c==='"')quoted=true;
+  else word+=c;
+ }
+ if(quoted)throw Error((lines.length+1)+"행에서 큰따옴표가 닫히지 않았습니다.");
+ if(word||closed||line.length){end();lines.push(line)}
+ return lines;
+}
+function readSheet(text,name){
+ const [header,...records]=splitSheet(text);
+ if(!header||!records.length)throw Error("열 이름 다음에 한 행 이상 붙여 넣으세요.");
+ if(!header.every(nameOK))throw Error("첫 줄에 열 이름이 비었거나 앞뒤 공백이 있습니다.");
+ if(new Set(header).size!==header.length)throw Error("첫 줄에 같은 열 이름이 두 번 이상 있습니다.");
+ const keys=cols.get(name);
+ for(const k of header)if(!keys.includes(k))throw Error("양식에서 찾을 수 없는 열입니다. "+k);
+ for(const k of keys)if(rowMust(name,k)&&!header.includes(k))throw Error("첫 줄에 필수 열을 넣어 주세요. "+k);
+ return records.map((line,i)=>{
+  if(line.length!==header.length)throw Error((i+2)+"행의 칸 수가 첫 줄과 다릅니다.");
+  const result={};
+  line.forEach((v,j)=>{
+   if(v===""){
+    if(rowMust(name,header[j]))throw Error((i+2)+"행의 "+header[j]+" 칸은 필수입니다.");
+   }else put(result,header[j],v);
+  });
+  if(!record(result))throw Error((i+2)+"행에 비어 있는 행, 공백만 있는 칸이나 지원하지 않는 문자가 있습니다.");
+  return result;
+ });
+}
+const pasteDialog=$("pasteDialog"),pasteInput=$("pasteInput");
+let pasteTarget=null;
+function resetPaste(){
+ $("pasteCount").textContent="";$("pasteError").textContent="";$("pastePreview").replaceChildren();
+ $("applyPaste").hidden=true;$("showPaste").hidden=false;
+ if(pasteTarget)pasteTarget.reviewed=null;
+}
+function beginPaste(name,rows){
+ pasteTarget={name,rows,source:work,reviewed:null};resetPaste();
+ $("pasteTitle").textContent=name+" · 표 붙여넣기";
+ const tips=$("pasteHeaders");tips.replaceChildren();
+ for(const k of cols.get(name))tips.append(node("span",k+(rowMust(name,k)?" (필수)":""),"tag"));
+ pasteInput.value="";pasteDialog.showModal();pasteInput.focus();
+}
+pasteInput.oninput=resetPaste;
+$("showPaste").onclick=()=>{
+ resetPaste();
+ try{
+  const {name,rows}=pasteTarget;
+  const incoming=readSheet(pasteInput.value,name);
+  const table=node("table");table.setAttribute("aria-label",name+"에 추가할 행");
+  const keys=cols.get(name);
+  const top=table.createTHead().insertRow();top.append(node("th","행","index"));
+  for(const k of keys)top.append(node("th",k));
+  const body=table.createTBody();
+  incoming.forEach((rec,i)=>{
+   const tr=body.insertRow();tr.append(node("td",rows.length+i+1,"index"));
+   for(const k of keys)tr.append(node("td",has(rec,k)?rec[k]:""));
+  });
+  $("pastePreview").append(table);
+  $("pasteCount").textContent=(rows.length?"기존 "+rows.length+"행 뒤에 ":"")+incoming.length+"행을 붙입니다. 값과 순서를 확인하세요.";
+  $("applyPaste").textContent=incoming.length+"행 확인 후 추가";
+  pasteTarget.reviewed={text:pasteInput.value,incoming};
+  $("showPaste").hidden=true;$("applyPaste").hidden=false;$("pastePreview").focus();
+ }catch(e){$("pasteError").textContent=e.message}
+};
+$("discardPaste").onclick=()=>pasteDialog.close();
+pasteDialog.onclose=()=>{pasteInput.value="";$("pasteHeaders").replaceChildren();pasteTarget=null;resetPaste()};
+$("applyPaste").onclick=()=>{
+ const {name,source,rows,reviewed}=pasteTarget;
+ if(source!==work){pasteDialog.close();message("검토할 자료가 바뀌었습니다. 다시 붙여 넣으세요.");return}
+ if(!reviewed||reviewed.text!==pasteInput.value){resetPaste();return}
+ const pos=rows.length;
+ change(()=>put(work.tables,name,rows.concat(reviewed.incoming)));
+ pasteDialog.close();
+ const part=$("tables").children[Object.keys(form.tables).indexOf(name)];
+ part.querySelectorAll("tbody tr")[pos].querySelector("textarea").focus();
+};
+
+function section(name,rows){
+ const slab=node("section","","slab"),top=node("div","","line"),table=node("table");
+ const keys=cols.get(name);
+ const heading=node("h2",name+" · "+rows.length+"행");
+ if(must(name))heading.append(node("span","필수","need"));
+ top.append(heading);
+ const actions=node("div","","tools");top.append(actions);
+ if(form)actions.append(button("표 붙여넣기",()=>beginPaste(name,rows),"",name+" 표 붙여넣기"));
+ actions.append(button("행 추가",()=>change(()=>{
+  if(!has(work.tables,name))put(work.tables,name,rows);
+  rows.push({});
+ }),"",name+" 행 추가"));
+ if(!rows.length){
+  const hint=keys.map(k=>k+(rowMust(name,k)?" (필수)":"")).join(" · ");
+  slab.append(top,node("p",hint,"empty-table"));
+  return slab;
+ }
+ const wrap=node("div","","scroll");wrap.tabIndex=0;table.setAttribute("aria-label",name);
+ const head=table.createTHead().insertRow();head.append(node("th","행","index"));
+ for(const key of keys){
+  const th=node("th",key);
+  if(rowMust(name,key))th.append(node("span","필수","need"));
+  head.append(th);
+ }
+ head.append(node("th","행 조정","ctrl"));
+ const body=table.createTBody();
+ rows.forEach((r,i)=>{
+  const tr=body.insertRow(),index=i+1;
+  tr.append(node("td",index,"index"));
+  for(const key of keys){
+   const td=node("td","",key.length<3?"short":"");
+   td.dataset.label=key+(rowMust(name,key)?" (필수)":"");
+   td.append(textBox(Object.hasOwn(r,key)?r[key]:"",name+" "+index+"행 "+key,v=>{
+    if(v==="")delete r[key];else put(r,key,v);
+   },has(r,key)&&r[key].length>36));
+   if(rowMust(name,key))td.firstElementChild.setAttribute("aria-required","true");
+   dispute(r,key,td.firstElementChild,td);
+   tr.append(td);
+  }
+  const td=node("td","","ctrl");
+  const up=button("↑",()=>move(rows,i,-1),"",name+" "+index+"행 위로");
+  const down=button("↓",()=>move(rows,i,1),"",name+" "+index+"행 아래로");
+  up.disabled=i===0;down.disabled=index===rows.length;
+  td.append(up,down,button("빼기",()=>{
+   if(Object.keys(r).length&&!confirm(name+" "+index+"행을 뺄까요?"))return;
+   change(()=>{rows.splice(i,1);if(!rows.length)delete work.tables[name]});
+  },"cut",name+" "+index+"행 빼기"));tr.append(td);
+ });
+ wrap.append(table);
+ slab.append(top,wrap);return slab;
+}
+function draw(){
+ seq=0;const f=$("fields");f.replaceChildren();
+ for(const k of form?form.fields:Object.keys(work.values)){
+  const v=has(work.values,k)?work.values[k]:"";
+  const big=v.includes("\n")||v.length>38;
+  const entry=node("div","","entry"+(big?" expanded":"")),line=node("div","","line");
+  const label=node("label",k),txt=textBox(v,k,x=>{
+   if(form&&x==="")delete work.values[k];else put(work.values,k,x);
+  },big);
+  label.htmlFor=txt.id;
+  dispute(work.values,k,txt,label);
+  line.append(label);
+  if(must(k)){txt.setAttribute("aria-required","true");label.append(node("span","필수","need"))}
+  if(form)txt.placeholder=must(k)?"입력하세요":"선택 입력";
+  else line.append(button("빼기",()=>{
+   if(v&&!confirm(k+" 칸을 검토 자료에서 뺄까요?"))return;
+   change(()=>{delete work.values[k]});
+  },"tiny cut",k+" 칸 빼기"));entry.append(line,txt);f.append(entry);
+ }
+ const tables=$("tables");tables.replaceChildren();
+ for(const k of Object.keys(form?form.tables:work.tables))tables.append(section(k,has(work.tables,k)?work.tables[k]:[]));
+ refresh();markAll();
+}
+function proceed(){return !dirty||exported||confirm("수정한 값을 닫고 다른 자료를 열까요?")}
+$("upload").onchange=async e=>{
+ const file=e.target.files[0];e.target.value="";if(!file)return;
+ try{
+  const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+  const next=parse(content);
+  if(proceed()){message("");load(next,file.name)}
+ }catch(err){message(err.message)}
+};
+$("sample").onclick=()=>{if(proceed()){
+ message("");if(form)load(active(),"양식의 시작 값");else load(demo,"예시 · 작은 음악회",true);
+}};
+$("reset").onclick=()=>{
+ if(!confirm("모든 수정을 지우고 처음 값으로 돌아갈까요?"))return;
+ message("");load(source,$("filename").textContent,$("filename").classList.contains("demo"));
+};
+$("append").onclick=()=>guard(()=>{
+ const name=$("extra").value;
+ if(!nameOK(name))throw Error("양식의 칸 이름을 앞뒤 공백 없이 입력하세요.");
+ if(Object.hasOwn(work.values,name)||Object.hasOwn(work.tables,name))throw Error("이미 있는 칸이나 표입니다.");
+ change(()=>put(work.values,name,""));$("extra").value="";$("fields").lastElementChild.querySelector("textarea").focus();
+});
+$("extra").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)$("append").click()};
+$("download").onclick=()=>guard(()=>{
+ const gaps=missing();
+ if(gaps.length)throw Error(gaps[0]);
+ if($("extra").value)throw Error("입력 중인 칸 이름을 추가하거나 지워 주세요.");
+ for(const [name,v] of Object.entries(work.values))if(!v.trim())throw Error(name+" 값을 입력하거나 칸을 빼 주세요.");
+ for(const [name,rows] of Object.entries(work.tables)){
+  const i=rows.findIndex(r=>!record(r));
+  if(i!==-1)throw Error(name+" "+(i+1)+"행을 확인하세요. 행 전체가 비었거나 공백만 있는 값이 있습니다.");
+ }
+ if(!valid(work))throw Error("저장할 값이 없습니다. 한 칸 이상 입력하세요.");
+ const blob=new Blob([JSON.stringify(work,null,2)+"\n"],{type:"application/json;charset=utf-8"});
+ const u=URL.createObjectURL(blob),link=node("a");link.href=u;link.download="검토완료.json";
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+ exported=true;$("saved").textContent="내려받은 파일 이름을 확인하고 같은 양식에 --data 옵션으로 전달하세요. 한글 문서는 실행 도구에서 저장합니다.";
+});
+window.addEventListener("beforeunload",e=>{if(dirty&&!exported){e.preventDefault();e.returnValue=true}});
+if(form){
+ $("more").hidden=true;$("morehint").hidden=true;
+ $("sample").textContent="원래 자료";
+ $("guide").hidden=false;
+ $("general").hidden=!form.fields.length;
+ $("fields").hidden=!form.fields.length;
+ $("howto").textContent="이 양식의 값과 명단을 작성하거나 기존 JSON 파일을 열어 수정하세요. 필수 표시는 행을 추가할 때도 확인하세요.";
+ $("legend").textContent="빈 칸은 내보내지 않습니다. 기존 값을 지우는 기능은 없습니다. 행 전체가 비면 그 행을 빼 주세요.";
+ load(active(),Object.keys(preset.values).length||Object.keys(preset.tables).length?"초안의 입력값":"빈 양식");
+}else load(demo,"예시 · 작은 음악회",true);
+</script>
+</body>
+</html>
