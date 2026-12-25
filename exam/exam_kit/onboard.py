@@ -375,6 +375,22 @@ def todo_paths(d, prefix: str = "") -> list[str]:
     return []
 
 
+def check_kit(kit_dir: Path, form: Path) -> list[str]:
+    """등록한 킷 폴더의 고칠 곳 — 남은 TODO가 있으면 그것만(킷을 읽을 수 없다), 없으면 verify_kit."""
+    import json
+
+    from .kit import load_kit, verify_kit
+
+    todo = todo_paths(json.loads((Path(kit_dir) / "kit.json").read_text(encoding="utf-8")))
+    if todo:
+        return [f"아직 정하지 않은 자리(TODO): {x}" for x in todo]
+    try:
+        kit = load_kit(kit_dir)
+    except ValueError as e:  # 빠진 키·모르는 키·모르는 규칙 이름
+        return [str(e)]
+    return verify_kit(kit, form_path=form)
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -387,7 +403,16 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("form", type=Path)
     d.add_argument("--name", required=True, help="킷 이름(예: ○○고-원안지)")
     d.add_argument("--out", type=Path, required=True, help="킷 폴더(kits/<이름>)")
+    c = sub.add_parser("check", help="다 채운 킷 점검 — 남은 TODO·모르는 칸 이름·양식과 맞는지. 끝 코드 0 문제없음 · 1 고칠 곳")
+    c.add_argument("form", type=Path)
+    c.add_argument("--kit", type=Path, required=True, help="킷 폴더(kits/<이름>)")
     a = ap.parse_args(argv)
+    if a.cmd == "check":
+        문제 = check_kit(a.kit, a.form)
+        print(f"양식 칸 점검: 고칠 곳 {len(문제)}")
+        for 말 in 문제:
+            print(f"- {말}")
+        return 1 if 문제 else 0
     if a.cmd == "draft":
         import json
 

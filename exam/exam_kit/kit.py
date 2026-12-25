@@ -110,7 +110,7 @@ class Kit:
     typeset: dict                   # 조판 관례: score_suffix·set_head(format 문자열)·text_replace·grayscale_pictures·equation_font(선택)
     metrics: Metrics                # 본문 글자·줄 치수
     front_matter: dict              # 원고 머리 키: {"required": [...], "optional": [...]}
-    text_slots: list                # 글자 자리 슬롯(누름틀 없는 양식): [{name, where, find, fill, (each, join, read)}]
+    text_slots: list                # 글자 자리 슬롯(누름틀 slots와 함께 써도 된다): [{name, where, find, fill, (each, join, read)}]
     render: dict                    # 렌더 판정 입력: glyphs(GLYPH_SOURCES)·text_fonts(텍스트 층 본문 글꼴)·choice_dx(답지 줄 dx 범위 pt)
     number: dict                    # 문항 번호: {"mode": NUMBER_MODES, literal이면 "format"({n}), "sample_pattern"(견본 번호 run)}
     # ---- 교사 습관 층(habits.json) ----
@@ -288,10 +288,11 @@ def style_ids(doc: HwpxDocument) -> dict[str, tuple[str, str | None, str | None]
 
 
 def verify_kit(kit: Kit, *, form_path: Path) -> list[str]:
-    """양식이 kit.json과 맞는지: sha256 일치 + `prepare._check_form`의 구조 검사."""
+    """양식이 kit.json과 맞는지: sha256 일치 + 엔진이 아는 칸 이름만 썼나 + `prepare._check_form`의 구조 검사."""
     from .prepare import _check_form  # 순환 import 회피(prepare.py가 kit.py를 가져다 쓴다)
+    from .slots import unknown_slot_names
 
-    문제: list[str] = []
+    문제: list[str] = unknown_slot_names(kit)
     if sha256(form_path) != kit.form_sha256:
         문제.append(f"양식 sha256 불일치: {form_path}")
     try:

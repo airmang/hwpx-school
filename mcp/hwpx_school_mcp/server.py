@@ -16,7 +16,7 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 from . import engines
-from .friendly import Answer, build_answer, lint_answer, report_answer, simple_answer, stopped
+from .friendly import Answer, build_answer, form_check_answer, lint_answer, report_answer, simple_answer, stopped
 
 INSTRUCTIONS = """\
 hwpx-school은 학교 선생님이 시험지(원안지)·학습지·수행평가 문제지·보고서와 학교폭력 사안 서류 같은 정해진 서식을 학교 한/글 양식 그대로 만들도록 돕는다.
@@ -318,6 +318,17 @@ def form_scan(form_file: str) -> Answer:
     out = _out(None, "양식살펴보기") / f"{f.stem}_해부.md"
     r = engines.run("exam", ["exam_kit.onboard", "scan", str(f), "--out", str(out)])
     return simple_answer(r.code, r.text, "양식을 살펴봤습니다. 몇 가지만 여쭤보고 등록을 마치겠습니다.", {"해부 보고": str(out)})
+
+
+@mcp.tool(title="시험지 양식 등록 점검")
+@_answer
+def exam_form_check(kit: str | None = None, form: str | None = None) -> Answer:
+    """시험지 양식 등록의 마지막 단계 — kit.json을 다 채운 뒤 꼭 부른다. 정하지 않은 자리, 엔진이 모르는 칸 이름(그대로 두면
+    양식의 예시 반·매수가 시험지에 남는다), 양식 파일과 맞는지를 본다. `확인할_곳`이 있으면 에이전트가 kit.json을 고치고 다시 부른다."""
+    k = _resolve_kit(kit, "시험지")
+    f = _resolve_form(k, form)
+    r = engines.run("exam", ["exam_kit.onboard", "check", str(f), "--kit", str(k)])
+    return form_check_answer(r.code, r.text, k.name)
 
 
 @mcp.tool(title="학습지 만들기")

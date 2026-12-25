@@ -58,6 +58,20 @@ def test_registered_exam_form_is_found(tmp_path):
     assert "우리학교-원안지(시험지)" in d["안내"]
 
 
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv 없음")
+def test_exam_form_check_names_unknown_slots(tmp_path):
+    import shutil
+
+    kit = tmp_path / "home" / "학교양식" / "우리학교-원안지"
+    shutil.copytree(server.engines.repo_root() / "exam" / "kits" / "synthetic", kit)
+    assert _call("exam_form_check", {})["상태"] == "완성"
+    d = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
+    d["text_slots"].append({"name": "인쇄", "where": {"notice": True}, "find": "총점", "fill": "{인쇄}"})
+    (kit / "kit.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    r = _call("exam_form_check", {})
+    assert r["상태"] == "확인할 곳 있음" and "{인쇄매수}매 * {묶음}묶음" in r["확인할_곳"][0]
+
+
 def test_sample_kit_by_name():
     assert server._resolve_kit("synthetic", "시험지").name == "synthetic"
 

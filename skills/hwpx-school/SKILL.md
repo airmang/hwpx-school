@@ -65,6 +65,7 @@ hwpx-school을 품은 앱(선생님이 쓰는 대화 앱)이 따로 안내를 �
 | 막바지 오탈자만 고치기 | `exam_patch`(상태 '다시 만들어야 함'이면 `exam_build`) |
 | 한/글에서 손으로 고친 곳 찾기 | `exam_find_hand_edits` |
 | 학교 양식 살펴보기(등록 첫 단계) | `form_scan` |
+| 시험지 양식 등록 점검(등록 마지막 단계) | `exam_form_check` |
 | 학습지 / 수행평가 / 보고서 | `worksheet_build` / `assessment_build` / `report_build` |
 | 보고서에 활동 사진·학교 로고·추진 조직도 넣기 | `report_build`(계획의 `pictures`·`columns`) — `skills/report` |
 | 정해진 서식 채우기(학교폭력 사안 서류, 가정통신문, 회의록 등) | `form_kit_info` → `form_fill` |
