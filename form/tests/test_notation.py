@@ -52,3 +52,11 @@ def test_cli_custom_notation_rules(tmp_path, capsys):
     assert main(["gian-check", str(body), "--notation", str(rules)]) in (0, 1)
     out = json.loads(capsys.readouterr().out)
     assert [d["묶음"] for d in out["표기"]] == ["학교 말"]
+
+
+def test_notation_suggests_plainer_words_for_translated_phrases():
+    got = _found(["추가 인력을 필요로 합니다.", "과제를 수행함에 있어 유의합니다.", "늦어질 수 있는 가능성",
+                  "발생할 수 있는 가능성", "성공적이라고 할 수 있습니다.", "보다 더 나은 환경"])
+    번역투 = [d for d in got.values() if d["묶음"] == "번역투"]
+    assert len(번역투) == 5 and {d["정도"] for d in 번역투} == {"권함"} and all(d["근거"] for d in 번역투)
+    assert _found(["추가 인력이 필요합니다.", "지난해보다 더 많은 학생", "늦을 가능성이 있습니다.", "참여할 수 있습니다."]) == {}
