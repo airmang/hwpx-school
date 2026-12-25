@@ -148,6 +148,21 @@ def test_real_minutes_fills_item_table_and_asks_for_ledger_form(tmp_path):
     assert fill({"서식": "조치대장", "값": {}}, kit, tmp_path / "l.hwpx")["까닭"] == "학교 양식 필요"
 
 
+@pytest.mark.parametrize(("form", "fields"), [("사안접수보고서", ["기타사항", "타학교통보", "신고자"]), ("종결동의서", None)])
+def test_filled_text_is_black_where_the_form_had_gray_guidance(tmp_path, form, fields):
+    """칸에 회색(#BFBFBF·#7F7F7F) 안내 글이나 회색 빈칸이 있던 자리도 채운 글은 검정이고, 글자 크기는 그대로다."""
+    kit = KITS / "학교폭력"
+    fields = fields or list(json.loads((kit / "kit.json").read_text(encoding="utf-8"))["서식"][form]["칸"])
+    out = fill({"서식": form, "값": {k: f"채운 값 {k}\n둘째 줄" for k in fields}}, kit, tmp_path / "f.hwpx")
+    assert out["ok"], out["실패"]
+    doc = HwpxDocument.open(str(tmp_path / "f.hwpx"))
+    runs = [r for t in doc.tables.with_nested for row in t.rows for c in row.cells if c.text.startswith("채운 값")
+            for p in c.paragraphs for r in p.runs if r.text.strip()]
+    assert len(runs) >= len(fields)
+    styles = [doc.styles.char_property(r.char_pr_id_ref) for r in runs]
+    assert {s.attributes["textColor"] for s in styles} == {"#000000"}
+
+
 def test_long_roster_flows_across_pages(tmp_path):
     """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
     people = [{"구분": "목격", "학년반": "2-3", "성명": f"학생{i}"} for i in range(60)]
