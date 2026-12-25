@@ -256,6 +256,9 @@ def draw_heading(doc: HwpxDocument, kit: Kit, plan: HeadingPlan):
         char_pr_id_ref=kit.char_pr["headline"],
         include_run=False,
     )
+    # 블록 표는 글자처럼 취급이라 남은 자리에 안 들어가면 통째로 다음 쪽에 간다. 제목을 다음
+    # 문단과 묶지 않으면 앞쪽 끝에 제목만 남는다(실한컴 2024에서 확인)
+    문단.keep_with_next = True
 
     # treat_as_char=True 라야 실한컴에서 제목과 같은 줄에 온다
     타원 = 문단.add_ellipse(

@@ -365,6 +365,7 @@ class DocxWriter:
         # plan.stamp 은 쓰지 않는다 — docx 의 확인도장은 머리띠의 칸이다.
         p = self.doc.add_paragraph()
         self._문단_서식(p, "body", "headline")
+        p.paragraph_format.keep_with_next = True  # hwpx 와 같게 — 제목만 앞쪽 끝에 남지 않는다
         번호 = self._run(p, 원문자(plan.number), "headline")
         번호.font.color.rgb = RGBColor.from_string(self.kit.furniture["circle"]["fill"].lstrip("#").upper())
         # 계획자는 None 이나 빈 문자열이 아닌 문구만 만든다(킷의 textbookFormat 은 비어 있지 않다)
