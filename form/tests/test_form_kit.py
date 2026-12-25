@@ -171,6 +171,8 @@ def test_sample_forms_flow_in_hancom():
     for name in ("가정통신문", "가정통신문_회신서"):
         frame = HwpxDocument.open(str(KITS / "가정통신문" / f"{name}.hwpx")).sections[0].paragraphs[0].tables[0]
         assert frame.text_wrap == "TOP_AND_BOTTOM"
+        body = next(t for t in frame.cell(3, 0).tables if "{{본문}}" in t.cell(0, 0).text)
+        assert body.treat_as_char is False and body.page_split == "CELL"  # 긴 본문의 끝 줄이 잘리지 않는다
 
 
 def test_long_roster_flows_across_pages(tmp_path):
