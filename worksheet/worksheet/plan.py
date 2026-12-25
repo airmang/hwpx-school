@@ -49,6 +49,12 @@ class TablePlan:
     width: int | None = None           # None = 본문 폭(중첩표는 담는 칸 안쪽)
 
 
+#: 첫 행이 머리행인 블록 — 쪽을 넘으면 다음 쪽 맨 위에 머리행을 다시 그린다.
+머리행_블록 = frozenset({"비교표", "데이터표", "나란히"})
+#: 쪽을 넘어 나뉘어도 되는 블록. 답칸·강조박스·용어카드는 한 덩어리로 둔다.
+나뉘는_블록 = 머리행_블록 | {"라벨설명"}
+
+
 @dataclass(frozen=True)
 class ParagraphPlan:
     text: str

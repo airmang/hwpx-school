@@ -160,6 +160,8 @@ class HwpxWriter:
             self._table(plan)
         else:
             raise TypeError(f"그릴 수 없는 계획: {type(plan).__name__}")
+        if plan.keep:
+            self.section.paragraphs[-1].keep_with_next = True
         self._새_문단_표시(전)
 
     def save(self, path: Path) -> None:

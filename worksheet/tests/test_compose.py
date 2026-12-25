@@ -308,3 +308,26 @@ def test_docx_고정_시각이_아닌_값이어도_저장하고_값은_되돌린
     with zipfile.ZipFile(tmp_path / "a.docx") as z:
         assert z.testzip() is None
     assert os.environ["SOURCE_DATE_EPOCH"] == 값
+
+
+def _조판(tmp_path, 킷_루트, 본문):
+    md = tmp_path / "쪽.md"
+    md.write_text(f"---\nkit: 시험킷\ntitle: t\n---\n\n## 첫째\n{본문}", encoding="utf-8")
+    out = tmp_path / "쪽.hwpx"
+    compose(md, 킷_루트, out)
+    return HwpxDocument.open(out)
+
+
+def test_물음은_바로_아래_답칸과_같은_쪽에_둔다(킷_루트, tmp_path):
+    doc = _조판(tmp_path, 킷_루트, '\n> 물음을 읽고 답을 쓰시오.\n\n:::답칸 label="답" lines=4\n:::\n')
+    물음 = next(p for p in doc.sections[0].paragraphs if "물음을 읽고" in p.text)
+    assert 물음.keep_with_next
+
+
+@pytest.mark.parametrize(("줄수", "글자처럼"), [(4, True), (40, False)])
+def test_긴_데이터표만_쪽을_넘어_나뉘고_머리행을_다시_그린다(킷_루트, tmp_path, 줄수, 글자처럼):
+    줄 = "\n".join(f"{i} | 값 {i}" for i in range(줄수))
+    표 = _조판(tmp_path, 킷_루트, f'\n:::데이터표 head="번호|값"\n{줄}\n:::\n').tables.all[-1]
+    assert 표.treat_as_char is 글자처럼
+    if not 글자처럼:
+        assert 표.page_split == "CELL" and 표.repeat_header and 표.header_rows == 1

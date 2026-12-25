@@ -25,6 +25,8 @@ from worksheet.plan import (
     PicturePlan,
     Plan,
     TablePlan,
+    나뉘는_블록,
+    머리행_블록,
 )
 
 
@@ -149,13 +151,34 @@ def _표_그리기(doc: HwpxDocument, kit: Kit, plan: TablePlan, 캐시: dict[Pa
                 # 기본값(paraPr 0)으로 남기지 않는다. 글자가 없으니 charPr는 건드리지 않는다.
                 담는칸.paragraphs[-1].para_pr_id_ref = kit.para_pr["cell"]
                 _강조박스_빈_선행_문단_제거(담는칸)
+    _긴_표_나누기(doc, 표, plan)
+
+
+def _긴_표_나누기(doc: HwpxDocument, 표, plan: TablePlan) -> None:
+    """본문 높이의 1/3보다 긴 표는 쪽 끝에서 행 사이로 나뉘게 한다.
+
+    '글자처럼 취급' 표는 한/글이 나누지 않아 통째로 다음 쪽으로 가고, 앞쪽에 그만큼 빈자리가 남는다.
+    짧은 표는 그대로 한 덩어리로 둔다."""
+    if plan.block not in 나뉘는_블록 or len(plan.rows) < 3:
+        return
+    쪽 = doc.sections[0].properties
+    여백 = 쪽.page_margins
+    본문_높이 = 쪽.page_size.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
+    if 표.height * 3 <= 본문_높이:
+        return
+    표.treat_as_char = False
+    표.page_split = "CELL"
+    if plan.block in 머리행_블록:
+        표.set_header_rows(1, repeat=True)
 
 
 def draw_block(doc: HwpxDocument, kit: Kit, plan: BlockPlan, *, 그림_캐시: dict[Path, str]) -> None:
     if isinstance(plan, TablePlan):
         _표_그리기(doc, kit, plan, 그림_캐시)
     elif isinstance(plan, ParagraphPlan):
-        doc.add_paragraph(plan.text, para_pr_id_ref=kit.para_pr[plan.para], char_pr_id_ref=kit.char_pr[plan.char])
+        문단 = doc.add_paragraph(plan.text, para_pr_id_ref=kit.para_pr[plan.para], char_pr_id_ref=kit.char_pr[plan.char])
+        if plan.para == "prompt":
+            문단.keep_with_next = True  # 물음은 바로 아래 답칸·표와 같은 쪽에 둔다
     elif isinstance(plan, FigurePlan):
         doc.add_picture(
             plan.path.read_bytes(), "png", width_mm=plan.width_mm, height_mm=plan.height_mm,

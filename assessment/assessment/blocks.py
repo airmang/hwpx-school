@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from assessment.checks import png_size
@@ -107,13 +108,18 @@ def plan_block(kit: Kit, b: Block, base_dir: Path) -> Plan:
     raise TypeError(f"계획할 수 없는 블록: {type(b).__name__}")
 
 
+def _묶기(계획들: list[Plan]) -> list[Plan]:
+    """마지막을 뺀 계획을 다음 문단과 묶는다 — 물음이 단 끝에 남고 자료·답칸이 다음 단으로 가지 않게."""
+    return [replace(p, keep=True) if isinstance(p, (ParaPlan, TablePlan)) else p for p in 계획들[:-1]] + 계획들[-1:]
+
+
 def plan_item(kit: Kit, it: Item, base_dir: Path, answers: bool) -> list[Plan]:
     발문 = ParaPlan(
         (RunPlan(f"{it.number}. {it.prompt} ", "body"),
          RunPlan(f"[{it.points_text}]", "body", it.answer if answers else None)),
         "body",
     )
-    return [발문, *(plan_block(kit, b, base_dir) for b in it.blocks), _para("")]
+    return [*_묶기([발문, *(plan_block(kit, b, base_dir) for b in it.blocks)]), _para("")]
 
 
 def plan_footer(kit: Kit, sheet: Sheet) -> list[Plan]:
@@ -134,7 +140,7 @@ def plan_footer(kit: Kit, sheet: Sheet) -> list[Plan]:
         ((0, 0, 0, 1), (1, 0, 1, 1), (2, 1, 2, 2)),
     )
     out.append(득점표)
-    return out
+    return _묶기(out)  # 득점표만 다음 쪽으로 떨어지지 않게
 
 
 def plan_sheet(sheet: Sheet, kit: Kit, *, base_dir: Path, answers: bool) -> list[Plan]:
@@ -143,8 +149,7 @@ def plan_sheet(sheet: Sheet, kit: Kit, *, base_dir: Path, answers: bool) -> list
         if isinstance(e, ColumnBreak):
             계획.append(ColumnBreakPlan())
         elif isinstance(e, Group):
-            계획.append(_para(f"[{e.first}-{e.last}] {e.prompt}"))
-            계획 += [plan_block(kit, b, base_dir) for b in e.blocks]
+            계획 += _묶기([_para(f"[{e.first}-{e.last}] {e.prompt}"), *(plan_block(kit, b, base_dir) for b in e.blocks)])
             계획.append(_para(""))
             for it in e.items:
                 계획 += plan_item(kit, it, base_dir, answers)

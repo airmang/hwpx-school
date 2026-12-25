@@ -476,3 +476,14 @@ def test_저장이_도중에_멈춰도_있던_파일은_그대로다(킷_루트,
     with pytest.raises(OSError):
         DocxWriter(kit, resolve_kit(kit)).save(out)
     assert out.read_bytes() == 앞선 and [p.name for p in out.parent.iterdir()] == ["학습지.docx"]
+
+
+def test_표는_행_가운데가_안_잘리고_머리행을_다시_그리며_물음은_아래_블록과_묶인다(블록_docx):
+    몸 = _본문(블록_docx[0]).find(f"{W}body")
+    표들 = 몸.findall(f"{W}tbl")
+    assert all(tr.find(f"{W}trPr/{W}cantSplit") is not None for 표 in 표들 for tr in 표.findall(f"{W}tr"))
+    # 라벨설명·비교표·답칸·강조박스·나란히 중 머리행이 있는 비교표·나란히만.
+    머리행 = [[tr.find(f"{W}trPr/{W}tblHeader") is not None for tr in 표.findall(f"{W}tr")] for 표 in 표들]
+    assert sum(any(행들) for 행들 in 머리행) == 2 and all(not any(행들[1:]) for 행들 in 머리행)
+    물음 = next(p for p in 몸.findall(f"{W}p") if "발문이다" in "".join(t.text or "" for t in p.iter(f"{W}t")))
+    assert 물음.find(f"{W}pPr/{W}keepNext") is not None

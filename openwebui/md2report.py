@@ -129,6 +129,20 @@ def _title_values(text: str) -> dict:
     return {'위': f'｢{top}｣' if bottom else top, '아래': bottom}
 
 
+# 본문 3쪽쯤 되는 줄 수. 이보다 짧으면 본문을 제목 바로 아래에서 시작한다.
+COVER_LINES = 70
+
+
+def _body_lines(blocks: list[dict]) -> int:
+    """본문이 차지할 줄 수 어림 — 한 줄 40자, 표는 줄마다 한 줄에 머리줄 하나."""
+    total = 0
+    for b in blocks:
+        if b['role'] in ('표제', '날짜'):
+            continue
+        total += len(b['rows']) + 1 if 'rows' in b else max(1, -(-len(b.get('text') or '') // 40))
+    return total
+
+
 def convert(markdown: str, today: _dt.date | None = None) -> tuple[dict, list[str]]:
     today = today or _dt.date.today()
     warnings: list[str] = []
@@ -220,7 +234,8 @@ def convert(markdown: str, today: _dt.date | None = None) -> tuple[dict, list[st
     if date is None:
         blocks.insert(1, {'role': '날짜', 'text': f'{today.year}. {today.month}.'})
     pos = next(n for n, b in enumerate(blocks) if b['role'] == '날짜') + 1
-    if band and not any(b['role'] == '쪽나눔' for b in blocks):
+    # 날짜 뒤에 쪽을 나누면 첫 쪽에 제목만 남는다 — 표지를 따로 둘 만큼 긴 원고에서만 나눈다.
+    if band and _body_lines(blocks) >= COVER_LINES and not any(b['role'] == '쪽나눔' for b in blocks):
         blocks.insert(pos, {'role': '쪽나눔'})
     if band == 0:
         warnings.append('## 큰 제목(띠)이 하나도 없습니다. ## 추진 개요 처럼 나누면 서식이 제대로 나옵니다.')

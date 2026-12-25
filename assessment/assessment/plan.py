@@ -40,6 +40,7 @@ class RunPlan:
 class ParaPlan:
     runs: tuple[RunPlan, ...]
     para: str
+    keep: bool = False  # 다음 문단과 같은 단·쪽에 둔다
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,7 @@ class TablePlan:
     rows: tuple[tuple[CellPlan, ...], ...]
     col_widths: tuple[int, ...]
     merges: tuple[tuple[int, int, int, int], ...] = ()
+    keep: bool = False  # 다음 문단과 같은 단·쪽에 둔다
 
     @property
     def width(self) -> int:
