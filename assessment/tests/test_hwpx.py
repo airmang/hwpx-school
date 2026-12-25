@@ -380,5 +380,8 @@ def test_단보다_긴_자료_상자는_나뉘고_짧은_상자는_한_덩어리
         f"## 가 {{2점}}\n:::조건\n짧은 자료\n:::\n:::정답\n답\n:::\n## 나 {{2점}}\n:::조건\n{줄}\n:::\n:::정답\n답\n:::\n",
         encoding="utf-8",
     )
-    표들 = HwpxDocument.open(compose(tmp_path / "a.md", 킷_루트, tmp_path / "a.hwpx").student).tables.all
+    doc = HwpxDocument.open(compose(tmp_path / "a.md", 킷_루트, tmp_path / "a.hwpx").student)
+    표들 = doc.tables.all
+    긴_상자 = next(i for i, p in enumerate(doc.sections[0].paragraphs) if p.tables and not p.tables[0].treat_as_char)
+    assert [p.keep_with_next for p in doc.sections[0].paragraphs[긴_상자 - 1 : 긴_상자 + 1]] == [True, False]
     assert [표.treat_as_char for 표 in 표들] == [True, False, True] and 표들[1].page_split == "CELL"

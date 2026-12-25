@@ -343,5 +343,5 @@ def test_쪽_끝에_머리행만_남는_표는_통째로_넘어간다(킷_루트
         표 = doc.tables.all[-1]
         통째 += 표.treat_as_char
         행들 = [행 for 행 in estimate_layout(doc).tables[-1].rows if not 행.repeated]
-        assert sum(행.page == 행들[0].page for 행 in 행들) >= 3, 앞글
+        assert sum(행.page == 행들[0].page for 행 in 행들) >= 2, 앞글
     assert 0 < 통째 < 18

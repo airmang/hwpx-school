@@ -174,7 +174,7 @@ def _긴_표_나누기(doc: HwpxDocument, 표, plan: TablePlan) -> None:
 
 
 def _쪽_끝_머리행_올리기(doc: HwpxDocument) -> None:
-    """쪽 끝에 머리행과 한 줄 이하만 남기고 넘어가는 표는 통째로 다음 쪽으로 보낸다(한 쪽보다 긴 표는 그대로 나눈다)."""
+    """쪽 끝에 머리행만 남기고 넘어가는 표는 통째로 다음 쪽으로 보낸다(한 쪽보다 긴 표는 그대로 나눈다)."""
     try:
         표들 = estimate_layout(doc).tables
     except Exception:  # 어림이 못 따라가는 문서는 나뉘는 대로 둔다
@@ -191,7 +191,7 @@ def _쪽_끝_머리행_올리기(doc: HwpxDocument) -> None:
         첫쪽_행수 = sum(행.page == 행들[0].page for 행 in 행들)
         여백 = 구역.properties.page_margins
         본문_높이 = 구역.properties.page_size.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
-        if 첫쪽_행수 < min(3, len(행들)) and sum(행.height for 행 in 행들) < 본문_높이 * 0.9:
+        if 첫쪽_행수 < min(2, len(행들)) and sum((행.height or 0) for 행 in 행들) < 본문_높이 * 0.9:
             표.treat_as_char = True
 
 

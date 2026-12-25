@@ -180,8 +180,11 @@ class HwpxWriter:
             구역 = self.doc.sections[놓인.section]
             쪽, 여백 = 구역.properties.page_size, 구역.properties.page_margins
             단_높이 = 쪽.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
-            if sum(행.height for 행 in 놓인.rows if not 행.repeated) * 2 > 단_높이:
-                표 = 구역.paragraphs[놓인.paragraph].tables[0]
+            if sum((행.height or 0) for 행 in 놓인.rows if not 행.repeated) * 2 > 단_높이:
+                문단 = 구역.paragraphs[놓인.paragraph]
+                # 답칸까지 묶어 두면 한 단에 드는 상자는 문항째 다음 단으로 가고 앞 단이 빈다(한/글 2024 실측).
+                문단.keep_with_next = False
+                표 = 문단.tables[0]
                 표.treat_as_char = False
                 표.page_split = "CELL"
 
