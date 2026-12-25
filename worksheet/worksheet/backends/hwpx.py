@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from hwpx import HwpxDocument
+from hwpx.experimental import estimate_layout
 from hwpx.oxml.shape_position import line_width_mm_for_units
 
 from worksheet.blocks import plan_node
@@ -170,6 +171,28 @@ def _긴_표_나누기(doc: HwpxDocument, 표, plan: TablePlan) -> None:
     표.page_split = "CELL"
     if plan.block in 머리행_블록:
         표.set_header_rows(1, repeat=True)
+
+
+def _쪽_끝_머리행_올리기(doc: HwpxDocument) -> None:
+    """쪽 끝에 머리행과 한 줄 이하만 남기고 넘어가는 표는 통째로 다음 쪽으로 보낸다(한 쪽보다 긴 표는 그대로 나눈다)."""
+    try:
+        표들 = estimate_layout(doc).tables
+    except Exception:  # 어림이 못 따라가는 문서는 나뉘는 대로 둔다
+        return
+    for 놓인 in 표들:
+        구역 = doc.sections[놓인.section]
+        문단_표들 = 구역.paragraphs[놓인.paragraph].tables
+        if 놓인.table or not 문단_표들:
+            continue  # 칸 안의 표나 도형 안의 표 — 번호는 품은 표까지 센 차례다
+        표 = 문단_표들[0]
+        행들 = [행 for 행 in 놓인.rows if not 행.repeated]
+        if 표.treat_as_char or not 행들:
+            continue
+        첫쪽_행수 = sum(행.page == 행들[0].page for 행 in 행들)
+        여백 = 구역.properties.page_margins
+        본문_높이 = 구역.properties.page_size.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
+        if 첫쪽_행수 < min(3, len(행들)) and sum(행.height for 행 in 행들) < 본문_높이 * 0.9:
+            표.treat_as_char = True
 
 
 def draw_block(doc: HwpxDocument, kit: Kit, plan: BlockPlan, *, 그림_캐시: dict[Path, str]) -> None:
@@ -386,6 +409,7 @@ class HwpxWriter:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        _쪽_끝_머리행_올리기(self.doc)
         # 만든 날짜 = 고친 날짜 = 지금(SOURCE_DATE_EPOCH가 있으면 그 시각) — 스켈레톤의 고정 날짜를 잇지 않는다
         # 양식(스켈레톤)에서 따라온 사람 이름은 걷고, 자유 꼴 날짜(date)도 만든 날짜와 같은 순간으로
         때 = _적는_순간()

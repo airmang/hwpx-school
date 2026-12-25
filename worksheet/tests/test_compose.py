@@ -6,6 +6,7 @@ import zipfile
 import pytest
 from docx import Document
 from hwpx.document import HwpxDocument
+from hwpx.experimental import estimate_layout
 
 from worksheet.checks import check_markdown
 from worksheet.cli import main as cli_main
@@ -331,3 +332,16 @@ def test_긴_데이터표만_쪽을_넘어_나뉘고_머리행을_다시_그린�
     assert 표.treat_as_char is 글자처럼
     if not 글자처럼:
         assert 표.page_split == "CELL" and 표.repeat_header and 표.header_rows == 1
+
+
+def test_쪽_끝에_머리행만_남는_표는_통째로_넘어간다(킷_루트, tmp_path):
+    줄 = "\n".join(f"{i} | 값 {i}" for i in range(22))
+    통째 = 0
+    for 앞글 in range(16, 34):
+        본문 = "\n채우는 글이다.\n" * 앞글 + f'\n:::데이터표 head="번호|값"\n{줄}\n:::\n'
+        doc = _조판(tmp_path, 킷_루트, 본문)
+        표 = doc.tables.all[-1]
+        통째 += 표.treat_as_char
+        행들 = [행 for 행 in estimate_layout(doc).tables[-1].rows if not 행.repeated]
+        assert sum(행.page == 행들[0].page for 행 in 행들) >= 3, 앞글
+    assert 0 < 통째 < 18

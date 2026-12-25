@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from hwpx.document import HwpxDocument
 
 from assessment.backends.hwpx import HwpxWriter
 from assessment.blocks import InputError
@@ -369,3 +370,15 @@ total: 1
     assert [len(list(t.iter(f"{{{HP}}}tc"))) for t in 그림표] == [2, 3]
     글 = "".join(뿌리.itertext())
     assert "시험 전 안내 글" in 글 and 글.index("시험 전 안내 글") < 글.index("1. 문제")
+
+
+def test_단보다_긴_자료_상자는_나뉘고_짧은_상자는_한_덩어리다(킷_루트, tmp_path):
+    """'글자처럼 취급' 표는 단보다 길면 종이 끝에서 잘려 뒷부분이 인쇄되지 않는다."""
+    줄 = "\n".join(f"자료 {i}" for i in range(70))
+    (tmp_path / "a.md").write_text(
+        "---\nkit: standard\ntitle: 수행평가\nscore: 25점/기본점수 10점\ntotal: 4\n---\n"
+        f"## 가 {{2점}}\n:::조건\n짧은 자료\n:::\n:::정답\n답\n:::\n## 나 {{2점}}\n:::조건\n{줄}\n:::\n:::정답\n답\n:::\n",
+        encoding="utf-8",
+    )
+    표들 = HwpxDocument.open(compose(tmp_path / "a.md", 킷_루트, tmp_path / "a.hwpx").student).tables.all
+    assert [표.treat_as_char for 표 in 표들] == [True, False, True] and 표들[1].page_split == "CELL"

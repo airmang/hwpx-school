@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from hwpx.document import HwpxDocument
+from hwpx.experimental import estimate_layout
 
 from assessment.blocks import InputError
 from assessment.kit import Kit
@@ -164,9 +165,30 @@ class HwpxWriter:
             self.section.paragraphs[-1].keep_with_next = True
         self._새_문단_표시(전)
 
+    def _긴_표_나누기(self) -> None:
+        """단 높이의 절반보다 긴 표는 단·쪽을 넘어 나뉘게 한다.
+
+        '글자처럼 취급' 표는 한/글이 나누지 않는다 — 단보다 길면 종이 끝에서 잘려 뒷부분이 인쇄되지 않는다.
+        상자 높이는 글이 몇 줄로 앉느냐에 달려 있어 조판 어림으로 잰다. 짧은 표는 그대로 한 덩어리다."""
+        try:
+            표들 = estimate_layout(self.doc).tables
+        except Exception:  # 어림이 못 따라가는 문서는 전처럼 둔다
+            return
+        for 놓인 in 표들:
+            if 놓인.table:
+                continue  # 칸 안의 표
+            구역 = self.doc.sections[놓인.section]
+            쪽, 여백 = 구역.properties.page_size, 구역.properties.page_margins
+            단_높이 = 쪽.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
+            if sum(행.height for 행 in 놓인.rows if not 행.repeated) * 2 > 단_높이:
+                표 = 구역.paragraphs[놓인.paragraph].tables[0]
+                표.treat_as_char = False
+                표.page_split = "CELL"
+
     def save(self, path: Path) -> None:
         if self._단나눔_대기:
             raise InputError(":::단나눔 뒤에 아무 내용이 없다 — 마지막 단나눔을 지운다")
+        self._긴_표_나누기()
         # 만든 날짜 = 고친 날짜 = 지금(SOURCE_DATE_EPOCH가 있으면 그 시각) — 스켈레톤의 고정 날짜를 잇지 않는다
         # 양식(스켈레톤)에서 따라온 사람 이름은 걷고, 자유 꼴 날짜(date)도 만든 날짜와 같은 순간으로
         때 = _적는_순간()
