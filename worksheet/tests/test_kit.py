@@ -334,7 +334,7 @@ def test_중립킷_슬롯은_비어있고_스타일은_살아있다():
     assert kit.name == "standard"
     assert kit.slots == {"school": "", "teacher": "", "subject": "", "grade": ""}
     assert verify_kit(kit) == []
-    assert len(kit.blocks) == 11
+    assert len(kit.blocks) == 10
 
 
 # --- 블록 셀 서식·행 높이·제목 출처 run: 새 킷 키의 스키마 검사 ------------------------------

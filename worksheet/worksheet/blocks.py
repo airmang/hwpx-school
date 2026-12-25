@@ -14,10 +14,9 @@ import math
 import re
 import struct
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
-from worksheet.frames import FRAMES, Frame
 from worksheet.kit import Kit
 from worksheet.md import Body, Fence, Figure, FigureLine, Node, Prompt, parse_figure
 from worksheet.plan import BlockPlan, CellPlan, FigurePlan, ParagraphPlan, PicturePlan, TablePlan
@@ -269,45 +268,6 @@ def _나란히_본문_문제(fence: Fence) -> list[str]:
     return 문제
 
 
-def _생각틀_본문(fence: Fence) -> list[list[str]]:
-    return [[칸.strip() for 칸 in 줄.split("|")] for 줄 in fence.body.splitlines() if 줄.strip()]
-
-
-def _생각틀_본문_문제(fence: Fence) -> list[str]:
-    이름 = _raw_attr(fence, "frame")
-    if not 이름:
-        return []  # 필수 속성 검사(required)가 이미 잡는다
-    틀 = FRAMES.get(이름)
-    if 틀 is None:
-        return [f"생각틀에 없는 틀: {이름} — 쓸 수 있는 틀: {', '.join(FRAMES)}"]
-    행수원본 = _raw_attr(fence, "rows")
-    if 틀.rows and 행수원본:
-        return [f"생각틀 '{이름}' 은 행이 정해져 있어 rows= 를 쓰지 않는다"]
-
-    본문 = _생각틀_본문(fence)
-    if 틀.rows:
-        행수 = len(틀.rows)
-    elif 행수원본:
-        try:
-            행수 = int(행수원본)
-        except ValueError:
-            return []  # 정수 검사(ints)가 이미 잡는다
-        if 행수 < 1:
-            return []  # 범위 검사(ints, 최솟값 1)가 이미 잡는다
-    else:
-        행수 = max(len(본문), 틀.blank_rows)
-
-    문제: list[str] = []
-    if len(본문) > 행수:
-        문제.append(f"생각틀 본문이 표보다 크다: {len(본문)}줄 > {이름} {행수}줄")
-    for i, 칸들 in enumerate(본문[:행수], start=1):
-        if len(칸들) > 틀.columns:
-            문제.append(f"생각틀 본문 {i}번째 줄이 표보다 넓다: {len(칸들)}칸 > {이름} {틀.columns}칸")
-        if any(칸.startswith("![") for 칸 in 칸들):
-            문제.append("생각틀 칸에는 그림을 넣을 수 없다 — 그림은 생각틀 앞에 그림 줄로 둔다")
-    return 문제
-
-
 # --- 칸 안 그림 후보 — 각 블록의 "본문 칸"(들어오는 값이 곧 셀 글자가 되는 자리) 중
 # 그림 줄일 수 있는 자리만 고른다. 머리행·라벨열처럼 cols=/rows=/head= **속성값**으로
 # 오는 칸은 후보에서 뺀다 — 그 값은 펜스 머리 줄(속성)에 적으므로 그림 줄 문법
@@ -419,10 +379,6 @@ SPECS: dict[str, BlockSpec] = {
     "나란히": BlockSpec(
         required=("cols",), ints=(("rows", 1),),
         body_shape=_나란히_본문_문제, picture_cells=_나란히_칸_후보,
-    ),
-    # 틀의 모양은 생각틀.json 이 정한다 — 속성은 어느 틀인지, 빈 행·빈칸 높이를 바꿀지뿐이다.
-    "생각틀": BlockSpec(
-        required=("frame",), ints=(("rows", 1), ("lines", 1)), body_shape=_생각틀_본문_문제,
     ),
 }
 STRUCTURAL: dict[str, type] = {"정의빈칸": Body, "발문": Prompt, "그림칸": Figure}
@@ -774,43 +730,9 @@ def _나란히_계획(kit: Kit, fence: Fence, base_dir: Path) -> TablePlan:
     )
 
 
-def _비율_폭들(전체: int, 비율: tuple[int, ...]) -> list[int]:
-    """전체 폭을 비율대로 나눈다 — 반올림 나머지는 마지막 열이 갖는다(합이 정확히 전체)."""
-    앞 = [round(전체 * 값 / sum(비율)) for 값 in 비율[:-1]]
-    return [*앞, 전체 - sum(앞)]
-
-
-def _생각틀_계획(kit: Kit, fence: Fence, base_dir: Path) -> TablePlan:
-    # base_dir 는 안 쓴다 — 칸 안 그림을 받지 않는다(_생각틀_본문_문제가 미리 거부한다).
-    틀: Frame = FRAMES[_attr(fence, "frame")]
-    본문 = _생각틀_본문(fence)
-    행수 = len(틀.rows) or _int_attr(fence, "rows", max(len(본문), 틀.blank_rows))
-    줄들 = 틀.lines if 틀.rows else 틀.lines * 행수
-    if _raw_attr(fence, "lines"):
-        줄들 = (_int_attr(fence, "lines", 1),) * 행수
-    폭들 = _비율_폭들(kit.body_width, 틀.widths)
-
-    rows: list[tuple[CellPlan, ...]] = []
-    높이 = 0
-    if 틀.head:
-        머리 = (("",) if 틀.rows else ()) + 틀.head
-        rows.append(tuple(CellPlan("label", 글, width=폭) for 글, 폭 in zip(머리, 폭들)))
-        높이 += kit.furniture["rowHeight"]["label"]
-    for 행 in range(행수):
-        # 한 줄은 답칸 한 줄 높이다 — 학생이 손으로 쓸 자리라 글자 줄(cell)보다 높다.
-        행높이 = 줄들[행] * kit.furniture["rowHeight"]["answer"]
-        글들 = ((본문[행] if 행 < len(본문) else []) + [""] * 틀.columns)[:틀.columns]
-        칸들 = [CellPlan("label", 틀.rows[행], height=행높이)] if 틀.rows else []
-        칸들 += [CellPlan("cell", 글, height=행높이) for 글 in 글들]
-        rows.append(tuple(replace(칸, width=폭) for 칸, 폭 in zip(칸들, 폭들)))
-        높이 += 행높이
-    return TablePlan("생각틀", tuple(rows), height=높이)
-
-
 PLANNERS: dict[str, Callable[[Kit, Fence, Path], TablePlan]] = {
     "라벨설명": _라벨설명_계획, "용어카드": _용어카드_계획, "비교표": _비교표_계획,
     "데이터표": _데이터표_계획, "답칸": _답칸_계획, "강조박스": _강조박스_계획, "나란히": _나란히_계획,
-    "생각틀": _생각틀_계획,
 }
 
 

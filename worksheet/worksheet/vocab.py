@@ -9,6 +9,6 @@ kit.py가 blocks.py를 직접 import하면 순환(blocks.py는 이미 kit.py를 
 from __future__ import annotations
 
 FENCE_BLOCKS: frozenset[str] = frozenset({
-    "라벨설명", "용어카드", "비교표", "데이터표", "답칸", "강조박스", "나란히", "생각틀",
+    "라벨설명", "용어카드", "비교표", "데이터표", "답칸", "강조박스", "나란히",
 })
 STRUCTURAL_BLOCKS: frozenset[str] = frozenset({"정의빈칸", "발문", "그림칸"})
