@@ -1,10 +1,11 @@
-"""FrontMatter + 파생값 → 머리 값 채움. 두 방식이다(킷이 정한다).
+"""FrontMatter + 파생값 → 머리 값 채움. 두 방식이고 한 킷이 함께 쓸 수 있다(킷이 정한다).
 - 누름틀: kit.slots(슬롯 이름 → 누름틀 id) + 출제교사 셀(kit.teacher_cell).
 - 글자 자리: kit.text_slots — 결재 표 칸·유의 상자·꼬리말 문단의 글에서 정규식으로 찾아 바꾼다.
 """
 
 from __future__ import annotations
 
+import difflib
 import re
 
 from hwpx.document import HwpxDocument
@@ -275,12 +276,17 @@ def replace_across(p, rx: re.Pattern, new: str, *, unmark: bool = False) -> bool
     return True
 
 
+def _fill_names(slot: dict) -> list[str]:
+    """글자 자리 슬롯의 fill 틀이 쓰는 값 이름들."""
+    return re.findall(r"{([^{}]*)}", slot["fill"])
+
+
 def slot_value(slot: dict, values: dict[str, str | None], fm: FrontMatter) -> str | None:
     """슬롯 fill 틀을 values로 채운다 — 쓰인 값 가운데 None(미확정)이 있으면 None(그 슬롯은 건드리지 않는다)."""
     vals = dict(values)
     if "each" in slot:  # 여러 명(출제교사): 이름마다 each 틀, join으로 잇는다
         vals[slot["name"]] = slot.get("join", ", ").join(slot["each"].format(name=n) for n in fm.teachers())
-    keys = re.findall(r"{(\w+)}", slot["fill"])
+    keys = _fill_names(slot)
     if any(vals.get(k) is None for k in keys):
         return None
     return slot["fill"].format(**{k: vals[k] for k in keys})
@@ -348,6 +354,7 @@ def _text_values(fm: FrontMatter, *, question_count: int, total_points: float, p
             # 미정(초안)은 자리표시를 그대로 찍는다 — 양식의 예시 값이 진짜 값처럼 남지 않게
             "월": 시행["월"] or "__", "일": 시행["일"] or "__", "요일": 시행["요일"] or "_", "교시": 시행["교시"] or "_",
             "만점": _fmt_points(fm.만점), "선택형_만점": _fmt_points(total_points), "문항수": str(question_count),
+            "출제교사": ", ".join(fm.teachers()),
             "총쪽수": None if page_count is None else str(page_count),
             # 양면 인쇄 장 수 = ⌈면 수 ÷ 2⌉ (유의 상자 '시험지 - ○장 ○면')
             "양면장수": None if page_count is None else str((page_count + 1) // 2),
@@ -415,14 +422,73 @@ def auto_total_pages(doc: HwpxDocument, kit: Kit) -> list[str]:
     return notes
 
 
+def _all_values(fm: FrontMatter, **counts) -> tuple[dict[str, str | None], dict[str, str | None]]:
+    """(누름틀 값, 글자 자리 값) — 두 방식이 같은 이름을 모두 안다. 한쪽에만 있는 이름은 다른 쪽 값을 쓰고, 둘 다 있으면
+    제 방식의 값이다(미정이면 누름틀은 None으로 자리표시를 남기고, 글자 자리는 `__`를 찍는다)."""
+    필드, 글자 = slot_values(fm, **counts), _text_values(fm, **counts)
+    return {**글자, **필드}, {**필드, **글자}
+
+
+# 원고 머리 키 이름을 그대로 쓴 틀 — 값은 나뉘어 있으므로 나눈 이름으로 쓰는 틀을 알려 준다
+_머리_키_틀 = {"시행": "{월}월 {일}일 ({요일}) {교시}교시", "대상": "{학년}학년 {반_시작}반~{반_끝}반",
+             "인쇄": "{인쇄매수}매 * {묶음}묶음"}
+_빈_머리 = FrontMatter(양식="", 학년도=0, 학년=0, 학기=0, 차=0, 과목="", 과목코드=None, 시행="__월 __일 (_) _교시",
+                    대상=None, 인쇄=None, 출제교사="")
+
+
+def value_names() -> list[str]:
+    """누름틀 `slots`의 이름과 글자 자리 `fill` 틀의 `{이름}`으로 쓸 수 있는 값 이름 전부."""
+    return sorted(_all_values(_빈_머리, question_count=0, total_points=0.0, page_count=None)[0])
+
+
+def unknown_slot_names(kit: Kit) -> list[str]:
+    """킷이 엔진이 모르는 값 이름을 쓴 자리 → 고칠 말. 그 자리는 채워지지 않아 양식의 예시 값이 남는다(등록·조판 때 알린다)."""
+    아는 = value_names()
+
+    def 안내(name: str, 틀: bool) -> str:
+        if name in _머리_키_틀:
+            쓸 = _머리_키_틀[name]
+            return f"나눈 이름으로 쓴다: {쓸 if 틀 else ', '.join(re.findall(r'{(.+?)}', 쓸))}"
+        비슷 = difflib.get_close_matches(name, 아는, n=3)
+        return (f"비슷한 이름: {', '.join(비슷)} · " if 비슷 else "") + f"쓸 수 있는 이름: {', '.join(아는)}"
+
+    out = [f"누름틀 {name!r}: 모르는 칸 이름이라 채우지 못한다 — {안내(name, False)}"
+           for name in kit.slot_ids() if name not in 아는]
+    for slot in kit.text_slots:
+        더 = {slot["name"]} if "each" in slot else set()
+        out += [f"글자 자리 {slot['name']!r}: 모르는 칸 이름 {{{name}}}이라 채우지 못하고 양식 글이 남는다 — {안내(name, True)}"
+                for name in dict.fromkeys(_fill_names(slot)) if name not in 아는 and name not in 더]
+        쓴 = set(_fill_names(slot))
+        if 쓴 & _쪽_이름 and 쓴 - _쪽_이름:  # 쪽 수는 렌더 뒤에 따로 채워 다른 값과 한 틀에 두지 못한다
+            out.append(f"글자 자리 {slot['name']!r}: {{총쪽수}}·{{양면장수}}를 다른 값과 한 틀에 써서 채우지 못하고 양식 글이 남는다"
+                       " — 쪽 수 자리를 따로 나눈다")
+    return out
+
+
+def unfilled_slots(kit: Kit, fm: FrontMatter) -> list[str]:
+    """이번 원고로는 채우지 못하는 자리 → 알릴 말. 원고 머리에 그 값의 키가 아예 없는 것만이다 — `__`로 적은 미정은 초안
+    표시(verify M7c)가, 모르는 이름은 unknown_slot_names가, 쪽 수는 렌더 루프가 맡는다."""
+    없는 = {}
+    if fm.과목코드 is None:
+        없는["과목코드"] = "과목코드"
+    if fm.대상 is None:
+        없는 |= dict.fromkeys(("반_시작", "반_끝"), "대상")
+    if fm.인쇄 is None:
+        없는 |= dict.fromkeys(("인쇄매수", "묶음", "인쇄합계"), "인쇄")
+    누름틀_없는 = 없는 | ({"학년": "대상"} if fm.대상 is None else {})
+    자리 = [(name, [누름틀_없는[name]]) for name in kit.slot_ids() if name in 누름틀_없는]
+    자리 += [(slot["name"], [없는[n] for n in _fill_names(slot) if n in 없는]) for slot in kit.text_slots]
+    return [f"'{name}' 자리를 채우지 못했다 — 원고 머리에 {', '.join(dict.fromkeys(키))} 줄이 없다"
+            for name, 키 in 자리 if 키]
+
+
 def fill_slots(doc: HwpxDocument, kit: Kit, fm: FrontMatter, *, question_count: int,
                total_points: float, page_count: int | None = None) -> dict[str, str]:
-    if kit.text_slots:
-        tv = _text_values(fm, question_count=question_count, total_points=total_points, page_count=page_count)
-        return {k: v for k, v in fill_text_slots(doc, kit, fm, tv).items() if v is not None}
-    values = slot_values(fm, question_count=question_count, total_points=total_points, page_count=page_count)
-    p0 = doc.sections[0].paragraphs[0]
+    """글자 자리(kit.text_slots)를 먼저 — 찾을 글(find)은 채우기 전 양식 글 기준이다 — 그다음 누름틀(kit.slots)·출제교사 칸."""
+    values, tv = _all_values(fm, question_count=question_count, total_points=total_points, page_count=page_count)
     채움: dict[str, str] = {}
+    if kit.text_slots:
+        채움 = {k: v for k, v in fill_text_slots(doc, kit, fm, tv).items() if v is not None}
     for slot, fid in kit.slot_ids().items():
         v = values.get(slot)
         if v is None:
@@ -467,12 +533,15 @@ def _반_사이_쉼표(doc: HwpxDocument, kit: Kit, fid: str) -> None:
     raise ValueError("대상 반 목록: 반_시작 누름틀 끝을 찾지 못했다")
 
 
+_쪽_이름 = frozenset({"총쪽수", "양면장수"})
+
+
 def _page_slots(kit: Kit) -> list[dict]:
     """'총쪽수' 말고 쪽 수에만 기대는 글자 자리 — 틀에 {총쪽수}·{양면장수}만 쓴 슬롯."""
     out = []
     for slot in kit.text_slots:
-        keys = set(re.findall(r"{(\w+)}", slot["fill"]))
-        if slot["name"] != "총쪽수" and keys and keys <= {"총쪽수", "양면장수"}:
+        keys = set(_fill_names(slot))
+        if slot["name"] != "총쪽수" and keys and keys <= _쪽_이름:
             out.append(slot)
     return out
 
@@ -483,6 +552,9 @@ def pages_filled(doc: HwpxDocument, kit: Kit, pages: int) -> bool:
     if total is not None and total != str(pages):
         return False
     쪽값 = {"총쪽수": str(pages), "양면장수": str((pages + 1) // 2)}
+    if "양면장수" in kit.slot_ids():
+        if {f.field_id: f.value for f in doc.fields.all}.get(kit.slots["양면장수"]) != 쪽값["양면장수"]:
+            return False
     for slot in _page_slots(kit):
         want = slot["fill"].format(**쪽값)
         rx = re.compile(slot["find"])
@@ -492,22 +564,20 @@ def pages_filled(doc: HwpxDocument, kit: Kit, pages: int) -> bool:
 
 
 def fill_total_pages(doc: HwpxDocument, kit: Kit, pages: int) -> None:
-    """총쪽수만 다시 채운다 — 렌더로 쪽수가 확정된 뒤(layout.settle). 누름틀 또는 글자 자리 슬롯."""
-    if "총쪽수" not in kit.slots:
-        # 쪽 수에 기대는 글자 자리 전부 — '총쪽수' 슬롯과, 틀에 {총쪽수}·{양면장수}를 쓴 슬롯(유의 상자 '○장 ○면' 등)
-        쪽값 = {"총쪽수": str(pages), "양면장수": str((pages + 1) // 2)}
-        자동 = read_total_pages(doc, kit) is None  # auto_total_pages로 한/글 자동 번호가 된 총쪽수는 채울 숫자가 없다
-        for slot in [s for s in kit.text_slots if s["name"] == "총쪽수" and not 자동] + _page_slots(kit):
-            keys = set(re.findall(r"{(\w+)}", slot["fill"]))
-            rx = re.compile(slot["find"])
-            new = slot["fill"].format(**{k: 쪽값[k] for k in keys})
-            if not any([replace_across(p, rx, new, unmark=kit.admin.get("unmark", False))
-                        for p in _slot_paragraphs(doc, kit, slot["where"])]):
-                raise ValueError(f"{slot['name']} 글자 자리 {slot['find']!r}가 {slot['where']}에 없다")
-        doc.sections[0].mark_dirty()
-        return
-    fid = kit.slots["총쪽수"]
-    doc.fields.fill(str(pages), field_id=fid)
-    for run in _field_value_runs(admin_paragraphs(doc, kit), fid):
-        _unred(doc, run)
+    """쪽 수 자리만 다시 채운다 — 렌더로 쪽수가 확정된 뒤(layout.settle). 글자 자리와 누름틀을 모두 채운다."""
+    쪽값 = {"총쪽수": str(pages), "양면장수": str((pages + 1) // 2)}
+    # 쪽 수에 기대는 글자 자리 전부 — '총쪽수' 슬롯과, 틀에 {총쪽수}·{양면장수}를 쓴 슬롯(유의 상자 '○장 ○면' 등)
+    # auto_total_pages로 한/글 자동 번호가 된 총쪽수는 채울 숫자가 없다(누름틀이면 자동으로 바꾸지 않는다)
+    자동 = "총쪽수" not in kit.slots and read_total_pages(doc, kit) is None
+    for slot in [s for s in kit.text_slots if s["name"] == "총쪽수" and not 자동] + _page_slots(kit):
+        rx = re.compile(slot["find"])
+        new = slot["fill"].format(**{k: 쪽값[k] for k in _fill_names(slot)})
+        if not any([replace_across(p, rx, new, unmark=kit.admin.get("unmark", False))
+                    for p in _slot_paragraphs(doc, kit, slot["where"])]):
+            raise ValueError(f"{slot['name']} 글자 자리 {slot['find']!r}가 {slot['where']}에 없다")
+    for name, fid in kit.slot_ids().items():
+        if name in 쪽값:
+            doc.fields.fill(쪽값[name], field_id=fid)
+            for run in _field_value_runs(admin_paragraphs(doc, kit), fid):
+                _unred(doc, run)
     doc.sections[0].mark_dirty()

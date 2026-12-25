@@ -135,6 +135,7 @@ def verify_document(doc: HwpxDocument, kit: Kit, *, expect_answers: dict[str, st
     heads = question_heads(doc)
     tail = _tail_index(doc, kit.tailbox["match_text"])
     from .preserve import inside, ranges
+    from .slots import unknown_slot_names
 
     kept = ranges(doc)  # 보존 구간(원본 모양 그대로 심은 서술형 등)은 양식 모양 검사(M7a·M7b)에서 뺀다 — 원본 그대로가 목적이다
     if heads:
@@ -156,6 +157,7 @@ def verify_document(doc: HwpxDocument, kit: Kit, *, expect_answers: dict[str, st
         unfilled = (ph is not None and v == ph) or v == "" or set(v) <= {"_"}
         if unfilled:
             fs.append(_f("M7c", f"슬롯 {slot} 미확정: {v!r}", "W" if draft else "E"))
+    fs += [_f("M7c", 말) for 말 in unknown_slot_names(kit)]  # 킷이 틀렸다 — 초안이어도 오류
     text = _section_text(doc)
     for w in kit.forbidden_text:
         if w in text:

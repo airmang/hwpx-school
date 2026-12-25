@@ -460,6 +460,21 @@ def test_다시_조판이_끝까지_가면_옛_것과_바꾼다(tmp_path, monkey
     assert "진행 중" not in after["보고.md"].decode("utf-8") and "기계 잔존" in after["보고.md"].decode("utf-8")
 
 
+def test_채우지_못한_양식_칸을_확인_필요에_적는다(tmp_path, monkeypatch):
+    """킷의 모르는 칸 이름({대상})과 원고에 없는 값({과목코드}) — 조판은 하되 말없이 '완성'으로 끝나지 않는다."""
+    kit, render_fn = _가짜_조판(monkeypatch)
+    자리 = {"where": {"notice": True}, "find": "유의 사항"}
+    kit = dataclasses.replace(kit, text_slots=[*kit.text_slots, {"name": "대상칸", "fill": "{대상}", **자리},
+                                               {"name": "코드칸", "fill": "{과목코드}", **자리}])
+    md = _온전한_원고(tmp_path)
+    md.write_text(re.sub(r"^과목코드:.*\n", "", md.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")
+    r = build(md, kit, tmp_path / "out", form_path=합성_서식, render_fn=render_fn, pack="greedy", lint_block=False)
+    assert [n for n in r.notes if "모르는 칸 이름 {대상}" in n] and [n for n in r.notes if "'코드칸'" in n and "과목코드" in n]
+    assert [f for f in errors(r.findings["문항지"]) if "{대상}" in f.msg]  # 끝 코드 2(기계 잔존)
+    확인 = r.보고.read_text(encoding="utf-8").split("## 확인 필요")[1].split("\n## ")[0]
+    assert "{학년}학년 {반_시작}반~{반_끝}반" in 확인
+
+
 def test_작업_폴더를_못_바꿔도_조판은_끝난다(tmp_path, monkeypatch):
     """앞 실행의 _렌더/를 다 지우지 못해 이름을 못 바꾸면(열려 있는 pdf 등) 그 위에 겹쳐 넣는다 — 두 판은 이미 게시됐다."""
     import exam_kit.build as B

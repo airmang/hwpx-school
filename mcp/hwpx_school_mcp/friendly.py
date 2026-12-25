@@ -218,6 +218,20 @@ def build_answer(code: int, text: str, out_dir: Path, stem: str, *, patch: bool 
                   파일=files, 쪽_그림=pages, 기술_기록=_tail(text, 15))
 
 
+_FORM_CHECK = re.compile(r"^양식 칸 점검: 고칠 곳 \d+$", re.M)
+
+
+def form_check_answer(code: int, text: str, name: str) -> Answer:
+    """exam onboard check 끝 코드: 0 문제없음 · 1 고칠 곳. 예외도 1로 끝나므로 점검 줄이 있는지 먼저 본다."""
+    if code not in (0, 1) or _is_traceback(text) or not _FORM_CHECK.search(text):
+        return stopped(text)
+    checks = [ln[2:] for ln in text[_FORM_CHECK.search(text).end():].splitlines() if ln.startswith("- ")]
+    if code == 0 and not checks:
+        return Answer("완성", f"'{name}' 양식 등록에 빠진 곳이 없습니다. 이제 시험지를 만들 수 있습니다.", 기술_기록=_tail(text, 15))
+    return Answer("확인할 곳 있음", f"'{name}' 양식 등록에서 맞추지 못한 자리가 {len(checks)}군데 있습니다. 제가 마저 맞추겠습니다.",
+                  확인할_곳=checks, 기술_기록=_tail(text))
+
+
 def simple_answer(code: int, text: str, ok_msg: str, files: dict[str, str] | None = None,
                   ok_codes: tuple[int, ...] = (0,)) -> Answer:
     if code in ok_codes and not _is_traceback(text):

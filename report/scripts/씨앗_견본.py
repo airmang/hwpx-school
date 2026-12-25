@@ -89,6 +89,15 @@ def _문단(doc: HwpxDocument, 글: str, 글자: str, 문단: str | None = None)
     return doc.add_paragraph(글, char_pr_id_ref=글자, para_pr_id_ref=문단, inherit_style=False)
 
 
+# 표 칸 위아래 여백(HWPUNIT) — 기본 141(0.5mm)은 글이 선에 닿아 보인다. 줄 표는 1mm, 제목을 담은 한 칸 상자는 1.5mm.
+칸여백, 상자여백 = 283, 425
+
+
+def _위아래여백(table, 값: int) -> None:
+    """표의 칸 안쪽 여백에서 위아래만 바꾼다(좌우는 그대로)."""
+    table.set_in_margins(top=값, bottom=값)
+
+
 def _칸(table, 행: int, 열: int, 글: str, 글자: str, 문단: str | None = None) -> None:
     table.cell(행, 열).text = 글
     for p in table.cell(행, 열).paragraphs:
@@ -137,6 +146,7 @@ def main(out_dir: str | Path | None = None) -> None:
     # 제목표 — 위아래 굵은 선 사이에 두 줄 제목
     표제 = doc.add_table(1, 1)
     표제.set_cell_border_fill(0, 0, 표제선)
+    _위아래여백(표제, 상자여백)
     셀 = 표제.cell(0, 0)
     셀.text = "{{표제.위}}"
     셀.add_paragraph("{{표제.아래}}")
@@ -156,6 +166,7 @@ def main(out_dir: str | Path | None = None) -> None:
     _문단(doc, "", 글자["띠간격"], 문단["붙임"])
     띠 = doc.add_table(1, 3, para_pr_id_ref=문단["붙임"])
     띠.set_column_widths([2, 0.3, 17])
+    _위아래여백(띠, 칸여백)
     _칸(띠, 0, 0, "{{띠.번호}}", 글자["띠번호"], 문단["가운데"])
     _칸(띠, 0, 2, " {{띠.제목}}", 글자["띠제목"])
     띠.set_cell_border_fill(0, 0, 띠채움)
@@ -174,6 +185,7 @@ def main(out_dir: str | Path | None = None) -> None:
         합계 = 이름 == "예산표"
         표 = doc.add_table(3 if 합계 else 2, len(열들), border_fill_id_ref=표선)
         표.set_column_widths([폭 for _, _, 폭 in 열들])
+        _위아래여백(표, 칸여백)
         for 열, (머리, 칸, _) in enumerate(열들):
             _칸(표, 0, 열, 머리, 글자["표머리"], 문단["가운데"])
             표.set_cell_border_fill(0, 열, 머리칸)
@@ -212,6 +224,7 @@ def main(out_dir: str | Path | None = None) -> None:
     # 늘어난다. 가운데를 주지 않으면 그 행이 지워진다. 사람은 줄바꿈마다 한 줄.
     _문단(doc, "", 글자["간격"])
     조직 = doc.add_table(4, 1, border_fill_id_ref=표선)
+    _위아래여백(조직, 칸여백)
     _칸(조직, 0, 0, "{{조직도.위}}", 글자["조직위"], 문단["가운데"])
     조직.set_cell_border_fill(0, 0, 띠채움)
     _칸(조직, 1, 0, "{{조직도.가운데}}", 글자["표머리"], 문단["가운데"])

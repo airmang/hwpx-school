@@ -71,6 +71,28 @@ def _fit_page(table, total: int) -> None:
     table.element.find(f"{HP}sz").set("height", str(total))
 
 
+def _flow_frame(table) -> None:
+    """원본은 바깥 틀 표가 글 뒤(BEHIND_TEXT)에 떠 있어, 틀 밖에 더한 글이 첫 줄부터 큰 제목과 겹쳐 찍힌다.
+    자리 차지(TOP_AND_BOTTOM)로 바꿔 틀 밖 글이 틀 아래로 이어지게 한다(한/글 2024 렌더 확인)."""
+    table.set_position(text_wrap="TOP_AND_BOTTOM")
+
+
+def _flow_body(frame) -> None:
+    """원본은 본문 상자가 '글자처럼 취급'이고 쪽에서 나뉘지 않아, 글이 길면 통째로 2쪽으로 밀리고 종이 밖으로 나간 줄은
+    인쇄되지 않는다(한/글 2024에서 45줄부터). 상자가 쪽마다 닫힌 테두리로 나뉘게 한다."""
+    (box,) = frame.cell(3, 0).paragraphs[-1].tables
+    assert box.cell(0, 0).text == "{{본문}}"
+    box.page_split = "CELL"
+    box.set_position(treat_as_char=False, horizontal_alignment="CENTER")
+
+
+def _flow_items(table) -> None:
+    """원본은 항목 표가 '글자처럼 취급'이라 길어지면 통째로 다음 쪽으로 밀려 첫 쪽에 제목만 남는다. 끄고 쪽 경계에서
+    칸을 나누게 한다. 표를 담은 문단이 가운데 정렬이었으므로 표 자리도 가운데로 둔다."""
+    table.page_split = "CELL"
+    table.set_position(treat_as_char=False, horizontal_alignment="CENTER")
+
+
 def _letter(src: Path, out: Path, reply: bool) -> dict:
     doc = HwpxDocument.open(str(src))
     defaults: dict[str, str] = {}
@@ -99,7 +121,7 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
     _replace(doc, "  안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
              "본문", defaults, keep=False)
 
-    if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 틀 표가 글 뒤에 떠 있어(원본 그대로) 표 밖 문단은 위에 겹친다.
+    if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 표 밖 문단은 틀 아래로 나간다(_flow_frame).
         last = table.cell(4, 0)
         center = last.paragraphs[1].para_pr_id_ref  # 학교장 줄의 가운데 정렬
         left = body[3].para_pr_id_ref  # ' 학부모님 안녕하십니까?'의 왼쪽 정렬
@@ -108,6 +130,8 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
         last.set_size(height=last.height + REPLY_H)
         defaults.update({"회신제목": "회 신 서", "회신내용": "", "회신안내": ""})
     _fit_page(table, FIT)
+    _flow_frame(table)
+    _flow_body(table)
 
     # 끝 — 날짜·학교장
     _replace(doc, "20○○. ○. ○.", "작성일", defaults)
@@ -140,6 +164,7 @@ def _minutes(src: Path, out: Path) -> dict:
         for p in cell.paragraphs[1:]:
             p.remove()
         cell.paragraphs[0].text = ""
+    _flow_items(table)
     doc.save(out)
     return {"파일": out.name, "칸": {k: f"{v} > right" for k, v in ITEMS.items()},
             "기본값": dict(sorted(defaults.items()))}

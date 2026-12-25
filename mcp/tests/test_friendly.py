@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from hwpx_school_mcp.friendly import LINT_HINTS, build_answer, lint_answer, stopped
+from hwpx_school_mcp.friendly import LINT_HINTS, build_answer, form_check_answer, lint_answer, stopped
 
 TB = "Traceback (most recent call last):\n  File \"x.py\", line 1, in <module>\n"
 
@@ -66,3 +66,10 @@ def test_build_success_lists_files_pages_and_checks(tmp_path: Path):
 
 def test_patch_needs_rebuild(tmp_path: Path):
     assert build_answer(3, "다시 조판 필요", tmp_path, "x", patch=True).상태 == "다시 만들어야 함"
+
+
+def test_form_check_lists_unknown_names():
+    a = form_check_answer(1, "양식 칸 점검: 고칠 곳 1\n- 글자 자리 '대상': 모르는 칸 이름 {대상}이라 채우지 못하고 양식 글이 남는다", "우리학교")
+    assert a.상태 == "확인할 곳 있음" and len(a.확인할_곳) == 1 and "{대상}" in a.확인할_곳[0]
+    assert form_check_answer(0, "양식 칸 점검: 고칠 곳 0\n", "우리학교").상태 == "완성"
+    assert form_check_answer(1, TB + "KeyError: 'form'", "우리학교").상태 == "멈춤"

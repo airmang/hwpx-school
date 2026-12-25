@@ -309,6 +309,25 @@ def _flow_new_tables(doc: HwpxDocument, original: set[int] | None) -> tuple[int,
     return len(added), bool(current & original)
 
 
+def _is_gray(color: str | None) -> bool:
+    """옅은 회색 글자인가 — 서식이 쓰는 법을 적는 안내 글 색이다. 검정에 가까운 회색과 빨강·파랑은 서식의 뜻으로 보고 둔다."""
+    m = re.fullmatch(r"#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})", color or "")
+    if m is None:
+        return False
+    rgb = [int(x, 16) for x in m.groups()]
+    return max(rgb) - min(rgb) <= 0x10 and min(rgb) >= 0x60
+
+
+def _blacken(doc: HwpxDocument, cell: Any) -> None:
+    """채운 칸의 옅은 회색 글을 검정으로 — 값은 그 칸 첫 글 조각의 모양을 물려받는데, 그 조각이 회색 안내 글이나 빈칸이면
+    선생님이 쓴 값까지 회색으로 찍힌다. 색만 바꾸고 글꼴·크기는 그대로 둔다."""
+    for paragraph in cell.paragraphs:
+        for run in paragraph.runs:
+            style = doc.styles.char_property(run.char_pr_id_ref) if run.text.strip() else None
+            if style is not None and _is_gray(style.attributes.get("textColor")):
+                run.char_pr_id_ref = doc.styles.ensure_run(base_char_pr_id_ref=run.char_pr_id_ref, color="#000000")
+
+
 def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[str, Any]:
     """채울 값(data)으로 킷의 서식 하나를 채워 output(.hwpx)에 쓴다.
 
@@ -351,7 +370,9 @@ def fill(data: dict[str, Any], kit_dir: str | Path, output: str | Path) -> dict[
         paths[path] = value
         path_names[path] = key
     result = fill_by_path(doc, paths) if paths else {"applied": [], "failed": []}
+    tables = doc.tables.with_nested if result["applied"] else ()  # 채우기 답의 table_index와 같은 차례
     for item in result["applied"]:
+        _blacken(doc, tables[item["table_index"]].cell_map[item["row"]][item["col"]].cell)
         filled.append(path_names.get(item["path"], item["path"]))
     for item in result["failed"]:
         failed.append({"칸": path_names.get(item["path"], item["path"]), "까닭": item["reason"]})
