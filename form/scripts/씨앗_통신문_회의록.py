@@ -73,7 +73,7 @@ def _fit_page(table, total: int) -> None:
 
 def _flow_frame(table) -> None:
     """원본은 바깥 틀 표가 글 뒤(BEHIND_TEXT)에 떠 있어, 틀 밖에 더한 글이 첫 줄부터 큰 제목과 겹쳐 찍힌다.
-    자리 차지(TOP_AND_BOTTOM)로 바꿔 틀 밖 글이 틀 아래(다음 쪽)로 이어지게 한다."""
+    자리 차지(TOP_AND_BOTTOM)로 바꿔 틀 밖 글이 틀 아래로 이어지게 한다(한/글 2024 렌더 확인)."""
     table.set_position(text_wrap="TOP_AND_BOTTOM")
 
 
@@ -112,7 +112,7 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
     _replace(doc, "  안내 본문 또는 조사 설명을 씁니다. 학부모가 무엇을, 언제까지, 어떻게 하면 되는지 분명히 적습니다.",
              "본문", defaults, keep=False)
 
-    if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 틀 표가 한 쪽을 다 차지해 표 밖 문단은 다음 쪽으로 넘어간다.
+    if reply:  # 회신란은 바깥 틀 표의 마지막 칸, 날짜·학교장 아래에 — 표 밖 문단은 틀 아래로 나간다(_flow_frame).
         last = table.cell(4, 0)
         center = last.paragraphs[1].para_pr_id_ref  # 학교장 줄의 가운데 정렬
         left = body[3].para_pr_id_ref  # ' 학부모님 안녕하십니까?'의 왼쪽 정렬

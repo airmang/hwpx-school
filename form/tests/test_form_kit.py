@@ -163,6 +163,16 @@ def test_filled_text_is_black_where_the_form_had_gray_guidance(tmp_path, form, f
     assert {s.attributes["textColor"] for s in styles} == {"#000000"}
 
 
+def test_sample_forms_flow_in_hancom():
+    """한/글 2024로 확인한 표 배치 — 회의록 항목 표는 쪽 경계에서 나뉘고, 통신문 틀 밖 글은 제목과 겹치지 않는다."""
+    doc = HwpxDocument.open(str(KITS / "회의록" / "회의록.hwpx"))
+    items = next(t for t in doc.tables.with_nested if t.cell_map[0][0].cell.text == "회 의 명")
+    assert items.treat_as_char is False and items.page_split == "CELL"
+    for name in ("가정통신문", "가정통신문_회신서"):
+        frame = HwpxDocument.open(str(KITS / "가정통신문" / f"{name}.hwpx")).sections[0].paragraphs[0].tables[0]
+        assert frame.text_wrap == "TOP_AND_BOTTOM"
+
+
 def test_long_roster_flows_across_pages(tmp_path):
     """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
     people = [{"구분": "목격", "학년반": "2-3", "성명": f"학생{i}"} for i in range(60)]
