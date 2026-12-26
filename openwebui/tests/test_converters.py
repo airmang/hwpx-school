@@ -33,7 +33,7 @@ def test_report():
 | 중점 | 데이터 기반 |"""
     plan, warns = md2report.convert(md)
     roles = [b['role'] for b in plan['blocks']]
-    assert roles[:3] == ['표제', '날짜', '쪽나눔'], roles
+    assert roles[:3] == ['표제', '날짜', '띠'], roles
     assert plan['blocks'][0]['values'] == {'위': '｢2027학년도 디지털 수업 나눔｣', '아래': '교내 수업 공개 운영 계획'}
     bands = [b['values'] for b in plan['blocks'] if b['role'] == '띠']
     assert [b['번호'] for b in bands] == ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'] and bands[0]['제목'] == '추진 개요'
@@ -45,6 +45,14 @@ def test_report():
     assert budget['values'] == {'합계': '30,000'} and len(budget['rows']) == 1
     assert {'role': '2단계', 'text': '중점: 데이터 기반'} in plan['blocks']
     assert any('목록으로' in w for w in warns)
+
+
+def test_report_cover_page_only_for_long_body():
+    head = '# 2027학년도 디지털 시민교육 / 운영 계획\n날짜: 2027. 3.\n## 추진 개요\n'
+    short, _ = md2report.convert(head + '- 목적\n' * 20)
+    long, _ = md2report.convert(head + '- 목적\n' * 80)
+    assert '쪽나눔' not in [b['role'] for b in short['blocks']]
+    assert [b['role'] for b in long['blocks']][:3] == ['표제', '날짜', '쪽나눔']
 
 
 def test_report_unknown_month_is_still_the_date():

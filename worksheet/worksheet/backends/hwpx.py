@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from hwpx import HwpxDocument
+from hwpx.experimental import estimate_layout
 from hwpx.oxml.shape_position import line_width_mm_for_units
 
 from worksheet.blocks import plan_node
@@ -25,6 +26,8 @@ from worksheet.plan import (
     PicturePlan,
     Plan,
     TablePlan,
+    나뉘는_블록,
+    머리행_블록,
 )
 
 
@@ -149,13 +152,56 @@ def _표_그리기(doc: HwpxDocument, kit: Kit, plan: TablePlan, 캐시: dict[Pa
                 # 기본값(paraPr 0)으로 남기지 않는다. 글자가 없으니 charPr는 건드리지 않는다.
                 담는칸.paragraphs[-1].para_pr_id_ref = kit.para_pr["cell"]
                 _강조박스_빈_선행_문단_제거(담는칸)
+    _긴_표_나누기(doc, 표, plan)
+
+
+def _긴_표_나누기(doc: HwpxDocument, 표, plan: TablePlan) -> None:
+    """본문 높이의 1/3보다 긴 표는 쪽 끝에서 행 사이로 나뉘게 한다.
+
+    '글자처럼 취급' 표는 한/글이 나누지 않아 통째로 다음 쪽으로 가고, 앞쪽에 그만큼 빈자리가 남는다.
+    짧은 표는 그대로 한 덩어리로 둔다."""
+    if plan.block not in 나뉘는_블록 or len(plan.rows) < 3:
+        return
+    쪽 = doc.sections[0].properties
+    여백 = 쪽.page_margins
+    본문_높이 = 쪽.page_size.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
+    if 표.height * 3 <= 본문_높이:
+        return
+    표.treat_as_char = False
+    표.page_split = "CELL"
+    if plan.block in 머리행_블록:
+        표.set_header_rows(1, repeat=True)
+
+
+def _쪽_끝_머리행_올리기(doc: HwpxDocument) -> None:
+    """쪽 끝에 머리행만 남기고 넘어가는 표는 통째로 다음 쪽으로 보낸다(한 쪽보다 긴 표는 그대로 나눈다)."""
+    try:
+        표들 = estimate_layout(doc).tables
+    except Exception:  # 어림이 못 따라가는 문서는 나뉘는 대로 둔다
+        return
+    for 놓인 in 표들:
+        구역 = doc.sections[놓인.section]
+        문단_표들 = 구역.paragraphs[놓인.paragraph].tables
+        if 놓인.table or not 문단_표들:
+            continue  # 칸 안의 표나 도형 안의 표 — 번호는 품은 표까지 센 차례다
+        표 = 문단_표들[0]
+        행들 = [행 for 행 in 놓인.rows if not 행.repeated]
+        if 표.treat_as_char or not 행들:
+            continue
+        첫쪽_행수 = sum(행.page == 행들[0].page for 행 in 행들)
+        여백 = 구역.properties.page_margins
+        본문_높이 = 구역.properties.page_size.height - (여백.top + 여백.bottom + 여백.header + 여백.footer)
+        if 첫쪽_행수 < min(2, len(행들)) and sum((행.height or 0) for 행 in 행들) < 본문_높이 * 0.9:
+            표.treat_as_char = True
 
 
 def draw_block(doc: HwpxDocument, kit: Kit, plan: BlockPlan, *, 그림_캐시: dict[Path, str]) -> None:
     if isinstance(plan, TablePlan):
         _표_그리기(doc, kit, plan, 그림_캐시)
     elif isinstance(plan, ParagraphPlan):
-        doc.add_paragraph(plan.text, para_pr_id_ref=kit.para_pr[plan.para], char_pr_id_ref=kit.char_pr[plan.char])
+        문단 = doc.add_paragraph(plan.text, para_pr_id_ref=kit.para_pr[plan.para], char_pr_id_ref=kit.char_pr[plan.char])
+        if plan.para == "prompt":
+            문단.keep_with_next = True  # 물음은 바로 아래 답칸·표와 같은 쪽에 둔다
     elif isinstance(plan, FigurePlan):
         doc.add_picture(
             plan.path.read_bytes(), "png", width_mm=plan.width_mm, height_mm=plan.height_mm,
@@ -256,6 +302,9 @@ def draw_heading(doc: HwpxDocument, kit: Kit, plan: HeadingPlan):
         char_pr_id_ref=kit.char_pr["headline"],
         include_run=False,
     )
+    # 블록 표는 글자처럼 취급이라 남은 자리에 안 들어가면 통째로 다음 쪽에 간다. 제목을 다음
+    # 문단과 묶지 않으면 앞쪽 끝에 제목만 남는다(실한컴 2024에서 확인)
+    문단.keep_with_next = True
 
     # treat_as_char=True 라야 실한컴에서 제목과 같은 줄에 온다
     타원 = 문단.add_ellipse(
@@ -360,6 +409,7 @@ class HwpxWriter:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        _쪽_끝_머리행_올리기(self.doc)
         # 만든 날짜 = 고친 날짜 = 지금(SOURCE_DATE_EPOCH가 있으면 그 시각) — 스켈레톤의 고정 날짜를 잇지 않는다
         # 양식(스켈레톤)에서 따라온 사람 이름은 걷고, 자유 꼴 날짜(date)도 만든 날짜와 같은 순간으로
         때 = _적는_순간()

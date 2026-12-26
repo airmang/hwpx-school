@@ -170,6 +170,15 @@ def test_제목은_타원_텍스트_순서로_놓인다(문서):
     assert HwpxDocument.open(out).validate().ok
 
 
+def test_제목은_다음_문단과_한쪽에_묶인다(문서):
+    """제목만 앞쪽 끝에 남지 않게 — 다음에 오는 본문 문단까지 묶이면 안 된다."""
+    doc, kit, _ = 문서
+    제목 = add_heading(doc, kit, number=1, text="순서")
+    본문 = doc.add_paragraph("", para_pr_id_ref=kit.para_pr["body"])
+    assert 제목.keep_with_next is True
+    assert not 본문.keep_with_next
+
+
 def test_첫_제목에는_확인도장이_붙는다(문서):
     doc, kit, tmp_path = 문서
     add_heading(doc, kit, number=1, text="인간의 지능", with_stamp=True)

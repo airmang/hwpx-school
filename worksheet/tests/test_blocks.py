@@ -74,8 +74,10 @@ def test_발문은_표가_아니라_문단이다(문서):
     render_node(doc, kit, Prompt("아래 그림의 트리 구조에서 …"), base_dir=tmp_path)
 
     assert len(doc.tables) == 표_전
-    assert doc.paragraphs[-1].para_pr_id_ref == str(kit.para_pr["prompt"])
-    assert "아래 그림" in doc.paragraphs[-1].text
+    견줄_문단 = doc.add_paragraph("", para_pr_id_ref=kit.para_pr["prompt"])
+    견줄_문단.keep_with_next = True  # 킷의 prompt 서식에서 '다음 문단과 함께'만 켠 것과 같다
+    assert doc.paragraphs[-2].para_pr_id_ref == 견줄_문단.para_pr_id_ref
+    assert "아래 그림" in doc.paragraphs[-2].text
 
 
 def test_발문_run은_킷의_prompt_charPr를_쓴다(문서):

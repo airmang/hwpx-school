@@ -198,3 +198,14 @@ def test_문항_밖_블록은_그_자리에_블록과_빈_줄(kit):
     assert isinstance(p[1], TablePlan) and p[1].rows[0][0].lines == ("알림",)
     assert p[2] == ParaPlan((RunPlan("", "body"),), "body")
     assert p[3].runs[0].text == "1. 가 "
+
+
+def test_문항은_마지막_블록까지_다음_문단과_묶인다(kit):
+    """물음만 단 끝에 남고 자료·답칸이 다음 단으로 가면 안 된다."""
+    p = _계획(kit, "## 가 {2점}\n:::표답칸\nBFS\n:::\n:::답칸 (가)\n:::정답\n답\n:::\n")
+    assert [x.keep for x in p[1:5]] == [True, True, False, False]  # 발문·표답칸 | 답칸·빈 줄
+
+
+def test_꼬리는_득점표까지_한_덩어리다(kit):
+    꼬리 = _계획(kit, "## 가 {2점}\n:::정답\n답\n:::\n")[3:]
+    assert all(x.keep for x in 꼬리[:-1]) and not 꼬리[-1].keep
