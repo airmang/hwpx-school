@@ -104,6 +104,7 @@ class Settled:
     # 첫 렌더의 전체 쪽수가 아니다: 오른쪽 단이 꼬리 자리까지 차면 한글이 박스만 앉은 빈 쪽을 덧붙여(Task 26) 쪽수가 이미 는다.
     spacing: list[tuple[Target, int]] = field(default_factory=list)  # 자간 맞춤으로 줄을 당기거나 낱말을 올린 문단과 자간 %
     spacing_words: set = field(default_factory=set)  # spacing 가운데 낱말 끌어올림인 문단 키
+    gap: str = "distribute"  # 실제로 남은 간격 — distribute를 되돌렸으면 fixed
     measures: int = 0  # 자간 맞춤의 한컴 측정(저장 사본) 횟수 — 렌더와 따로 센다
 
     @property
@@ -374,6 +375,7 @@ class _Loop:
         self.notes: list[str] = []
         self.kept_wraps: dict[int, int] = {}  # 접혔지만 그대로 둔 문항(눌러 둔 형·scan 없음) → 그 note의 notes 자리 — note는 한 번
         self.moved_from: set[tuple[int, int]] = set()  # 꼬리 자리 때문에 문항을 다음 쪽으로 넘겨 보낸 단(쪽, 단) — 나눔 제외
+        self.gap_reverted = False  # distribute가 배치를 지키지 못해 고정 간격으로 되돌렸다
         self.flow = False  # 단 나눔 flow — 같은 쪽 왼쪽 → 오른쪽 단 이어짐은 분할로 치지 않는다
 
     # ⓪ 접힌 답지
@@ -768,7 +770,9 @@ class _Loop:
                     continue
                 k = ks[-1]
                 col = lay[places[k][0] - 1].columns[places[k][1] - 1]
-                if places.index(places[k]) == k and col.first_is_head:  # 이미 단 맨 위에서 시작하는 묶음
+                # 이미 단 맨 위에서 시작하는 묶음 — 첫 문항은 위에 양식의 표 글자가 잡혀도(geometry.splits) 단의 첫 문항이다
+                if places.index(places[k]) == k and (col.first_is_head or (
+                        k == 0 and not flows_into(self.doc, starts[0], question_heads(self.doc)[0]))):
                     self.notes.append(f"{k + 1}번 문항이 한 단보다 길어 나뉜다({p}쪽 {c}단) — 나눔으로 풀 수 없다")
                     continue
                 heads = question_heads(self.doc)
@@ -941,6 +945,7 @@ class _Loop:
                 return rr2, lay2
             self._restore(original)  # 넘쳤다 — 되돌리고 한 줄 더 남겨 다시
             safety += LINE_PT
+        self.gap_reverted = True
         self.notes.append(f"간격 나눔이 {rounds}회 안에 배치를 지키지 못해 고정 간격으로 되돌렸다")
         return self.render()
 
@@ -1001,4 +1006,5 @@ def settle(doc: HwpxDocument, kit: Kit, hwpx: Path, out_dir: Path, *, gap: str =
         if k not in wrapped:
             loop.notes[at] += " → 최종 렌더에서는 풀렸다(자간 맞춤 뒤)"
     return Settled(render=rr, layout=lay, notes=loop.notes, renders=loop.n, first_pages=first_pages,
-                   spacing=loop.fitted.done, spacing_words=loop.fitted.words, measures=loop.fitted.rounds)
+                   spacing=loop.fitted.done, spacing_words=loop.fitted.words,
+                   gap="fixed" if loop.gap_reverted else gap, measures=loop.fitted.rounds)

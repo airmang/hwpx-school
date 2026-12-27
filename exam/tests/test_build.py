@@ -524,6 +524,35 @@ def test_작은_수정은_두_판을_한_묶음으로_게시한다(tmp_path, mon
     assert not [k for k in after if "_게시" in k or "_이전" in k]
 
 
+@pytest.mark.parametrize("진짜_분할", [False, True])
+def test_유의_상자_글자는_분할이_아니다_진짜_분할은_여전히_되돌린다(tmp_path, monkeypatch, 진짜_분할):
+    """첫 문항 위 양식 표의 글자(들여 5.2pt)가 1쪽 1단 첫 줄로 잡혀도 나눈 간격을 둔다. 간격을 나누자 문항이 2단으로 이어지면
+    (앞에 문항 머리가 있는 단) 되돌리고, 보고서의 배치 줄에도 되돌렸다고 적는다."""
+    from exam_kit.compose import case_prev
+    from exam_kit.layout import group_starts
+
+    kit, _ = _가짜_조판(monkeypatch)
+
+    def 간격들(doc):
+        ps = doc.sections[0].paragraphs
+        return [case_prev(doc.parts.headers[0], ps[i].para_pr_id_ref) for i in group_starts(doc)]
+
+    def 쪽(doc):
+        이어짐 = [("줄", 120)] if 진짜_분할 and max(간격들(doc)) > kit.question_gap else []
+        return [{1: [("줄", 120, [5.2]), *_머리들(150, 270, 390)], 2: 이어짐 + _머리들(150, 270, 390), "꼬리": True}]
+
+    render_fn = _가짜_렌더(kit, 쪽)
+    r = build(_온전한_원고(tmp_path, 합성_원고), kit, tmp_path / "out", form_path=합성_서식, render_fn=render_fn, pack="greedy")
+    분할_말 = [n for n in r.notes if "문항 분할" in n or "되돌렸다" in n]
+    배치 = r.보고.read_text(encoding="utf-8").split("## 배치")[1]
+    늘린_간격 = max(간격들(HwpxDocument.open(str(r.문항지)))) > kit.question_gap
+    if 진짜_분할:
+        assert len(분할_말) == 1 and "고정 간격으로 되돌렸다" in 분할_말[0] and not 늘린_간격
+        assert "간격 fixed(distribute를 되돌림)" in 배치
+    else:
+        assert not 분할_말 and 늘린_간격 and "간격 distribute ·" in 배치
+
+
 def test_작은_수정은_달라진_것이_없으면_파일을_쓰지_않고_알린다(tmp_path, monkeypatch, capsys):
     """같은 원고를 주면 끝 코드 4 — 같은 파일을 다시 내면서 '완성'이라고 하지 않는다. 띄어쓰기만 고친 원고는 갈아 끼운다."""
     import exam_kit.patch as P
