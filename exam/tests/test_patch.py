@@ -83,6 +83,30 @@ def test_수식도_갈아_끼운다(tmp_path):
     assert "x ^{2} - 7 x + 12 = 0`" in scripts  # 수식 바로 뒤 한글(`의`) — 끝에 1/4 칸(equation.뒤_띄움)
 
 
+@pytest.mark.parametrize("이름, 앞, 뒤, 자리", [
+    ("수식_합성.md", "$x^2-5x+6=0$", "$x^2-5x+4=0$", "1번 문단 1"),      # 폭이 같은 수식 — 폭으로만 견주면 놓친다
+    ("합성서식_6문항.md", "두 수의 합으로", "두수의 합으로", "6번 문단 1"),       # 띄어쓰기만
+    ("합성서식_6문항.md", "__일치하지 않는__", "일치하지 않는", "4번 문단 1"),    # 밑줄만
+])
+def test_수식_띄어쓰기_밑줄만_고쳐도_갈아_끼운다(tmp_path, 이름, 앞, 뒤, 자리):
+    kit = load_kit(킷)
+    md = (픽스처 / 이름).read_text(encoding="utf-8")
+    assert 앞 in md
+    고침 = rebuild(md.replace(앞, 뒤, 1), kit, 서식, 픽스처, tmp_path / "new.hwpx")
+    old = HwpxDocument.open(str(rebuild(md, kit, 서식, 픽스처, tmp_path / "old.hwpx")))
+    assert apply_patch(old, HwpxDocument.open(str(고침)), kit) == [자리]
+    old.save(str(tmp_path / "patched.hwpx"))
+    # 갈아 끼운 문서는 고친 원고로 새로 조판한 문서와 글·수식·밑줄이 같다
+    assert apply_patch(HwpxDocument.open(str(tmp_path / "patched.hwpx")), HwpxDocument.open(str(고침)), kit) == []
+
+
+@pytest.mark.parametrize("이름", ["견본_전유형.md", "수식_합성.md", "합성서식_6문항.md", "답항배치_7문항.md"])
+def test_같은_원고면_바꾼_문단이_없다(tmp_path, 이름):
+    kit = load_kit(킷)
+    path = str(rebuild((픽스처 / 이름).read_text(encoding="utf-8"), kit, 서식, 픽스처, tmp_path / "a.hwpx"))
+    assert apply_patch(HwpxDocument.open(path), HwpxDocument.open(path), kit) == []
+
+
 def test_그림이_바뀌면_다시_조판(tmp_path):
     kit = load_kit(킷)
     root = tmp_path / "원고"

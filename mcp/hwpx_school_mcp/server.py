@@ -278,7 +278,8 @@ def exam_from_hwp(hwp_file: str, kit: str | None = None, out_dir: str | None = N
 def exam_patch(manuscript: str, previous_dir: str, kit: str | None = None, form: str | None = None,
                out_dir: str | None = None) -> Answer:
     """막바지 오탈자·숫자·정답만 고쳤을 때, 앞서 만든 시험지의 쪽 배치는 그대로 두고 고친 글만 바꿔 끼운다.
-    배치가 바뀌어야 하면 '다시 만들어야 함'을 돌려준다 — 그때는 exam_build."""
+    배치가 바뀌어야 하면 '다시 만들어야 함'을 돌려준다 — 그때는 exam_build.
+    고친 글을 찾지 못하면 '바뀐 곳 없음'을 돌려주고 새 파일을 만들지 않는다 — 고친 원고가 맞는지 확인한다."""
     md = _file(manuscript, "고친 문제 원고")
     prev = _file(previous_dir, "앞서 만든 시험지 폴더")
     k = _resolve_kit(kit, "시험지")

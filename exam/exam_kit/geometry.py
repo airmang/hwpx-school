@@ -323,8 +323,12 @@ def column_first_lines(pdf: Path, kit: Kit) -> list[tuple[int, int, float]]:
 
 
 def splits(pdf: Path, kit: Kit, *, tol: float = 2.0) -> list[tuple[int, int, float]]:
-    """문항 분할 — 첫 줄이 단 왼끝에서 tol pt 넘게 들어간 단."""
-    return [(p, c, round(dx, 1)) for p, c, dx in column_first_lines(pdf, kit) if dx > tol]
+    """문항 분할 — 첫 줄이 단 왼끝에서 tol pt 넘게 들어간 단. 앞에 문항 머리가 하나도 없는 단은 이어질 문항이 없으니 뺀다:
+    결재 표·유의 상자가 본문 단 안에 있는 양식은 그 글자가 첫 줄로 잡힐 수 있다(한/글 2024 PDF는 함초롬돋움 유의 상자의
+    `◆`·`—`를 본문 글꼴 HCRBatang으로 내보낸다 — 12-27 합성 서식 실측, 들여 5.2pt)."""
+    first_head = next(((ln.page, ln.col) for ln in column_lines(pdf, kit) if is_head(ln)), None)
+    return [(p, c, round(dx, 1)) for p, c, dx in column_first_lines(pdf, kit)
+            if dx > tol and first_head is not None and first_head < (p, c)]
 
 
 def first_chunk_width(line: Line, *, gap: float = 3.0) -> float:

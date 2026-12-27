@@ -426,7 +426,7 @@ def build(md_path: Path, kit: Kit | Path, out_dir: Path, *, form_path: Path, dra
     r.pngs = {ed: [out_dir / "렌더" / p.name for p in ps] for ed, ps in pngs.items()}
     r.compare = [out_dir / "대조" / p.name for p in compared]
     r.문항지, r.답표시본 = out_dir / plain_path.name, out_dir / key_path.name
-    write_report(r, md_path=md_path, gap=gap, compare=compare, pack=pack)
+    write_report(r, md_path=md_path, gap=gap if s.gap == gap else f"{s.gap}({gap}를 되돌림)", compare=compare, pack=pack)
     return r
 
 
