@@ -68,6 +68,11 @@ def test_patch_needs_rebuild(tmp_path: Path):
     assert build_answer(3, "다시 조판 필요", tmp_path, "x", patch=True).상태 == "다시 만들어야 함"
 
 
+def test_patch_that_changed_nothing_is_not_done(tmp_path: Path):
+    a = build_answer(4, "달라진 곳 없음 — 파일을 쓰지 않았다", tmp_path, "x", patch=True)
+    assert a.상태 == "바뀐 곳 없음" and not a.파일 and "만들지 않았습니다" in a.안내
+
+
 def test_form_check_lists_unknown_names():
     a = form_check_answer(1, "양식 칸 점검: 고칠 곳 1\n- 글자 자리 '대상': 모르는 칸 이름 {대상}이라 채우지 못하고 양식 글이 남는다", "우리학교")
     assert a.상태 == "확인할 곳 있음" and len(a.확인할_곳) == 1 and "{대상}" in a.확인할_곳[0]

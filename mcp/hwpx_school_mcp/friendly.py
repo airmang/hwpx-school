@@ -190,9 +190,9 @@ def exam_outputs(out_dir: Path, stem: str) -> tuple[dict[str, str], list[str]]:
 
 
 def build_answer(code: int, text: str, out_dir: Path, stem: str, *, patch: bool = False) -> Answer:
-    """exam build(·patch) 끝 코드: 0 기계 잔존 0 · 1 원고 규칙 오류 · 2 기계 잔존 · 3(patch) 다시 조판."""
+    """exam build(·patch) 끝 코드: 0 기계 잔존 0 · 1 원고 규칙 오류 · 2 기계 잔존 · 3(patch) 다시 조판 · 4(patch) 달라진 곳 없음."""
     # 잡히지 않은 예외도 끝 코드 1로 끝나므로, 끝 코드보다 Traceback을 먼저 본다.
-    if code not in (0, 1, 2, 3) or _is_traceback(text):
+    if code not in (0, 1, 2, 3, 4) or _is_traceback(text):
         a = stopped(text)
         a.안내 += " 앞서 만든 시험지 파일은 그대로 남아 있습니다." if (out_dir / f"{stem}_문항지.hwpx").exists() else ""
         return a
@@ -206,6 +206,9 @@ def build_answer(code: int, text: str, out_dir: Path, stem: str, *, patch: bool 
     if code == 3:
         return Answer("다시 만들어야 함", "고친 내용 때문에 쪽 배치가 달라져서, 고친 글만 바꿔 끼울 수 없습니다.",
                       ["'처음부터 다시 만들어줘'라고 하시면 시험지를 새로 짭니다."], 기술_기록=_tail(text))
+    if code == 4:
+        return Answer("바뀐 곳 없음", "고친 원고에서 앞서 만든 시험지와 달라진 글이나 정답을 찾지 못해, 새 파일을 만들지 않았습니다.",
+                      ["원고에 고친 내용이 저장되어 있는지, 앞서 만든 시험지 폴더가 맞는지 제가 확인하겠습니다."], 기술_기록=_tail(text))
     state = "완성" if code == 0 and not checks else "확인할 곳 있음"
     what = "고친 글을 바꿔 끼웠습니다" if patch else "시험지를 만들었습니다"
     msg = f"{what}. 문항지와 정답 표시본 두 파일입니다."

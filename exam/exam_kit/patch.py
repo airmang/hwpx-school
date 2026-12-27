@@ -9,17 +9,17 @@
    그림이 같아야 한다. 배점은 문항별로 바뀌어도 되지만 합은 같아야 한다. 다르면 멈춘다 — 다시 조판(build)할 일이다.
 2. 고친 원고를 기존 문서의 최종 답지 배치형 그대로 렌더 없이 조판한다. 렌더 루프는 문단을 더하거나 빼지 않으므로
    문항마다 문단(박스·표 칸 안 문단 포함)이 차례대로 짝지어진다.
-3. 글이 달라진 문단만 기존 문항지에서 run을 갈아 끼운다(글자 모양 id는 내용으로 맞춘다, 줄 캐시는 지운다). 표·그림이 든
-   문단의 글이 바뀌었으면 멈춘다. 답 표시본은 고친 문항지 + 새 정답 형광펜으로 다시 만든다.
+3. 글(띄어쓰기·수식·밑줄까지)이 달라진 문단만 기존 문항지에서 run을 갈아 끼운다(글자 모양 id는 내용으로 맞춘다, 줄 캐시는 지운다). 표·그림이 든
+   문단의 글이 바뀌었으면 멈춘다. 달라진 글도 정답도 없으면 파일을 쓰지 않고 그렇다고 알린다(끝 코드 4). 답 표시본은 고친 문항지 + 새 정답 형광펜으로 다시 만든다.
 4. 확인: 기존·고친 문항지를 렌더해 문항 머리 자리(쪽·단·y)가 하나라도 움직였으면 '다시 조판 필요'(끝 코드 3).
-   그다음 build와 같은 [기계] 검사(두 판). 끝 코드 0 = 기계 잔존 0 · 1 = 원고 규칙 오류 · 2 = 기계 잔존 · 3 = 다시 조판.
+   그다음 build와 같은 [기계] 검사(두 판). 끝 코드 0 = 기계 잔존 0 · 1 = 원고 규칙 오류 · 2 = 기계 잔존 · 3 = 다시 조판 ·
+   4 = 달라진 곳 없음.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import hashlib
-import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,7 +29,7 @@ from hwpx.model import Paragraph
 
 from .build import _staged, final_layouts, publish, same_layout, same_package, write_key
 from .compose import compose
-from .fit import Spacer, _has_object, inner_paragraphs, para_text
+from .fit import Spacer, _글자_조각, _has_object, inner_paragraphs
 from .geometry import hancom_windows_pdf, measure
 from .kit import Kit, load_kit, open_seeded, save_stamped
 from .lint import errors as lint_errors
@@ -131,6 +131,20 @@ def _bin_hashes(doc: HwpxDocument) -> dict[str, str]:
     return out
 
 
+def _글(p: Paragraph) -> list[tuple[str, bool]]:
+    """문단 자신의 글을 한 글자씩 (글자, 밑줄인가)로 — 띄어쓰기도 글자로 세고, 수식은 식 전체가 한 자리다. fit.para_text는 수식을
+    폭으로만 담아 `$x=1$` → `$x=2$`처럼 폭이 같은 식을 가르지 못한다."""
+    out = []
+    for run in p.runs:
+        밑줄 = bool(run.underline)
+        for it in run.content:
+            if it.kind == "equation":
+                out.append(("수식 " + " ".join((it.object.script or "").split()), 밑줄))
+            elif it.container == "t" and it.kind in _글자_조각:
+                out += [(ch, 밑줄) for ch in it.text]
+    return out
+
+
 def apply_patch(old: HwpxDocument, new: HwpxDocument, kit: Kit) -> list[str]:
     """new(고친 원고를 기존 배치형으로 조판한 문서)의 글을 old(기존 문항지)에 옮긴다 — 글이 달라진 문단만. 바꾼 자리 목록.
     문단이 짝지어지지 않거나, 표·그림이 든 문단의 글이 바뀌었거나, 그림이 바뀌었으면 NeedsRebuild."""
@@ -154,7 +168,7 @@ def apply_patch(old: HwpxDocument, new: HwpxDocument, kit: Kit) -> list[str]:
         for j, (px, py) in enumerate(zip(ua, ub)):
             if _overlays(px) != _overlays(py):
                 raise NeedsRebuild(f"{k}번 그림 위 얹기(글자·점)·도형이 바뀌었다")
-            if re.sub(r"\s", "", para_text(px)) == re.sub(r"\s", "", para_text(py)):
+            if _글(px) == _글(py):
                 continue
             if _has_object(px):
                 raise NeedsRebuild(f"{k}번 표·그림이 든 문단의 글이 바뀌었다")
@@ -181,6 +195,7 @@ class PatchResult:
     changed: list[str] = field(default_factory=list)
     answers: list[str] = field(default_factory=list)   # 바뀐 정답(답 표시본 형광펜 자리)
     rebuild: list[str] = field(default_factory=list)   # 다시 조판해야 하는 까닭(있으면 산출물 없음)
+    unchanged: bool = False                            # 고친 원고에서 달라진 글도 정답도 찾지 못했다(산출물 없음)
     lint: list = field(default_factory=list)
     findings: dict[str, list] = field(default_factory=dict)
 
@@ -243,6 +258,9 @@ def patch(md_path: Path, prev: Path, kit: Kit | Path, *, form: Path, out_dir: Pa
     except NeedsRebuild as e:
         r.rebuild = [str(e)]
         return r
+    if not r.changed and not r.answers:  # 같은 파일을 다시 내면서 고쳤다고 하지 않는다
+        r.unchanged = True
+        return r
 
     out_dir.mkdir(parents=True, exist_ok=True)
     plain_path, key_path = work / old_plain_path.name, work / old_key_path.name
@@ -293,6 +311,8 @@ def write_report(r: PatchResult, out_dir: Path, md_path: Path, *, lint_block: bo
     elif r.rebuild:
         L += ["## 다시 조판 필요 — 작은 수정으로는 안 된다(산출물을 쓰지 않았다)", *[f"- {x}" for x in r.rebuild],
               "", "원고 그대로 `exam_kit.build`로 다시 조판한다.", ""]
+    elif r.unchanged:
+        L += ["## 달라진 곳 없음 — 산출물을 쓰지 않았다", "- 고친 원고의 글과 정답이 기존 시험지와 같다.", ""]
     else:
         L += ["## 바꾼 문단", *([f"- {x}" for x in r.changed] or ["- 없음(글이 그대로다)"]), "",
               "## 바뀐 정답(답 표시본 형광펜)", *([f"- {x}" for x in r.answers] or ["- 없음"]), "",
@@ -315,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description="작은 수정 — 고친 글만 갈아 끼우고 배치는 그대로. "
-                                             "끝 코드 0 잔존 0 · 1 원고 규칙 오류 · 2 기계 잔존 · 3 다시 조판 필요")
+                                             "끝 코드 0 잔존 0 · 1 원고 규칙 오류 · 2 기계 잔존 · 3 다시 조판 필요 · 4 달라진 곳 없음")
     ap.add_argument("md", help="고친 원고 md")
     ap.add_argument("--prev", required=True, help="기존 산출 폴더(…_문항지.hwpx·…_답표시본.hwpx)")
     ap.add_argument("--kit", required=True)
@@ -334,6 +354,9 @@ def main(argv: list[str] | None = None) -> int:
     if r.rebuild:
         print("다시 조판 필요 — " + "; ".join(r.rebuild) + f"\n보고서: {rep}")
         return 3
+    if r.unchanged:
+        print(f"달라진 곳 없음 — 고친 원고의 글과 정답이 기존 시험지와 같아 파일을 쓰지 않았다\n보고서: {rep}")
+        return 4
     print(f"바꾼 문단 {len(r.changed)} · 바뀐 정답 {len(r.answers)} · 기계 잔존 문항지 {r.residue('문항지')} · 답표시본 {r.residue('답표시본')}\n보고서: {rep}")
     return 0 if r.residue("문항지") == 0 and r.residue("답표시본") == 0 else 2
 

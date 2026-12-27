@@ -524,6 +524,28 @@ def test_작은_수정은_두_판을_한_묶음으로_게시한다(tmp_path, mon
     assert not [k for k in after if "_게시" in k or "_이전" in k]
 
 
+def test_작은_수정은_달라진_것이_없으면_파일을_쓰지_않고_알린다(tmp_path, monkeypatch, capsys):
+    """같은 원고를 주면 끝 코드 4 — 같은 파일을 다시 내면서 '완성'이라고 하지 않는다. 띄어쓰기만 고친 원고는 갈아 끼운다."""
+    import exam_kit.patch as P
+
+    kit, render_fn = _가짜_조판(monkeypatch)
+    md, v1, v2 = _온전한_원고(tmp_path, 합성_원고), tmp_path / "v1", tmp_path / "v2"
+    build(md, kit, v1, form_path=합성_서식, render_fn=render_fn, pack="greedy")
+    r = P.patch(md, v1, kit, form=합성_서식, out_dir=v2, render_fn=_렌더_금지)
+    assert r.unchanged and not r.rebuild and r.문항지 is None and not list(v2.glob("*.hwpx"))
+    monkeypatch.setattr(P, "patch", lambda *a, **kw: r)
+    assert P.main([str(md), "--prev", str(v1), "--kit", "k", "--form", "f", "--out", str(v2)]) == 4
+    assert "달라진 곳 없음" in capsys.readouterr().out and "달라진 곳 없음" in (v2 / "보고.md").read_text(encoding="utf-8")
+    monkeypatch.undo()
+
+    kit, render_fn = _가짜_조판(monkeypatch)
+    text = md.read_text(encoding="utf-8")
+    assert "두 수의 합으로" in text
+    md.write_text(text.replace("두 수의 합으로", "두수의 합으로", 1), encoding="utf-8")
+    r = P.patch(md, v1, kit, form=합성_서식, out_dir=v2, render_fn=render_fn)
+    assert not r.unchanged and not r.rebuild and r.changed == ["6번 문단 1"] and r.문항지.is_file()
+
+
 def test_출력_폴더가_git_무시_대상이_아니면_알린다(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_text("무시/\n", encoding="utf-8")

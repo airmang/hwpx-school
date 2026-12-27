@@ -62,7 +62,7 @@ hwpx-school을 품은 앱(선생님이 쓰는 대화 앱)이 따로 안내를 �
 | 등록된 학교 양식 보기 | `list_school_forms` |
 | 시험지 원고 점검 / 만들기 | `exam_check` / `exam_build`(시행일 등 미정이면 `draft=true`) |
 | 한/글 원안지 → 원고 | `exam_from_hwp` |
-| 막바지 오탈자만 고치기 | `exam_patch`(상태 '다시 만들어야 함'이면 `exam_build`) |
+| 막바지 오탈자만 고치기 | `exam_patch`(상태 '다시 만들어야 함'이면 `exam_build`, '바뀐 곳 없음'이면 고친 원고와 폴더가 맞는지 확인) |
 | 한/글에서 손으로 고친 곳 찾기 | `exam_find_hand_edits` |
 | 학교 양식 살펴보기(등록 첫 단계) | `form_scan` |
 | 시험지 양식 등록 점검(등록 마지막 단계) | `exam_form_check` |
