@@ -56,14 +56,19 @@ REPLY = [  # (글, 가운데?)
 
 
 FIT = 72000  # 바깥 표 전체 높이(HWPUNIT) — 쪽 본문 높이(84188 - 위·아래·머리말 여백 9069 = 75119)보다 낮게
+BOX_PAD = 566  # 본문 상자의 위아래 안쪽 여백 2mm(원본은 0.5mm라 글이 선에 붙는다)
+END_H = 5800  # 날짜·학교장 두 줄(5222)에 맞춘 끝 칸 높이(원본 7559)
 REPLY_H = 22000  # 회신서: 마지막 칸에 더하는 회신란 12줄 높이(그만큼 본문 칸이 줄어 표 전체는 FIT)
 
 
-def _fit_page(table, total: int) -> None:
+def _fit_page(table, total: int, end: int) -> None:
     """원본은 본문 칸이 높이 고정(59222)이라 바깥 표가 쪽보다 길어 날짜·학교장 줄이 2쪽으로 밀린다(한/글 2024 렌더 확인).
-    본문 상자 아래 빈 줄을 덜어 내고 본문 칸 높이를 표 전체가 total(회신서는 회신란 자리를 남김)이 되게 줄인다."""
+    본문 상자 아래 빈 줄을 덜어 내고 본문 칸 높이를 표 전체가 total(회신서는 회신란 자리를 남김)이 되게 줄인다.
+    글이 조금 길어도 끝 칸이 2쪽으로 밀리지 않게 끝 칸도 글 높이(end)에 맞추고, 핵심 안내 상자 앞의 1pt 빈 줄을 뺀다."""
     body = table.cell(3, 0)
-    for p in body.paragraphs[9:]:
+    body.paragraphs[6].remove()  # 1pt 빈 줄 — 앱 미리보기는 이것도 한 줄로 그린다
+    table.cell(4, 0).set_size(height=end)
+    for p in body.paragraphs[8:]:
         if not p.text.strip():
             p.remove()
     others = sum(table.cell(r, 0).height for r in range(table.row_count) if r != 3)
@@ -84,6 +89,7 @@ def _flow_body(frame) -> None:
     assert box.cell(0, 0).text == "{{본문}}"
     box.page_split = "CELL"
     box.set_position(treat_as_char=False, horizontal_alignment="CENTER")
+    box.cell(0, 0).set_margins(top=BOX_PAD, bottom=BOX_PAD)
 
 
 def _flow_items(table) -> None:
@@ -126,10 +132,9 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
         center = last.paragraphs[1].para_pr_id_ref  # 학교장 줄의 가운데 정렬
         left = body[3].para_pr_id_ref  # ' 학부모님 안녕하십니까?'의 왼쪽 정렬
         for text, mid in [("", False), *REPLY]:
-            last.add_paragraph(text, para_pr_id_ref=center if mid else left, char_pr_id_ref=38)
-        last.set_size(height=last.height + REPLY_H)
+            last.add_paragraph(text, para_pr_id_ref=center if mid else left, char_pr_id_ref=38 if text else 10)  # 빈 줄은 9pt
         defaults.update({"회신제목": "회 신 서", "회신내용": "", "회신안내": ""})
-    _fit_page(table, FIT)
+    _fit_page(table, FIT, END_H + (REPLY_H if reply else 0))
     _flow_frame(table)
     _flow_body(table)
 
