@@ -56,6 +56,9 @@ REPLY = [  # (글, 가운데?)
 
 
 FIT = 72000  # 바깥 표 전체 높이(HWPUNIT) — 쪽 본문 높이(84188 - 위·아래·머리말 여백 9069 = 75119)보다 낮게
+TINY, SMALL = "54", "10"  # 원본의 1pt, 9pt 글자 모양
+BOX_PAD = 566  # 본문 상자의 위아래 안쪽 여백 2mm(원본은 0.5mm라 글이 선에 붙는다)
+END_H = 5800  # 날짜·학교장 두 줄(5222)에 맞춘 끝 칸 높이(원본 7559)
 REPLY_H = 22000  # 회신서: 마지막 칸에 더하는 회신란 12줄 높이(그만큼 본문 칸이 줄어 표 전체는 FIT)
 
 
@@ -84,6 +87,21 @@ def _flow_body(frame) -> None:
     assert box.cell(0, 0).text == "{{본문}}"
     box.page_split = "CELL"
     box.set_position(treat_as_char=False, horizontal_alignment="CENTER")
+
+
+def _spare_room(frame, reply: bool) -> None:
+    """글이 조금 길어도 끝의 날짜·학교장이 2쪽으로 밀리지 않게, 글이 없는 자리를 줄여 여유를 둔다. 본문 상자의 글이 위아래
+    선에 붙지 않게 안쪽 여백은 넓힌다."""
+    body, last = frame.cell(3, 0), frame.cell(4, 0)
+    tiny = next(p for p in body.paragraphs if not p.text and not p.tables and p.runs[0].char_pr_id_ref == TINY)
+    tiny.remove()  # 상자 바로 앞의 1pt 빈 줄 — 앱 미리보기는 이것도 한 줄로 그린다
+    (box,) = body.paragraphs[-1].tables
+    box.cell(0, 0).set_margins(left=141, right=141, top=BOX_PAD, bottom=BOX_PAD)
+    if reply:
+        for p in last.paragraphs[2:]:
+            if not p.text.strip():
+                p.char_pr_id_ref = SMALL
+    last.set_size(height=END_H + (REPLY_H if reply else 0))
 
 
 def _flow_items(table) -> None:
@@ -127,8 +145,8 @@ def _letter(src: Path, out: Path, reply: bool) -> dict:
         left = body[3].para_pr_id_ref  # ' 학부모님 안녕하십니까?'의 왼쪽 정렬
         for text, mid in [("", False), *REPLY]:
             last.add_paragraph(text, para_pr_id_ref=center if mid else left, char_pr_id_ref=38)
-        last.set_size(height=last.height + REPLY_H)
         defaults.update({"회신제목": "회 신 서", "회신내용": "", "회신안내": ""})
+    _spare_room(table, reply)
     _fit_page(table, FIT)
     _flow_frame(table)
     _flow_body(table)

@@ -175,6 +175,43 @@ def test_sample_forms_flow_in_hancom():
         assert body.treat_as_char is False and body.page_split == "CELL"  # 긴 본문의 끝 줄이 잘리지 않는다
 
 
+NOTICE = """1. 방학 기간: 2026. 12. 31.(목) ~ 2027. 2. 28.(일)
+2. 개학일: 2027. 3. 2.(화)
+
+■ 방학 중 생활 안전 수칙
+1. 교통안전: 빙판길에서는 천천히 걷고, 자전거·전동킥보드를 탈 때는 안전모를 씁니다(전동킥보드는 면허 필요).
+2. 화재·난방 안전: 전기난로·전기장판을 켜 둔 채 잠들거나 외출하지 않습니다.
+3. 겨울 놀이 안전: 얼어붙은 강·저수지에 들어가지 않고, 스키·눈썰매는 보호장비를 갖추고 탑니다.
+4. 건강: 손을 자주 씻고, 감염병 증상이 있으면 진료를 받고 쉽니다. 규칙적인 생활 리듬을 지킵니다.
+5. 사이버 안전: 불법 도박, 다른 사람의 사진·영상 합성·유포(딥페이크), 사이버 따돌림은 범죄가 될 수 있습니다.
+6. 유해 환경: 흡연·음주·약물 오남용을 하지 않고, 청소년 출입 금지 업소에 가지 않습니다.
+7. 외출: 행선지·동행자·귀가 시각을 보호자께 알리고, 늦은 밤에는 다니지 않습니다.
+
+■ 도움이 필요할 때: 학교폭력은 117, 긴급 상황은 112·119로 알리고 담임 선생님께도 연락해 주십시오.
+
+가정에서도 자녀와 위 내용을 함께 읽어 주시기 바랍니다. 가정에 건강과 행복이 함께하시길 빕니다."""
+
+
+@pytest.mark.parametrize(("form", "body", "spare"), [
+    ("가정통신문", NOTICE, 2),  # 날짜·학교장이 앱 미리보기에서 2쪽으로 밀리던 글
+    ("가정통신문_회신서", "\n".join(f"{i}. 안내 항목" for i in range(1, 11)), 1),
+])
+def test_letter_keeps_its_last_lines_on_page_one(tmp_path, form, body, spare):
+    """끝줄이 1쪽에 남고, 글꼴 차이로 줄이 조금 늘어도 버틸 여유(spare줄)가 있다. 본문 글은 상자 위아래 선에서 떨어져 있다."""
+    from hwpx.layout.pages import estimate_pages
+
+    values = {"인사말": "겨울방학을 맞아 자녀들이 건강하고 안전하게 지낼 수 있도록 방학 기간과 생활 안전 수칙을 안내해 드립니다.",
+              "핵심안내": "개학 2027. 3. 2.(화)", "본문": body + "\n한 줄 더" * spare}
+    if form.endswith("회신서"):
+        values |= {"회신내용": "□ 참가합니다   □ 참가하지 않습니다", "회신안내": "3. 10.(수)까지 담임 선생님께 내 주십시오."}
+    out = tmp_path / "o.hwpx"
+    assert fill({"서식": form, "값": values}, KITS / "가정통신문", out)["ok"]
+    assert estimate_pages(str(out)).pages == 1
+    frame = HwpxDocument.open(str(out)).sections[0].paragraphs[0].tables[0]
+    margins = frame.cell(3, 0).paragraphs[-1].tables[0].cell(0, 0).margins
+    assert margins.top >= 500 and margins.bottom >= 500
+
+
 def test_long_roster_flows_across_pages(tmp_path):
     """명단이 쪽보다 길면 표를 쪽을 넘어 흐르게 고친다 — 한/글이 아래를 잘라 뒷사람이 인쇄되지 않는 일을 막는다."""
     people = [{"구분": "목격", "학년반": "2-3", "성명": f"학생{i}"} for i in range(60)]
