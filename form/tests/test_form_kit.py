@@ -192,24 +192,24 @@ NOTICE = """1. 방학 기간: 2026. 12. 31.(목) ~ 2027. 2. 28.(일)
 가정에서도 자녀와 위 내용을 함께 읽어 주시기 바랍니다. 가정에 건강과 행복이 함께하시길 빕니다."""
 
 
-@pytest.mark.parametrize(("form", "body", "spare"), [
-    ("가정통신문", NOTICE, 2),  # 날짜·학교장이 앱 미리보기에서 2쪽으로 밀리던 글
-    ("가정통신문_회신서", "\n".join(f"{i}. 안내 항목" for i in range(1, 11)), 1),
+@pytest.mark.parametrize(("form", "values"), [
+    ("가정통신문", {"본문": NOTICE + "\n한 줄 더\n한 줄 더", "핵심안내": "개학 2027. 3. 2.(화)\n등교 08:40까지"}),
+    ("가정통신문_회신서", {"본문": "\n".join(f"{i}. 안내 항목" for i in range(1, 13)), "핵심안내": "회신서 제출 - 3. 10.(수)까지",
+                    "회신내용": "□ 참가합니다   □ 참가하지 않습니다", "회신안내": "3. 10.(수)까지 담임 선생님께 내 주십시오."}),
 ])
-def test_letter_keeps_its_last_lines_on_page_one(tmp_path, form, body, spare):
-    """끝줄이 1쪽에 남고, 글꼴 차이로 줄이 조금 늘어도 버틸 여유(spare줄)가 있다. 본문 글은 상자 위아래 선에서 떨어져 있다."""
+def test_letter_keeps_its_last_lines_on_page_one(tmp_path, form, values):
+    """본문이 한 쪽을 거의 채워도 끝줄이 1쪽에 남는다(예전 견본은 둘 다 2쪽). 본문 글은 상자 위아래 선에서 떨어져 있다."""
     from hwpx.layout.pages import estimate_pages
 
-    values = {"인사말": "겨울방학을 맞아 자녀들이 건강하고 안전하게 지낼 수 있도록 방학 기간과 생활 안전 수칙을 안내해 드립니다.",
-              "핵심안내": "개학 2027. 3. 2.(화)", "본문": body + "\n한 줄 더" * spare}
-    if form.endswith("회신서"):
-        values |= {"회신내용": "□ 참가합니다   □ 참가하지 않습니다", "회신안내": "3. 10.(수)까지 담임 선생님께 내 주십시오."}
+    values = values | {"작성일": "2026. 12. 30.", "학교장": "가 온 중 학 교 장",
+                       "인사말": "겨울방학을 맞아 자녀들이 건강하고 안전하게 지낼 수 있도록 방학 기간과 생활 안전 수칙을 안내해 드립니다."}
     out = tmp_path / "o.hwpx"
     assert fill({"서식": form, "값": values}, KITS / "가정통신문", out)["ok"]
     assert estimate_pages(str(out)).pages == 1
     frame = HwpxDocument.open(str(out)).sections[0].paragraphs[0].tables[0]
+    assert all(line in frame.cell(4, 0).text for line in ("2026. 12. 30.", "가 온 중 학 교 장", values.get("회신안내", "")))
     margins = frame.cell(3, 0).paragraphs[-1].tables[0].cell(0, 0).margins
-    assert margins.top >= 500 and margins.bottom >= 500
+    assert (margins.top, margins.bottom) == (566, 566)
 
 
 def test_long_roster_flows_across_pages(tmp_path):
